@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Package, ArrowRight, Calendar, Weight, ShieldAlert, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -25,8 +25,10 @@ const TravelerBrowseRequests = () => {
   const [requests, setRequests] = useState<OpenRequest[]>([]);
   const [trips, setTrips] = useState<MyTrip[]>([]);
   const [loading, setLoading] = useState(true);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [params] = useSearchParams();
+  // Arriving from "Post a trip": show requests on that route straight away.
+  const [from, setFrom] = useState(params.get("from") ?? "");
+  const [to, setTo] = useState(params.get("to") ?? "");
   const [claiming, setClaiming] = useState<OpenRequest | null>(null);
   const [tripId, setTripId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -139,8 +141,8 @@ const TravelerBrowseRequests = () => {
         )}
 
         <div className="grid sm:grid-cols-2 gap-3 mb-8">
-          <input className="w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm focus:outline-none focus:border-gold" placeholder="From (city or country)" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <input className="w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm focus:outline-none focus:border-gold" placeholder="To (city or country)" value={to} onChange={(e) => setTo(e.target.value)} />
+          <input aria-label="From (city or country)" className="w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm focus:outline-none focus:border-gold" placeholder="From (city or country)" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <input aria-label="To (city or country)" className="w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm focus:outline-none focus:border-gold" placeholder="To (city or country)" value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
 
         {loading && <div className="text-center py-16 font-body text-muted-foreground">Loading requests...</div>}

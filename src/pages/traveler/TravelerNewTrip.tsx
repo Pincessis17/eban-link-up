@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTravellerProfile } from "@/hooks/useTravellerProfile";
 import { toast } from "@/hooks/use-toast";
 import { TravelerNav } from "@/components/TravelerNav";
+import { CityPicker } from "@/components/CityPicker";
 import { PRICE_SUGGESTIONS } from "@/lib/pricingGuide";
 
 const inputClasses =
@@ -30,6 +31,10 @@ const TravelerNewTrip = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!travellerProfile) return;
+    if (!form.originCountry || !form.destinationCountry) {
+      toast({ title: "Choose the countries", description: "Pick both cities from the list, or choose the country for a city that isn't listed.", variant: "destructive" });
+      return;
+    }
     setLoading(true);
 
     const capacity = parseFloat(form.capacityKg) || 0;
@@ -56,8 +61,8 @@ const TravelerNewTrip = () => {
       return;
     }
 
-    toast({ title: "Trip posted", description: "Senders can now book space on it. You can also claim open requests." });
-    navigate("/traveler");
+    toast({ title: "Trip posted", description: "Senders can now book space on it. Here are open requests on your route." });
+    navigate(`/traveler/browse?from=${encodeURIComponent(form.originCity)}&to=${encodeURIComponent(form.destinationCity)}`);
   };
 
   return (
@@ -66,44 +71,28 @@ const TravelerNewTrip = () => {
       <div className="container mx-auto px-6 py-10 max-w-xl">
         <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-6">Post a trip</h1>
         <form onSubmit={handleSubmit} className="bg-card rounded-2xl p-8 border border-border">
+          <div className="space-y-5 mb-5">
+            <CityPicker label="Flying from" value={{ city: form.originCity, country: form.originCountry }} onChange={(p) => setForm((f) => ({ ...f, originCity: p.city, originCountry: p.country }))} placeholder="e.g. London" required />
+            <CityPicker label="Flying to" value={{ city: form.destinationCity, country: form.destinationCountry }} onChange={(p) => setForm((f) => ({ ...f, destinationCity: p.city, destinationCountry: p.country }))} placeholder="e.g. Accra" required />
+          </div>
           <div className="grid sm:grid-cols-2 gap-5 mb-5">
             <div>
-              <label className="font-display text-sm font-semibold text-foreground mb-1.5 block">From (country)</label>
-              <input type="text" required className={inputClasses} placeholder="e.g. United States" value={form.originCountry} onChange={(e) => setForm({ ...form, originCountry: e.target.value })} />
+              <label htmlFor="tr-dep" className="font-display text-sm font-semibold text-foreground mb-1.5 block">Departure date</label>
+              <input id="tr-dep" type="date" required min={new Date().toISOString().slice(0, 10)} className={inputClasses} value={form.departureDate} onChange={(e) => setForm({ ...form, departureDate: e.target.value })} />
             </div>
             <div>
-              <label className="font-display text-sm font-semibold text-foreground mb-1.5 block">From (city)</label>
-              <input type="text" required className={inputClasses} placeholder="e.g. New York" value={form.originCity} onChange={(e) => setForm({ ...form, originCity: e.target.value })} />
+              <label htmlFor="tr-arr" className="font-display text-sm font-semibold text-foreground mb-1.5 block">Arrival date</label>
+              <input id="tr-arr" type="date" min={form.departureDate || undefined} className={inputClasses} value={form.arrivalDate} onChange={(e) => setForm({ ...form, arrivalDate: e.target.value })} />
             </div>
           </div>
           <div className="grid sm:grid-cols-2 gap-5 mb-5">
             <div>
-              <label className="font-display text-sm font-semibold text-foreground mb-1.5 block">To (country)</label>
-              <input type="text" required className={inputClasses} placeholder="e.g. Ghana" value={form.destinationCountry} onChange={(e) => setForm({ ...form, destinationCountry: e.target.value })} />
+              <label htmlFor="tr-kg" className="font-display text-sm font-semibold text-foreground mb-1.5 block">Available capacity (kg)</label>
+              <input id="tr-kg" type="number" inputMode="decimal" step="0.5" min="0.5" max="64" required className={inputClasses} placeholder="5" value={form.capacityKg} onChange={(e) => setForm({ ...form, capacityKg: e.target.value })} />
             </div>
             <div>
-              <label className="font-display text-sm font-semibold text-foreground mb-1.5 block">To (city)</label>
-              <input type="text" required className={inputClasses} placeholder="e.g. Accra" value={form.destinationCity} onChange={(e) => setForm({ ...form, destinationCity: e.target.value })} />
-            </div>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-5 mb-5">
-            <div>
-              <label className="font-display text-sm font-semibold text-foreground mb-1.5 block">Departure date</label>
-              <input type="date" required className={inputClasses} value={form.departureDate} onChange={(e) => setForm({ ...form, departureDate: e.target.value })} />
-            </div>
-            <div>
-              <label className="font-display text-sm font-semibold text-foreground mb-1.5 block">Arrival date</label>
-              <input type="date" className={inputClasses} value={form.arrivalDate} onChange={(e) => setForm({ ...form, arrivalDate: e.target.value })} />
-            </div>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-5 mb-5">
-            <div>
-              <label className="font-display text-sm font-semibold text-foreground mb-1.5 block">Available capacity (kg)</label>
-              <input type="number" step="0.5" min="0" required className={inputClasses} placeholder="5" value={form.capacityKg} onChange={(e) => setForm({ ...form, capacityKg: e.target.value })} />
-            </div>
-            <div>
-              <label className="font-display text-sm font-semibold text-foreground mb-1.5 block">Your price per kg (USD)</label>
-              <input type="number" step="0.5" min="0.5" required className={inputClasses} placeholder="8" value={form.pricePerKg} onChange={(e) => setForm({ ...form, pricePerKg: e.target.value })} />
+              <label htmlFor="tr-price" className="font-display text-sm font-semibold text-foreground mb-1.5 block">Your price per kg (USD)</label>
+              <input id="tr-price" type="number" inputMode="decimal" step="0.5" min="0.5" required className={inputClasses} placeholder="8" value={form.pricePerKg} onChange={(e) => setForm({ ...form, pricePerKg: e.target.value })} />
             </div>
           </div>
           <p className="font-body text-xs text-muted-foreground mb-4 -mt-2">
@@ -131,8 +120,8 @@ const TravelerNewTrip = () => {
             </div>
           </div>
           <div className="mb-8">
-            <label className="font-display text-sm font-semibold text-foreground mb-1.5 block">Anything you'd rather not carry? (optional)</label>
-            <textarea className={`${inputClasses} resize-none`} rows={2} placeholder="e.g. no perishables" value={form.restrictions} onChange={(e) => setForm({ ...form, restrictions: e.target.value })} />
+            <label htmlFor="tr-restrict" className="font-display text-sm font-semibold text-foreground mb-1.5 block">Anything you'd rather not carry? (optional)</label>
+            <textarea id="tr-restrict" className={`${inputClasses} resize-none`} rows={2} placeholder="e.g. no electronics or liquids" value={form.restrictions} onChange={(e) => setForm({ ...form, restrictions: e.target.value })} />
           </div>
           <button type="submit" disabled={loading} className="w-full bg-gradient-gold text-accent-foreground font-display font-semibold py-4 rounded-lg text-base hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50">
             {loading ? "Posting..." : "Post trip"} <Send className="w-5 h-5" />

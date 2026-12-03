@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Plane, ArrowRight, Calendar, Weight, ShieldCheck, ShieldAlert, Star, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -14,7 +14,7 @@ import { useLiveTick } from "@/lib/liveRefresh";
 type OpenTrip = Database["public"]["Functions"]["browse_open_trips"]["Returns"][number];
 
 const ITEM_TYPES = ["Documents", "Electronics", "Clothing", "Gifts", "Food", "Other"];
-const HANDLING_FLAGS = ["fragile", "perishable", "high_value"] as const;
+const HANDLING_FLAGS = ["fragile", "high_value"] as const;
 
 const fieldClasses =
   "w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/20 transition-all";
@@ -23,8 +23,10 @@ const SenderBrowseTrips = () => {
   const navigate = useNavigate();
   const [trips, setTrips] = useState<OpenTrip[]>([]);
   const [loading, setLoading] = useState(true);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [params] = useSearchParams();
+  // Opened from the request form with a route already chosen: show those trips straight away.
+  const [from, setFrom] = useState(params.get("from") ?? "");
+  const [to, setTo] = useState(params.get("to") ?? "");
   const feeSettings = usePlatformFee();
   const [booking, setBooking] = useState<OpenTrip | null>(null);
   const [saving, setSaving] = useState(false);
@@ -100,8 +102,8 @@ const SenderBrowseTrips = () => {
         </div>
 
         <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-3 mb-8">
-          <input className={fieldClasses} placeholder="From (city or country)" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <input className={fieldClasses} placeholder="To (city or country)" value={to} onChange={(e) => setTo(e.target.value)} />
+          <input aria-label="From (city or country)" className={fieldClasses} placeholder="From (city or country)" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <input aria-label="To (city or country)" className={fieldClasses} placeholder="To (city or country)" value={to} onChange={(e) => setTo(e.target.value)} />
           <Link
             to="/sender/new-request"
             className="inline-flex items-center justify-center gap-2 border border-border text-foreground font-body font-semibold text-xs uppercase tracking-wider px-5 py-3 rounded-xl hover:bg-secondary transition-colors"
