@@ -14,6 +14,7 @@ import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
+import { TravellerRecipientCard, DeliveryCodeForm } from "@/components/HandoverCard";
 
 interface DeliveryRequest {
   id: string;
@@ -334,6 +335,8 @@ const TravelerRequestDetail = () => {
                 {handoff.type === "airport" ? "Airport handoff (standard)" : `${handoff.location} · ${handoff.scheduled_time ? new Date(handoff.scheduled_time).toLocaleString() : ""}`}
               </div>
 
+              <TravellerRecipientCard requestId={request.id} status={request.status} />
+
               {request.status === "accepted_by_traveller" && (
                 <p className="font-body text-sm text-muted-foreground text-center py-4">
                   Waiting for the sender to pay into escrow. Don't take the item until the payment shows as funded.
@@ -365,7 +368,7 @@ const TravelerRequestDetail = () => {
               {request.status === "in_transit" && (
                 <div className="space-y-3">
                   <p className="font-body text-sm text-muted-foreground text-center">
-                    Once you land, hand the item to the sender's recipient at the place you agreed in Messages, then mark it delivered.
+                    Once you land, hand the parcel to the recipient, take a photo, then enter the 4-digit code they give you.
                   </p>
                   {!photoKinds.includes("delivery_photo") ? (
                     <EvidencePicker
@@ -377,13 +380,19 @@ const TravelerRequestDetail = () => {
                       onUploaded={load}
                     />
                   ) : (
-                    <button
-                      onClick={() => advanceStatus("delivered")}
-                      disabled={busy}
-                      className="w-full bg-gradient-gold text-accent-foreground font-display font-semibold py-3 rounded-lg text-sm hover:opacity-90 transition-opacity disabled:opacity-50"
-                    >
-                      Mark as delivered
-                    </button>
+                    <DeliveryCodeForm
+                      requestId={request.id}
+                      onDone={load}
+                      fallback={
+                        <button
+                          onClick={() => advanceStatus("delivered")}
+                          disabled={busy}
+                          className="w-full bg-gradient-gold text-accent-foreground font-display font-semibold py-3 rounded-lg text-sm hover:opacity-90 transition-opacity disabled:opacity-50"
+                        >
+                          Mark as delivered
+                        </button>
+                      }
+                    />
                   )}
                 </div>
               )}

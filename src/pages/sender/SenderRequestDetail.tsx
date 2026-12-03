@@ -18,6 +18,9 @@ import { PAYMENT_METHODS, paymentReference } from "@/lib/paymentConfig";
 import { calcServiceFee, usePlatformFee } from "@/lib/fees";
 import { REQUEST_STEPS, stepIndex, SENDER_DELETABLE, IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
+import { SenderHandoverCard } from "@/components/HandoverCard";
+import { VerificationNudge } from "@/components/VerificationNudge";
+import { useVerification } from "@/hooks/useVerification";
 
 interface DeliveryRequest {
   id: string;
@@ -38,6 +41,7 @@ interface DeliveryRequest {
   offered_price: number | null;
   agreed_price: number | null;
   delivered_at: string | null;
+  matched_at?: string | null;
   pickup_confirmed_at: string | null;
 }
 
@@ -52,7 +56,7 @@ interface Counterparty {
 
 const ITEM_TYPES = ["Documents", "Electronics", "Clothing", "Gifts", "Other"];
 const URGENCY_LEVELS = ["standard", "priority", "urgent"] as const;
-const HANDLING_FLAGS = ["fragile", "perishable", "high_value"] as const;
+const HANDLING_FLAGS = ["fragile", "high_value"] as const;
 
 const inputClasses = "bg-secondary/60 rounded-xl p-4 border border-border/60 font-body";
 const fieldClasses =
@@ -100,6 +104,7 @@ const SenderRequestDetail = () => {
   const [payment, setPayment] = useState<{ status: string; amount: number; service_fee: number } | null>(null);
   const feeSettings = usePlatformFee();
   const [payOpen, setPayOpen] = useState(false);
+  const verification = useVerification();
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
@@ -233,6 +238,10 @@ const SenderRequestDetail = () => {
   const serviceFee = price != null ? calcServiceFee(price, feeSettings) : 0;
   const total = price != null ? Number(price) + serviceFee : null;
   const hasTraveler = !!request.matched_traveller_id && !isCancelled && request.status !== "submitted";
+  const payBy = request.matched_at
+    ? new Date(new Date(request.matched_at).getTime() + 48 * 3600 * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    : null;
+  const canPay = verification.submitted || verification.verified;
 
   return (
     <div className="min-h-screen bg-background">
@@ -370,7 +379,10 @@ const SenderRequestDetail = () => {
                 {counterparty?.first_name ?? "The traveler"} accepted. Pay to lock it in.
               </h4>
               <p className="font-body text-sm text-slate mt-2">
-                EBAN holds your payment and only releases it to the traveler after you confirm you received the item. Chat and the handover contact unlock once payment is confirmed. Unpaid matches are released after 48 hours.
+                EBAN holds your payment and only releases it to the traveler after you confirm you received the item. Chat and the handover contact unlock once payment is confirmed.
+              </p>
+              <p className="font-body text-sm text-foreground mt-2">
+                {payBy ? <>Pay by <strong>{payBy}</strong>, or the match is released.</> : "Unpaid matches are released after 48 hours."}
               </p>
             </div>
             <button
@@ -388,8 +400,22 @@ const SenderRequestDetail = () => {
             <p className="font-body text-sm text-slate mt-2">
               It stays safe until you confirm receipt. Agree the handover with the traveler in Messages below.
             </p>
+            {["handed_to_traveller", "in_transit"].includes(request.status) && (
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                <p className="font-body text-sm text-slate flex-1">Already received it? You can confirm now and release the payment.</p>
+                <button
+                  onClick={confirmReceipt}
+                  disabled={acting}
+                  className="border border-emerald-600 text-emerald-700 font-body font-semibold text-xs py-2.5 px-5 rounded-xl hover:bg-emerald-600/10 disabled:opacity-50 whitespace-nowrap"
+                >
+                  {acting ? "Confirming..." : "Confirm receipt"}
+                </button>
+              </div>
+            )}
           </div>
         )}
+
+        {!isCancelled && <SenderHandoverCard requestId={request.id} status={request.status} />}
 
         {request.status === "delivered" && (
           <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-6 mb-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
@@ -618,6 +644,12 @@ const SenderRequestDetail = () => {
             <DialogTitle className="font-display">Pay {money(total)}</DialogTitle>
             <DialogDescription>Send the money to EBAN, then tell us you've sent it. EBAN holds it until you confirm delivery.</DialogDescription>
           </DialogHeader>
+          {!canPay ? (
+            <div className="space-y-3 font-body text-sm">
+              <p className="text-foreground">Before you pay, finish your ID and face check. It protects you and the traveller.</p>
+              <VerificationNudge compact why="so you can pay and hand over your parcel" />
+            </div>
+          ) : (
           <div className="space-y-4 font-body text-sm">
             <div className="rounded-xl border border-border p-4">
               <div className="flex justify-between font-semibold"><span>Total to send</span><span>{money(total)}</span></div>
@@ -661,6 +693,7 @@ const SenderRequestDetail = () => {
               />
             )}
           </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

@@ -10,7 +10,7 @@
  */
 
 export const TERMS_VERSION = "2026-11-20-2"; // fee minimum lowered to USD 3
-export const PRIVACY_VERSION = "2026-11-26"; // device notifications; email only for important things
+export const PRIVACY_VERSION = "2026-12-03"; // recipient details and delivery code
 
 // Eban isn't registered as a business yet, so it is run by its founder personally.
 // When it's registered: put the business name and registered address here and change both versions above.
@@ -151,7 +151,8 @@ Eban is used by people in many countries. Wherever you live, we apply the protec
 | Trips and requests | Routes, dates, free luggage space, item type, description, weight and value, handover place and time | You |
 | Payments | Amounts, payment reference, your screenshot or receipt of the transfer, refund and payout records | You and our records |
 | Payout details | Bank or mobile money account for travellers | You |
-| Delivery proof | Photos of the item at collection and delivery, the handover signature | The traveller |
+| Recipient details | Name and phone number of the person collecting the parcel, and where to meet (optional) | The sender |
+| Delivery proof | Photos of the item at collection and delivery, the handover signature, the 4-digit delivery code and when it was entered | The traveller and our records |
 | Messages and reviews | Chat messages on a request, ratings and comments, problem reports, feedback | You and the other person on the request |
 | Agreements | Which version of these terms and this policy you agreed to, and when | Our records |
 | Notifications | What we told you and when (in the app, on your devices, and by email for important things). If you turn on device notifications: a notification token for each device and a short description of it, such as "Android, Chrome" | Our records, and your device |
@@ -178,6 +179,7 @@ We don't sell your information and don't use it for advertising. We don't make d
 ### 3. Who sees it
 
 - **The other person on your request** sees your first name, rating, verification badge, the request details, messages, and the collection and delivery photos. Payment receipts are seen only by the sender who uploaded them and Eban.
+- **The traveller carrying a parcel** sees the recipient's name, phone number and meeting place only after the sender's payment is confirmed, so they can hand the parcel over. The delivery code is shown only to the sender (who passes it to the recipient) and Eban. Senders: only add a recipient who has agreed to their details being shared this way.
 - **Eban admins** see what they need to review identities, confirm payments and settle disputes. Every admin change is recorded in an audit log that can't be edited, and admin accounts require two-step login.
 - **Service providers** that run Eban for us, under contracts that limit them to our instructions:
   - Supabase: database, file storage and sign-in (data stored in Ireland, EU)
