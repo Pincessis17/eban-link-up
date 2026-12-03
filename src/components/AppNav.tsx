@@ -1,5 +1,6 @@
+import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { LogOut } from "lucide-react";
+import { LogOut, type LucideIcon } from "lucide-react";
 import ebanSymbol from "@/assets/eban-symbol.png";
 import { useAuth } from "@/hooks/useAuth";
 import { AdminViewSwitcher } from "@/components/AdminViewSwitcher";
@@ -7,7 +8,19 @@ import { ModeSwitcher } from "@/components/ModeSwitcher";
 import { useExpireStale } from "@/hooks/useExpireStale";
 import { NotificationBell } from "@/components/NotificationBell";
 
-export type NavItem = { to: string; label: string; match?: (path: string) => boolean };
+export type NavItem = {
+  to: string;
+  label: string;
+  match?: (path: string) => boolean;
+  /** Icon for the phone tab bar. */
+  icon?: LucideIcon;
+  /** Shorter label for the phone tab bar. */
+  short?: string;
+  /** The main action, shown as a raised button in the middle of the phone tab bar. */
+  primary?: boolean;
+  /** Leave out of the phone tab bar (reachable another way, e.g. Profile via the avatar). */
+  desktopOnly?: boolean;
+};
 
 const initials = (name?: string | null, email?: string | null) => {
   const src = (name || email || "").trim();
@@ -66,16 +79,55 @@ export const AppNav = ({ home, sub, items }: { home: string; sub: string; items:
             >
               {initials(profile?.full_name, user?.email)}
             </Link>
-            <button onClick={signOut} title="Sign out" className="p-2 text-slate hover:text-kente transition-colors" aria-label="Sign out">
+            <button onClick={signOut} title="Sign out" className="hidden lg:inline-flex p-2 text-slate hover:text-kente transition-colors" aria-label="Sign out">
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
-        <nav className="lg:hidden container mx-auto flex items-center gap-5 overflow-x-auto pb-2 -mt-1" aria-label="Main">
-          {items.map(link)}
-        </nav>
         <div className="kente-rail" />
       </header>
+      <TabBar items={items.filter((i) => !i.desktopOnly)} active={active} />
     </>
+  );
+};
+
+/** Phone tab bar: every section one tap away, the main action raised in the middle. */
+const TabBar = ({ items, active }: { items: NavItem[]; active: (i: NavItem) => boolean }) => {
+  useEffect(() => {
+    document.body.classList.add("has-tabbar");
+    return () => document.body.classList.remove("has-tabbar");
+  }, []);
+  return (
+    <nav
+      className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-line bg-paper/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
+      aria-label="Main"
+    >
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map((i) => {
+          const on = active(i);
+          const Icon = i.icon;
+          return (
+            <li key={i.to}>
+              <Link
+                to={i.to}
+                aria-current={on ? "page" : undefined}
+                className={`flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 font-body text-[11px] leading-none ${
+                  on ? "text-ink font-semibold" : "text-slate"
+                }`}
+              >
+                {i.primary ? (
+                  <span className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-brass text-ink shadow-[0_8px_20px_-6px_rgba(139,97,24,0.6)] ring-4 ring-paper">
+                    {Icon && <Icon className="h-5 w-5" aria-hidden />}
+                  </span>
+                ) : (
+                  Icon && <Icon className={`h-5 w-5 ${on ? "text-brass-deep" : ""}`} aria-hidden />
+                )}
+                <span className="truncate max-w-full">{i.short ?? i.label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 };

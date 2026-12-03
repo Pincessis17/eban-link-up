@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
 import { Link } from "react-router-dom";
-import { Plane, Plus, Calendar, Weight, ShieldCheck, ArrowRight, Sparkles, AlertCircle } from "lucide-react";
+import { Plane, Plus, Calendar, Weight, ShieldCheck, ArrowRight, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTravellerProfile } from "@/hooks/useTravellerProfile";
+import { VerificationNudge } from "@/components/VerificationNudge";
 import { TravelerNav } from "@/components/TravelerNav";
 import { DeleteButton } from "@/components/AdminDeleteButton";
 import { errMsg, money } from "@/lib/marketplace";
@@ -61,28 +62,7 @@ const TravelerHome = () => {
       <TravelerNav />
 
       <div className="container mx-auto px-6 py-10 max-w-4xl">
-        {/* Verification Status Banner */}
-        {travellerProfile?.verification_status !== "approved" && (
-          <div className="bg-gold/10 border border-gold/30 rounded-2xl p-5 mb-8 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gold/20 flex items-center justify-center text-gold-dark shrink-0">
-                <AlertCircle className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="font-display text-base font-semibold text-foreground">ID Verification Pending</h4>
-                <p className="font-body text-xs text-muted-foreground">
-                  Status: <span className="font-semibold text-gold-dark capitalize">{travellerProfile?.verification_status ?? "pending"}</span>. Upload your passport photo so senders can book you and you can claim requests.
-                </p>
-              </div>
-            </div>
-            <Link
-              to="/traveler/verification"
-              className="bg-earth text-gold-light font-body text-xs font-semibold px-4 py-2.5 rounded-xl hover:opacity-90 transition-all shrink-0"
-            >
-              Verify Passport
-            </Link>
-          </div>
-        )}
+        <VerificationNudge why="so senders can book you and you can claim requests" />
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
           <div>
@@ -94,7 +74,7 @@ const TravelerHome = () => {
             to="/traveler/new-trip"
             className="inline-flex items-center gap-2 bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3.5 rounded-xl hover:opacity-90 transition-all"
           >
-            <Plus className="w-4 h-4" /> Share a Flight Trip
+            <Plus className="w-4 h-4" /> Post a trip
           </Link>
         </div>
 
@@ -116,7 +96,7 @@ const TravelerHome = () => {
               to="/traveler/new-trip"
               className="inline-flex items-center gap-2 bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-8 py-3.5 rounded-xl hover:opacity-90 transition-all"
             >
-              Post Flight Itinerary
+              Post a trip
             </Link>
           </div>
         )}

@@ -4,12 +4,12 @@ import { ArrowRight, Check, X, ShieldCheck, Lock, FileSignature, Menu } from "lu
 import ebanSymbol from "@/assets/eban-symbol.png";
 import studentsPhoto from "@/assets/hero-students.jpg";
 import { SUPPORT_WHATSAPP_URL } from "@/lib/siteConfig";
-import BookingForm from "@/components/BookingForm";
 import { AvailableTrips, RouteCodes, codeOf, shortDate, useOpenRoutes } from "@/components/AvailableTrips";
 import { FeedbackWall } from "@/components/FeedbackWall";
 import { FaqSection } from "@/components/FaqSection";
 import { EbanLogo } from "@/components/AppNav";
 import { useAuth } from "@/hooks/useAuth";
+import { usePlatformFee } from "@/lib/fees";
 
 const Reveal = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -69,7 +69,7 @@ const Navbar = () => {
           ) : (
             <>
               <Link to="/login" className="hidden sm:inline-flex h-10 items-center px-4 rounded-lg font-body text-sm font-semibold text-ink hover:bg-paper-2">Log in</Link>
-              <Link to="/signup" className="inline-flex h-10 items-center px-4 rounded-lg bg-brass font-body text-sm font-semibold text-ink hover:bg-[#CB9A22]">Post a request</Link>
+              <Link to="/signup?next=/sender/new-request" className="inline-flex h-10 items-center px-4 rounded-lg bg-brass font-body text-sm font-semibold text-ink hover:bg-[#CB9A22]">Post a request</Link>
             </>
           )}
           <button className="md:hidden p-2 text-ink" onClick={() => setOpen((o) => !o)} aria-label="Menu" aria-expanded={open}>
@@ -128,7 +128,7 @@ const Hero = () => (
           Eban pairs you with ID-checked travellers who have spare luggage. You pay Eban, we hold the money, and the traveller is paid only after you confirm the parcel arrived.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 mt-8">
-          <Link to="/signup" className="inline-flex h-12 items-center justify-center gap-2 px-6 rounded-lg bg-brass font-body text-[15px] font-semibold text-ink hover:bg-[#CB9A22]">
+          <Link to="/signup?next=/sender/new-request" className="inline-flex h-12 items-center justify-center gap-2 px-6 rounded-lg bg-brass font-body text-[15px] font-semibold text-ink hover:bg-[#CB9A22]">
             Post a request <ArrowRight className="w-4 h-4" />
           </Link>
           <a href="#routes" className="inline-flex h-12 items-center justify-center px-6 rounded-lg border border-line bg-white font-body text-[15px] font-semibold text-ink hover:bg-paper-2">
@@ -274,7 +274,9 @@ const HowItWorks = () => {
   );
 };
 
-const Escrow = () => (
+const Escrow = () => {
+  const fee = usePlatformFee();
+  return (
   <section id="pricing" className="bg-ink-2 text-paper">
     <div className="container mx-auto py-20 md:py-24">
       <div className="grid lg:grid-cols-[1fr_1.4fr] gap-12">
@@ -282,7 +284,7 @@ const Escrow = () => (
           <p className="font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-brass mb-3">Escrow and pricing</p>
           <h2 className="font-display text-3xl md:text-[40px] leading-tight">Money moves only when the parcel does.</h2>
           <p className="font-body text-paper/70 mt-5 leading-relaxed max-w-md">
-            The traveller sets their price per kg and keeps all of it. Eban adds a small service fee, shown before you pay. Nothing is charged until a traveller accepts.
+            The traveller sets their price per kg and keeps all of it. Eban adds a service fee of {fee.percent}% of the traveller's price (minimum USD {fee.minimum}), always shown before you pay. Nothing is charged until a traveller accepts.
           </p>
         </div>
         <Reveal className="grid sm:grid-cols-3 gap-8">
@@ -301,7 +303,8 @@ const Escrow = () => (
       </div>
     </div>
   </section>
-);
+  );
+};
 
 const Fence = () => (
   <section id="safety" className="py-20 md:py-24 bg-paper-2">
@@ -399,10 +402,10 @@ const Cta = () => (
         <p className="font-body text-ink/75 mt-3">Post a request in two minutes. Pay only when a traveller accepts.</p>
       </div>
       <div className="flex flex-col sm:flex-row gap-3">
-        <Link to="/signup" className="inline-flex h-12 items-center justify-center gap-2 px-6 rounded-lg bg-ink font-body text-[15px] font-semibold text-paper hover:bg-ink-2">
+        <Link to="/signup?next=/sender/new-request" className="inline-flex h-12 items-center justify-center gap-2 px-6 rounded-lg bg-ink font-body text-[15px] font-semibold text-paper hover:bg-ink-2">
           Post a request <ArrowRight className="w-4 h-4" />
         </Link>
-        <Link to="/signup" className="inline-flex h-12 items-center justify-center px-6 rounded-lg border border-ink/20 font-body text-[15px] font-semibold text-ink hover:bg-ink/5">
+        <Link to="/signup?as=traveller&next=/traveler/new-trip" className="inline-flex h-12 items-center justify-center px-6 rounded-lg border border-ink/20 font-body text-[15px] font-semibold text-ink hover:bg-ink/5">
           Become a traveller
         </Link>
       </div>
@@ -467,7 +470,6 @@ const Index = () => {
       <Rules />
       <FeedbackWall />
       <FaqSection />
-      {user && <BookingForm />}
       <Cta />
       <Footer />
     </div>

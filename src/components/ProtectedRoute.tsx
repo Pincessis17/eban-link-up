@@ -25,6 +25,15 @@ export function ProtectedRoute({ children, requireRole, skipAdminGate }: Protect
     return <Navigate to="/login" replace />;
   }
 
+  // Signed in but the profile is still on its way (e.g. right after signing in): wait for it.
+  if (requireRole && !profile) {
+    return (
+      <div className="min-h-screen flex items-center justify-center font-body text-muted-foreground">
+        Loading...
+      </div>
+    );
+  }
+
   if (requireRole && profile?.role !== requireRole && profile?.role !== "Admin") {
     return <Navigate to="/" replace />;
   }

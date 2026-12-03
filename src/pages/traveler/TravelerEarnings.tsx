@@ -236,7 +236,7 @@ const TravelerEarnings = () => {
 
         {!loading && payouts.length === 0 && (
           <div className="text-center py-16 bg-card rounded-2xl border border-border/80 p-8 font-body text-sm text-muted-foreground max-w-md mx-auto">
-            No payouts processed yet. Completed package handoffs will automatically trigger payouts here.
+            No payouts yet. When a sender confirms delivery, Eban sends your earnings to the details above.
           </div>
         )}
 

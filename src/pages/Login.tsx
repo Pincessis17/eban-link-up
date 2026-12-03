@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { rememberNext, takeNext } from "@/lib/nextPage";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowRight } from "lucide-react";
 import { AuthShell, authInput, authLabel } from "@/components/AuthShell";
@@ -10,12 +11,13 @@ const Login = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const justConfirmed = params.get("confirmed") === "1";
+  useEffect(() => { rememberNext(params.get("next")); }, [params]);
   const [resent, setResent] = useState(false);
 
   // Coming back from the "confirm your email" link signs the person in: take them straight to their pages.
   useEffect(() => {
     if (!justConfirmed || !user || !profile) return;
-    navigate(profile.role === "Admin" ? "/admin/bookings" : profile.role === "Traveller" ? "/traveler" : "/sender/requests", { replace: true });
+    navigate(takeNext(profile.role), { replace: true });
   }, [justConfirmed, user, profile, navigate]);
 
   const resend = async () => {
@@ -38,9 +40,7 @@ const Login = () => {
       setError(error);
       return;
     }
-    if (role === "Admin") navigate("/admin/bookings");
-    else if (role === "Traveller") navigate("/traveler");
-    else navigate("/sender/requests");
+    navigate(takeNext(role));
   };
 
   return (

@@ -157,7 +157,7 @@ export const AvailableTrips = () => {
 
         {!authLoading && !user && (
           <p className="mt-5 font-body text-sm text-slate">
-            New here? <Link to="/signup" className="font-semibold text-brass-deep hover:underline">Create a free account</Link> to see travellers and book space.
+            New here? <Link to="/signup?next=/sender/trips" className="font-semibold text-brass-deep hover:underline">Create a free account</Link> to see travellers and book space.
           </p>
         )}
       </div>

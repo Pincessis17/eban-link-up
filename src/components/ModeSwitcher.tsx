@@ -35,14 +35,14 @@ export const ModeSwitcher = () => {
         profile.role === role ? "bg-ink text-paper" : "text-slate hover:text-ink"
       }`}
     >
-      <Icon className="w-3.5 h-3.5" /> <span className="hidden sm:inline">{label}</span>
+      <Icon className="w-3.5 h-3.5" aria-hidden /> <span>{label}</span>
     </button>
   );
 
   return (
     <div className="flex items-center gap-0.5 rounded-lg border border-line bg-paper-2 p-0.5" role="group" aria-label="Switch between sending and travelling">
-      {pill("Sender", "Sending", Package)}
-      {pill("Traveller", "Travelling", Plane)}
+      {pill("Sender", "Send", Package)}
+      {pill("Traveller", "Travel", Plane)}
     </div>
   );
 };

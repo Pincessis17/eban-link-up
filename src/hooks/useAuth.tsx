@@ -51,10 +51,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    // Stay in "loading" until the profile (and so the role) is known. Deciding a page's access
+    // before the role has loaded sent people away from the page they opened (reloads, links in emails).
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
-      if (session?.user) loadProfile(session.user.id);
+      if (session?.user) {
+        try { await loadProfile(session.user.id); } catch { /* the page shows its own error */ }
+      }
       setLoading(false);
     });
 

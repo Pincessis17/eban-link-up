@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { rememberNext, takeNext } from "@/lib/nextPage";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowRight, CheckCircle2, Plane, Send } from "lucide-react";
 import { AuthShell, authInput, authLabel } from "@/components/AuthShell";
@@ -17,7 +18,11 @@ const Signup = () => {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"Sender" | "Traveller">("Sender");
+  const [role, setRole] = useState<"Sender" | "Traveller">(() =>
+    (searchParams.get("as") ?? "").toLowerCase().startsWith("travel") ? "Traveller" : "Sender",
+  );
+  // Where they were heading (e.g. "Post a request"): go there once the account is ready.
+  useEffect(() => { rememberNext(searchParams.get("next")); }, [searchParams]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
@@ -43,15 +48,11 @@ const Signup = () => {
       setNeedsConfirmation(true);
       return;
     }
-    if (role === "Traveller") {
-      navigate("/traveler");
+    if (role === "Sender" && routeOrigin && routeDestination) {
+      navigate(`/sender/new-request?${searchParams.toString()}`);
       return;
     }
-    if (routeOrigin && routeDestination) {
-      navigate(`/sender/new-request?${searchParams.toString()}`);
-    } else {
-      navigate("/sender/requests");
-    }
+    navigate(takeNext(role));
   };
 
   if (needsConfirmation) {

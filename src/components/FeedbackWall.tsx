@@ -68,6 +68,9 @@ export const FeedbackWall = () => {
     setComment("");
   };
 
+  // Nothing to show a visitor yet: leave the section out rather than show an empty wall.
+  if (!loading && entries.length === 0 && !user) return null;
+
   return (
     <section id="feedback" className="py-20 md:py-24 bg-background border-t border-line">
       <div className="container mx-auto">

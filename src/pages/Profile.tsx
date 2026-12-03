@@ -27,7 +27,7 @@ const Stars = ({ value, size = "w-4 h-4" }: { value: number; size?: string }) =>
 
 const Profile = () => {
   const { userId } = useParams();
-  const { user, profile: me } = useAuth();
+  const { user, profile: me, signOut } = useAuth();
   const id = userId ?? user?.id;
   const [data, setData] = useState<ProfileData | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -167,8 +167,6 @@ const Profile = () => {
               </div>
             </div>
 
-            {isMine && <NotificationSettings emailOn={emailOn} onEmail={toggleEmail} />}
-
             {isMine && (
               <div className="bg-card rounded-2xl border border-line p-6 md:p-8 mt-6">
                 <h2 className="font-display text-xl text-ink">Verification</h2>
@@ -210,6 +208,8 @@ const Profile = () => {
                 })}
               </div>
             )}
+
+            {isMine && <NotificationSettings emailOn={emailOn} onEmail={toggleEmail} />}
 
             {own && (
               <form onSubmit={save} className="bg-card rounded-2xl border border-border/80 p-8 mt-6 space-y-4">
@@ -253,6 +253,15 @@ const Profile = () => {
                 </div>
               ))}
             </div>
+            {isMine && (
+              <button
+                type="button"
+                onClick={signOut}
+                className="mt-10 w-full h-12 rounded-xl border border-line bg-card font-body text-sm font-semibold text-kente hover:bg-kente/5"
+              >
+                Sign out
+              </button>
+            )}
           </>
         )}
       </div>
