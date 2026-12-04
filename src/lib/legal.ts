@@ -10,7 +10,7 @@
  */
 
 export const TERMS_VERSION = "2026-11-20-2"; // fee minimum lowered to USD 3
-export const PRIVACY_VERSION = "2026-12-03"; // recipient details and delivery code
+export const PRIVACY_VERSION = "2026-12-04"; // in-app voice calls
 
 // Eban isn't registered as a business yet, so it is run by its founder personally.
 // When it's registered: put the business name and registered address here and change both versions above.
@@ -154,6 +154,7 @@ Eban is used by people in many countries. Wherever you live, we apply the protec
 | Recipient details | Name and phone number of the person collecting the parcel, and where to meet (optional) | The sender |
 | Delivery proof | Photos of the item at collection and delivery, the handover signature, the 4-digit delivery code and when it was entered | The traveller and our records |
 | Messages and reviews | Chat messages on a request, ratings and comments, problem reports, feedback | You and the other person on the request |
+| Calls | Who called whom on which request, when, how long the call lasted and whether it was answered. We never record or store what is said | Our records |
 | Agreements | Which version of these terms and this policy you agreed to, and when | Our records |
 | Notifications | What we told you and when (in the app, on your devices, and by email for important things). If you turn on device notifications: a notification token for each device and a short description of it, such as "Android, Chrome" | Our records, and your device |
 | Technical | IP address, device and browser type, sign-in times, error logs | Your device, through our hosting providers |
@@ -184,6 +185,7 @@ We don't sell your information and don't use it for advertising. We don't make d
 - **Service providers** that run Eban for us, under contracts that limit them to our instructions:
   - Supabase: database, file storage and sign-in (data stored in Ireland, EU)
   - Vercel: hosts the website
+  - Cloudflare: relays call audio when two phones can't connect directly (the audio is encrypted and passes through without being stored)
   - Resend: sends account emails and important updates (Ireland, EU)
   - Google, Apple or Mozilla: deliver notifications to your phone or computer, if you turn them on (they receive the notification text and your device's token)
   - Our bank and mobile money providers: payments and payouts

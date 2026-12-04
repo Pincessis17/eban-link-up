@@ -8,6 +8,7 @@ import { SignaturePad } from "@/components/SignaturePad";
 import { ProfileLink } from "@/components/ProfileLink";
 import { ExtraBagCard } from "@/components/ExtraBagCard";
 import { RequestMessages } from "@/components/RequestMessages";
+import { CallButton } from "@/components/CallButton";
 import { EvidencePicker } from "@/components/EvidencePicker";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
 import { RateCounterparty } from "@/components/RateCounterparty";
@@ -223,8 +224,9 @@ const TravelerRequestDetail = () => {
           </h1>
 
           {counterparty && (
-            <div className="mb-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <ProfileLink requestId={request.id} name={counterparty.first_name} />
+              <CallButton requestId={request.id} status={request.status} name={counterparty.first_name} />
             </div>
           )}
 

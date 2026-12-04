@@ -9,6 +9,7 @@ import { ProfileLink } from "@/components/ProfileLink";
 import { EvidencePicker } from "@/components/EvidencePicker";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
 import { RequestMessages } from "@/components/RequestMessages";
+import { CallButton } from "@/components/CallButton";
 import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { ReportNotReceivedButton } from "@/components/ReportNotReceivedButton";
@@ -456,6 +457,7 @@ const SenderRequestDetail = () => {
               <p className="font-body text-[10px] uppercase font-semibold text-muted-foreground">Your traveler</p>
               <p className="font-display text-lg font-semibold text-foreground">{counterparty.first_name}</p>
               <ProfileLink requestId={request.id} name={counterparty.first_name} />
+              <div className="mt-3"><CallButton requestId={request.id} status={request.status} name={counterparty.first_name} /></div>
             </div>
             <div className="text-right font-body text-xs text-muted-foreground">
               <p className="flex items-center justify-end gap-1">

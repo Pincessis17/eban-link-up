@@ -74,3 +74,35 @@ export const playSound = (name: SoundName) => {
     }
   } catch { /* sound is a nice-to-have */ }
 };
+
+// ---------------------------------------------------------------- call tones
+// "ring": the phone ringing for an incoming call. "ringback": what the caller hears while it rings.
+let toneTimer: number | undefined;
+export const stopTone = () => {
+  if (toneTimer !== undefined) window.clearInterval(toneTimer);
+  toneTimer = undefined;
+};
+export const startTone = (kind: "ring" | "ringback") => {
+  stopTone();
+  const play = () => {
+    try {
+      const c = audio();
+      if (!c) return;
+      if (c.state === "suspended") c.resume().catch(() => {});
+      if (c.state !== "running") return;
+      const t = c.currentTime + 0.01;
+      if (kind === "ring") {
+        if (!soundsOn()) return;
+        for (let i = 0; i < 2; i++) {
+          note(c, 880, t + i * 0.45, 0.35, 0.14);
+          note(c, 1319, t + i * 0.45 + 0.05, 0.3, 0.06);
+        }
+      } else {
+        note(c, 440, t, 0.9, 0.05);
+        note(c, 480, t, 0.9, 0.05);
+      }
+    } catch { /* sound is a nice-to-have */ }
+  };
+  play();
+  toneTimer = window.setInterval(play, kind === "ring" ? 2200 : 3000);
+};

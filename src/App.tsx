@@ -17,6 +17,8 @@ import VerifyId from "./pages/VerifyId";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { CallProvider } from "@/components/CallProvider";
+import CallLink from "./pages/CallLink";
 import Index from "./pages/Index.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import AdminBookings from "./pages/AdminBookings.tsx";
@@ -56,6 +58,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <CallProvider>
           <TestSiteBanner />
           <LegalGate>
           <Routes>
@@ -106,6 +109,7 @@ const App = () => (
             <Route path="/admin/audit" element={<ProtectedRoute requireRole="Admin"><AdminAudit /></ProtectedRoute>} />
             <Route path="/admin/security" element={<ProtectedRoute requireRole="Admin" skipAdminGate><AdminSecurity /></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+            <Route path="/call/:callId" element={<ProtectedRoute><CallLink /></ProtectedRoute>} />
             <Route path="/profile/:userId" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
             <Route
               path="/traveler"
@@ -234,6 +238,7 @@ const App = () => (
             <Route path="*" element={<NotFound />} />
           </Routes>
           </LegalGate>
+          </CallProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

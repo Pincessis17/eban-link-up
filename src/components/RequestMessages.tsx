@@ -1,9 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Send, MessageCircle, MessageCircleMore, UserRound, Lock, Phone, ShieldCheck, X, ChevronDown } from "lucide-react";
+import { Send, MessageCircle, MessageCircleMore, UserRound, Lock, Phone, PhoneMissed, PhoneOff, ShieldCheck, X, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { errMsg, CHAT_OPEN_STATUSES } from "@/lib/marketplace";
+import { useCalls } from "@/components/CallProvider";
+import { useLiveRefresh } from "@/lib/liveRefresh";
+
+/** Calls open once the payment is held, until delivery (and during a dispute). */
+export const CALL_OPEN_STATUSES = ["paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered", "disputed"];
+
+interface CallLog {
+  id: string;
+  caller_id: string;
+  status: string;
+  created_at: string;
+  answered_at: string | null;
+  ended_at: string | null;
+}
+
+const callLength = (c: CallLog) => {
+  if (!c.answered_at || !c.ended_at) return "";
+  const s = Math.max(0, Math.round((new Date(c.ended_at).getTime() - new Date(c.answered_at).getTime()) / 1000));
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+};
 
 // Phone numbers, emails and payment apps: the moment to remind people that escrow is the safer way to pay.
 const CONTACT_PATTERN = /(\+?\d[\d\s().-]{7,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|whats\s?app|telegram|signal|paypal|western\s?union|cash\s+app|momo|mobile\s+money|outside/i;
@@ -32,7 +52,12 @@ const readSeen = (requestId: string) => {
 export const RequestMessages = ({ requestId, status, otherName }: { requestId: string; status: string; otherName?: string }) => {
   const { user } = useAuth();
   const chatOpen = CHAT_OPEN_STATUSES.includes(status);
-  const [expanded, setExpanded] = useState(false);
+  const callsOpen = CALL_OPEN_STATUSES.includes(status);
+  const { startCall, busy } = useCalls();
+  const [calls, setCalls] = useState<CallLog[]>([]);
+  const [expanded, setExpanded] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get("chat") === "1"; } catch { return false; }
+  });
   const [contact, setContact] = useState<{ first_name: string; phone: string | null } | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [seenAt, setSeenAt] = useState(() => readSeen(requestId));
@@ -49,7 +74,21 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
       .eq("request_id", requestId)
       .order("created_at", { ascending: true });
     setMessages(data ?? []);
+    const { data: c } = await (supabase as any)
+      .from("calls")
+      .select("id, caller_id, status, created_at, answered_at, ended_at")
+      .eq("request_id", requestId)
+      .order("created_at", { ascending: true });
+    setCalls(((c ?? []) as CallLog[]).filter((x) => !["ringing", "active"].includes(x.status)));
   }, [requestId, chatOpen]);
+  useLiveRefresh(load);
+
+  // "Chat" on the call screen, or a link with ?chat=1, opens the panel.
+  useEffect(() => {
+    const open = () => setExpanded(true);
+    window.addEventListener("eban:open-chat", open);
+    return () => window.removeEventListener("eban:open-chat", open);
+  }, []);
 
   useEffect(() => {
     if (!chatOpen) return;
@@ -85,6 +124,11 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
   }, [load]);
 
   const lastTime = messages.length ? messages[messages.length - 1].created_at : "";
+  const timeline = [
+    ...messages.map((m) => ({ kind: "msg" as const, at: m.created_at, m })),
+    ...calls.map((c) => ({ kind: "call" as const, at: c.created_at, c })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  const call = () => startCall(requestId, otherName ?? "them");
 
   // Opening the chat marks everything as read.
   useEffect(() => {
@@ -179,15 +223,28 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
       {expanded && (
         <div className={panel} role="dialog" aria-label="Chat">
           <div className="flex items-center justify-between gap-3 mb-2">
-            <h3 className="font-display text-base font-medium text-foreground flex items-center gap-2">
-              <MessageCircle className="w-4 h-4 text-gold-dark" /> {otherName ? `Chat with ${otherName}` : "Messages"}
+            <h3 className="font-display text-base font-medium text-foreground flex items-center gap-2 min-w-0">
+              <MessageCircle className="w-4 h-4 text-gold-dark shrink-0" /> <span className="truncate">{otherName ? `Chat with ${otherName}` : "Messages"}</span>
             </h3>
-            <button onClick={() => setExpanded(false)} aria-label="Minimise chat" className="text-muted-foreground hover:text-foreground">
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              {callsOpen && (
+                <button
+                  type="button"
+                  onClick={call}
+                  disabled={busy}
+                  aria-label={`Call ${otherName ?? "them"}`}
+                  className="h-11 w-11 rounded-full bg-ink text-gold-light flex items-center justify-center hover:opacity-90 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Phone className="w-5 h-5" />
+                </button>
+              )}
+              <button onClick={() => setExpanded(false)} aria-label="Minimise chat" className="h-11 w-11 flex items-center justify-center text-muted-foreground hover:text-foreground">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
           <p className="font-body text-[11px] text-muted-foreground mb-3">
-            Ask questions and agree on the handover here. The phone number for calls appears once the traveler accepts.
+            Ask questions and agree on the handover here. {callsOpen ? "You can also call free with the phone button." : "Free calls open here once the payment is confirmed."}
           </p>
           <p className="font-body text-[11px] text-foreground bg-gold/10 border border-gold/30 rounded-lg px-3 py-2 mb-3 flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-gold-dark" />
@@ -204,10 +261,34 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
           )}
 
           <div className="h-64 max-h-[45vh] overflow-y-auto space-y-2 mb-3 pr-1">
-            {messages.length === 0 && (
+            {timeline.length === 0 && (
               <p className="font-body text-sm text-muted-foreground text-center py-6">No messages yet. Say hello.</p>
             )}
-            {messages.map((m) => {
+            {timeline.map((item) => {
+              if (item.kind === "call") {
+                const c = item.c;
+                const mine = c.caller_id === user?.id;
+                const missed = c.status === "missed" || c.status === "declined";
+                const failed = c.status === "failed";
+                const label = c.status === "ended"
+                  ? `Voice call · ${callLength(c)}`
+                  : failed ? "Call couldn't connect"
+                  : mine ? (c.status === "declined" ? `${otherName ?? "They"} couldn't answer` : "No answer")
+                  : `Missed call from ${otherName ?? "them"}`;
+                return (
+                  <div key={`call-${c.id}`} className="flex justify-center">
+                    <div className={`flex items-center gap-2 rounded-full border px-3 py-1.5 font-body text-xs ${missed && !mine ? "border-destructive/30 text-destructive bg-destructive/5" : "border-border text-muted-foreground bg-background"}`}>
+                      {missed && !mine ? <PhoneMissed className="w-3.5 h-3.5" /> : failed ? <PhoneOff className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
+                      <span>{label}</span>
+                      <span className="opacity-60">{new Date(c.created_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
+                      {callsOpen && missed && !mine && (
+                        <button type="button" onClick={call} disabled={busy} className="ml-1 font-semibold underline underline-offset-2 text-foreground disabled:opacity-50">Call back</button>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+              const m = item.m;
               const mine = m.author_id === user?.id;
               return (
                 <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>

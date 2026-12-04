@@ -1,7 +1,7 @@
 // Eban service worker: makes the app installable, keeps it opening when the network is bad,
 // and shows phone/computer notifications (web push) even when Eban is closed.
 // Never caches API calls (Supabase) or anything cross-origin, so data is always live.
-const VERSION = "eban-v2";
+const VERSION = "eban-v3";
 const SHELL = "eban-shell-" + VERSION;
 const ASSETS = "eban-assets-" + VERSION;
 
@@ -68,6 +68,14 @@ self.addEventListener("push", (event) => {
     tag: data.id || undefined,
     data: { url: data.url || "/" },
   };
+  // Incoming call: one notification that buzzes again with each ring and stays until it's tapped.
+  if ((data.url || "").startsWith("/call/")) {
+    options.tag = "eban-call-" + data.url.split("/")[2].split("?")[0];
+    options.renotify = true;
+    options.requireInteraction = true;
+    options.vibrate = [400, 200, 400, 200, 400];
+    options.body = data.body || "Tap to answer.";
+  }
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
       // Eban is open and on screen: the app shows its own popup and chime instead.

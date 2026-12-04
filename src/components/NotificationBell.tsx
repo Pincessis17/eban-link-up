@@ -101,6 +101,8 @@ export const NotificationBell = ({ dark = false }: { dark?: boolean }) => {
             emitLiveChange();
             const n = payload.new as Note;
             if (payload.eventType !== "INSERT" || !n?.id || shown.has(n.id)) return;
+            // The call screen does the ringing for calls.
+            if (n.type === "call") return;
             shown.add(n.id);
             // When the app isn't on screen, the phone or computer notification plays its own sound.
             if (document.visibilityState === "visible") playSound("notify");
