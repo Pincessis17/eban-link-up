@@ -13,7 +13,7 @@ import { useLiveTick } from "@/lib/liveRefresh";
 
 type OpenTrip = Database["public"]["Functions"]["browse_open_trips"]["Returns"][number];
 
-const ITEM_TYPES = ["Documents", "Electronics", "Clothing", "Gifts", "Food", "Other"];
+const ITEM_TYPES = ["Documents", "Clothing", "Gifts", "Food (packaged)", "Electronics", "Cosmetics", "Other"];
 const HANDLING_FLAGS = ["fragile", "high_value"] as const;
 
 const fieldClasses =
@@ -97,7 +97,7 @@ const SenderBrowseTrips = () => {
         <div className="mb-8">
           <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Browse trips</h1>
           <p className="font-body text-sm text-slate mt-2">
-            Pick a traveler already flying your route and book space for your item. You pay into escrow once they accept.
+            Pick a traveller already flying your route and book space for your parcel. You pay once they accept, and Eban holds the money until it arrives.
           </p>
         </div>
 
@@ -201,13 +201,16 @@ const SenderBrowseTrips = () => {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={submitBooking} className="space-y-4">
+            <fieldset>
+            <legend className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">What is it?</legend>
             <div className="flex flex-wrap gap-2">
               {ITEM_TYPES.map((type) => (
                 <button
                   key={type}
                   type="button"
+                  aria-pressed={form.itemType === type}
                   onClick={() => setForm({ ...form, itemType: type })}
-                  className={`px-3.5 py-1.5 rounded-xl font-body text-xs font-semibold border transition-all ${
+                  className={`min-h-11 px-3.5 rounded-xl font-body text-xs font-semibold border transition-all ${
                     form.itemType === type ? "bg-gradient-gold text-accent-foreground border-transparent" : "bg-card border-border text-muted-foreground"
                   }`}
                 >
@@ -215,22 +218,27 @@ const SenderBrowseTrips = () => {
                 </button>
               ))}
             </div>
+            </fieldset>
+            <div>
+            <label htmlFor="bk-desc" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">What's inside</label>
             <textarea
+              id="bk-desc"
               required
               rows={3}
               className={`${fieldClasses} resize-none`}
-              placeholder="Describe the item clearly (what it is, how it is packed)"
+              placeholder="e.g. Three dresses and sealed packets of biscuits, packed in one box"
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Weight (kg)</label>
-                <input type="number" step="0.1" min="0.1" max={Number(booking?.available_kg ?? 0)} required className={fieldClasses} value={form.weight} onChange={(e) => setForm({ ...form, weight: e.target.value })} />
+                <label htmlFor="bk-kg" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Weight (kg)</label>
+                <input id="bk-kg" inputMode="decimal" type="number" step="0.1" min="0.1" max={Number(booking?.available_kg ?? 0)} required className={fieldClasses} value={form.weight} onChange={(e) => setForm({ ...form, weight: e.target.value })} />
               </div>
               <div>
-                <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Item value (USD)</label>
-                <input type="number" step="1" min="0" required className={fieldClasses} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
+                <label htmlFor="bk-val" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Item value (USD)</label>
+                <input id="bk-val" inputMode="decimal" type="number" step="1" min="0" required className={fieldClasses} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -238,10 +246,11 @@ const SenderBrowseTrips = () => {
                 <button
                   key={flag}
                   type="button"
+                  aria-pressed={form.flags.includes(flag)}
                   onClick={() =>
                     setForm((f) => ({ ...f, flags: f.flags.includes(flag) ? f.flags.filter((x) => x !== flag) : [...f.flags, flag] }))
                   }
-                  className={`px-3.5 py-1.5 rounded-xl font-body text-xs font-semibold capitalize border transition-all ${
+                  className={`min-h-11 px-3.5 rounded-xl font-body text-xs font-semibold capitalize border transition-all ${
                     form.flags.includes(flag) ? "bg-earth text-gold-light border-gold/40" : "bg-card border-border text-muted-foreground"
                   }`}
                 >
@@ -250,7 +259,7 @@ const SenderBrowseTrips = () => {
               ))}
             </div>
             <div className="bg-secondary/60 rounded-xl p-4 flex items-center justify-between font-body">
-              <span className="text-xs uppercase tracking-wider text-muted-foreground">Total (held in escrow)</span>
+              <span className="text-xs uppercase tracking-wider text-muted-foreground">Total you'll pay</span>
               <span className="font-display text-2xl font-bold text-gold-dark">{money(total)}</span>
             </div>
             {quote && quote.minimumTopUp > 0 && booking?.price_per_kg != null && (
@@ -261,7 +270,7 @@ const SenderBrowseTrips = () => {
               </div>
             )}
             <p className="font-body text-xs text-muted-foreground">
-              Nothing is charged yet. You pay into escrow after the traveler accepts, and the money is released when you confirm you received the item, or automatically 72 hours after delivery if you report no problem.
+              Nothing is charged yet. You pay after the traveller accepts. Eban holds the money and pays the traveller when you confirm it arrived, or automatically 72 hours after delivery if you report no problem.
             </p>
             <button
               type="submit"

@@ -129,6 +129,12 @@ export const AvailableTrips = () => {
             <img src={ebanSymbol} alt="" className="w-9 h-9 mx-auto mb-4" />
             <h3 className="font-display text-xl text-ink mb-2">No open routes at the moment.</h3>
             <p className="font-body text-sm text-slate">Post an open request and travellers heading your way can claim it.</p>
+            <Link
+              to={user ? "/sender/new-request" : "/signup?next=/sender/new-request"}
+              className="mt-6 inline-flex h-11 items-center justify-center gap-2 px-5 rounded-lg bg-brass font-body text-sm font-semibold text-ink hover:bg-[#CB9A22]"
+            >
+              Post a request <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
         ) : (
           <div className="rounded-xl border border-line bg-white overflow-hidden">
@@ -146,6 +152,9 @@ export const AvailableTrips = () => {
                 </div>
                 <p className="font-body text-sm text-ink"><span className="md:hidden text-slate">Departs </span>{shortDate(r.next)}</p>
                 <p className="font-body text-sm text-ink">{r.kg} kg</p>
+                <span className="md:hidden col-span-2 inline-flex items-center gap-1 font-body text-sm font-semibold text-brass-deep">
+                  Request space <ArrowRight className="w-3.5 h-3.5" />
+                </span>
                 <p className="hidden md:block font-body text-sm text-slate">{r.trips}</p>
                 <span className="hidden md:inline-flex w-28 justify-end items-center gap-1 font-body text-sm font-semibold text-brass-deep">
                   Request space <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -157,7 +166,7 @@ export const AvailableTrips = () => {
 
         {!authLoading && !user && (
           <p className="mt-5 font-body text-sm text-slate">
-            New here? <Link to="/signup?next=/sender/trips" className="font-semibold text-brass-deep hover:underline">Create a free account</Link> to see travellers and book space.
+            New here? <Link to="/signup?next=/sender/trips" className="inline-flex min-h-[44px] items-center font-semibold text-brass-deep hover:underline">Create a free account</Link> to see travellers and book space.
           </p>
         )}
       </div>

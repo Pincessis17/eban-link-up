@@ -17,13 +17,20 @@ export const SignaturePad = ({ onCapture, onCancel }: SignaturePadProps) => {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    // Phones fire "resize" when the address bar shows or hides while scrolling. Resizing the buffer
+    // wipes the drawing, so only resync when the width really changes, and reset the signature if it does.
+    let lastWidth = -1;
     const syncSize = () => {
       const rect = canvas.getBoundingClientRect();
+      if (Math.round(rect.width) === lastWidth) return;
+      const hadSize = lastWidth !== -1;
+      lastWidth = Math.round(rect.width);
       const ratio = window.devicePixelRatio || 1;
       canvas.width = Math.round(rect.width * ratio);
       canvas.height = Math.round(rect.height * ratio);
       const ctx = canvas.getContext("2d");
       ctx?.scale(ratio, ratio);
+      if (hadSize) setHasDrawn(false);
     };
     syncSize();
     window.addEventListener("resize", syncSize);
@@ -81,9 +88,12 @@ export const SignaturePad = ({ onCapture, onCancel }: SignaturePadProps) => {
 
   return (
     <div>
-      <p className="font-body text-xs text-muted-foreground mb-2">Sign below to confirm you received the package.</p>
+      <p id="sig-help" className="font-body text-xs text-muted-foreground mb-2">Sign below with your finger to confirm you have the parcel.</p>
       <canvas
         ref={canvasRef}
+        role="img"
+        aria-label="Signature area"
+        aria-describedby="sig-help"
         className="w-full h-40 border border-border rounded-lg bg-background touch-none"
         style={{ touchAction: "none" }}
         onMouseDown={start}
@@ -98,7 +108,7 @@ export const SignaturePad = ({ onCapture, onCancel }: SignaturePadProps) => {
         <button
           type="button"
           onClick={clear}
-          className="flex-1 border border-border text-foreground font-display text-xs font-semibold py-2 rounded-lg hover:bg-secondary transition-colors"
+          className="flex-1 border border-border text-foreground font-display text-sm font-semibold min-h-[44px] py-2 rounded-lg hover:bg-secondary transition-colors"
         >
           Clear
         </button>
@@ -106,7 +116,7 @@ export const SignaturePad = ({ onCapture, onCancel }: SignaturePadProps) => {
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 border border-border text-foreground font-display text-xs font-semibold py-2 rounded-lg hover:bg-secondary transition-colors"
+            className="flex-1 border border-border text-foreground font-display text-sm font-semibold min-h-[44px] py-2 rounded-lg hover:bg-secondary transition-colors"
           >
             Cancel
           </button>
@@ -115,7 +125,7 @@ export const SignaturePad = ({ onCapture, onCancel }: SignaturePadProps) => {
           type="button"
           onClick={save}
           disabled={!hasDrawn}
-          className="flex-1 bg-gradient-gold text-accent-foreground font-display text-xs font-semibold py-2 rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
+          className="flex-1 bg-gradient-gold text-accent-foreground font-display text-sm font-semibold min-h-[44px] py-2 rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
         >
           Confirm signature
         </button>

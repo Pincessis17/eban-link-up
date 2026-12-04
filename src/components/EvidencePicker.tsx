@@ -66,14 +66,17 @@ export const EvidencePicker = ({
         type="file"
         className="hidden"
         accept={isPhoto ? "image/*" : "image/*,application/pdf"}
-        {...(isPhoto ? { capture: "environment" as const } : {})}
         onChange={(e) => choose(e.target.files?.[0] ?? null)}
       />
 
       {!file ? (
         <button
           type="button"
-          onClick={() => input.current?.click()}
+          onClick={() => {
+            // Clear the last pick so choosing the same photo again still fires onChange.
+            if (input.current) input.current.value = "";
+            input.current?.click();
+          }}
           className="w-full border border-dashed border-brass/60 rounded-lg py-6 flex flex-col items-center gap-2 text-brass-deep hover:bg-brass/5 transition-colors"
         >
           {isPhoto ? <Camera className="w-6 h-6" /> : <FileText className="w-6 h-6" />}
@@ -82,20 +85,21 @@ export const EvidencePicker = ({
       ) : (
         <div className="space-y-3">
           {preview ? (
-            <img src={preview} alt="" className="w-full max-h-72 object-contain rounded-lg border border-line bg-paper" />
+            <img src={preview} alt={`Preview: ${title}`} className="w-full max-h-72 object-contain rounded-lg border border-line bg-paper" />
           ) : (
             <div className="flex items-center gap-2 rounded-lg border border-line bg-paper p-3 font-body text-sm text-ink">
               <FileText className="w-4 h-4 text-brass-deep" /> {file.name}
             </div>
           )}
-          <button type="button" onClick={() => choose(null)} className="flex items-center gap-1 font-body text-xs text-slate hover:text-ink">
-            <RotateCcw className="w-3.5 h-3.5" /> Choose a different file
+          <button type="button" onClick={() => choose(null)} className="flex items-center gap-1.5 min-h-[44px] font-body text-sm text-slate hover:text-ink">
+            <RotateCcw className="w-4 h-4" /> {isPhoto ? "Retake or choose another photo" : "Choose a different file"}
           </button>
         </div>
       )}
 
       {withNote && (
         <input
+          aria-label="Transaction reference (optional)"
           value={note}
           onChange={(e) => setNote(e.target.value.slice(0, 300))}
           placeholder="Transaction reference (optional)"

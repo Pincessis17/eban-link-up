@@ -44,13 +44,13 @@ const NotePopup = ({ note, onOpen, onClose }: { note: Note; onOpen: () => void; 
         <span className="block font-body text-[14px] font-semibold text-ink mt-0.5">{note.title ?? "Update"}</span>
         <span className="block font-body text-[13px] leading-snug text-slate mt-0.5 line-clamp-3">{note.message}</span>
       </button>
-      <button type="button" onClick={onClose} aria-label="Dismiss" className="shrink-0 rounded-md p-1 text-slate hover:text-ink">
+      <button type="button" onClick={onClose} aria-label="Dismiss notification" className="-m-2 shrink-0 h-11 w-11 flex items-center justify-center rounded-md text-slate hover:text-ink">
         <X className="w-4 h-4" />
       </button>
     </div>
     {note.link && (
       <div className="px-4 pb-3 -mt-1 flex justify-end">
-        <button type="button" onClick={onOpen} className="h-9 px-4 rounded-full bg-ink font-body text-[13px] font-semibold text-paper hover:bg-ink-2">View</button>
+        <button type="button" onClick={onOpen} className="h-11 px-5 rounded-full bg-ink font-body text-[13px] font-semibold text-paper hover:bg-ink-2">View</button>
       </div>
     )}
   </div>
@@ -173,13 +173,13 @@ export const NotificationBell = ({ dark = false }: { dark?: boolean }) => {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
-          className={`relative p-2 rounded-full transition-colors ${dark ? "text-paper/70 hover:text-paper hover:bg-white/5" : "text-slate hover:text-ink"}`}
+          className={`relative p-2 rounded-full transition-colors after:absolute after:-inset-[5px] after:content-[''] ${dark ? "text-paper/70 hover:text-paper hover:bg-white/5" : "text-slate hover:text-ink"}`}
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
           title="Notifications"
         >
           <Bell className="w-[18px] h-[18px]" />
           {unread > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-kente text-[10px] font-body font-bold text-paper flex items-center justify-center">
+            <span aria-hidden className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-kente text-[10px] font-body font-bold text-paper flex items-center justify-center">
               {unread > 9 ? "9+" : unread}
             </span>
           )}
@@ -189,8 +189,8 @@ export const NotificationBell = ({ dark = false }: { dark?: boolean }) => {
         <div className="flex items-center justify-between px-4 py-3 border-b border-line">
           <span className="font-display text-base">Notifications</span>
           {unreadIds.length > 0 && (
-            <button onClick={() => markRead(unreadIds)} className="flex items-center gap-1 text-[12px] font-body text-brass-deep hover:text-ink">
-              <Check className="w-3.5 h-3.5" /> Mark all read
+            <button onClick={() => markRead(unreadIds)} className="-my-2 min-h-11 flex items-center gap-1 text-[12px] font-body text-brass-deep hover:text-ink">
+              <Check className="w-3.5 h-3.5" aria-hidden /> Mark all read
             </button>
           )}
         </div>
@@ -201,7 +201,7 @@ export const NotificationBell = ({ dark = false }: { dark?: boolean }) => {
               {push === "off" ? "Get a notification on this device, even when Eban is closed." : PUSH_HELP["install-first"]}
             </p>
             {push === "off" && (
-              <button onClick={enablePush} className="mt-2 h-8 px-3.5 rounded-full bg-ink font-body text-[12px] font-semibold text-paper hover:bg-ink-2">
+              <button onClick={enablePush} className="mt-2 h-11 px-4 rounded-full bg-ink font-body text-[12px] font-semibold text-paper hover:bg-ink-2">
                 Turn on notifications
               </button>
             )}
@@ -217,11 +217,14 @@ export const NotificationBell = ({ dark = false }: { dark?: boolean }) => {
                 onClick={() => openNote(n)}
                 className={`w-full text-left px-4 py-3 border-b border-line last:border-0 flex gap-3 hover:bg-paper-2 transition-colors ${n.read_status ? "" : "bg-brass/5"}`}
               >
-                <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${n.read_status ? "bg-transparent" : "bg-brass"}`} />
+                <span aria-hidden className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${n.read_status ? "bg-transparent" : "bg-brass"}`} />
                 <span className="min-w-0 flex-1">
-                  <span className={`block text-[13px] font-body ${n.read_status ? "text-ink" : "text-ink font-semibold"}`}>{n.title ?? "Update"}</span>
+                  <span className={`block text-[13px] font-body ${n.read_status ? "text-ink" : "text-ink font-semibold"}`}>
+                    {!n.read_status && <span className="sr-only">Unread: </span>}
+                    {n.title ?? "Update"}
+                  </span>
                   <span className="block text-[12.5px] font-body text-slate leading-snug mt-0.5">{n.message}</span>
-                  <span className="block text-[11px] font-body text-slate/80 mt-1">{ago(n.created_at)}</span>
+                  <span className="block text-[11px] font-body text-slate mt-1">{ago(n.created_at)}</span>
                 </span>
               </button>
             ))

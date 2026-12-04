@@ -70,7 +70,7 @@ const SenderRequests = () => {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Your requests</h1>
-            <p className="font-body text-sm text-slate mt-2">Track your active requests and coordinate with your matched traveler.</p>
+            <p className="font-body text-sm text-slate mt-2">Tap a request to see where it is and what to do next.</p>
           </div>
 
           <Link
@@ -82,18 +82,18 @@ const SenderRequests = () => {
         </div>
 
         {/* Filter Tabs */}
-        <div className="flex items-center gap-2 mb-6 border-b border-border/80 pb-3">
+        <div className="flex items-center gap-2 mb-6 border-b border-border/80 pb-3 overflow-x-auto">
           <button
             onClick={() => setFilter("all")}
-            className={`px-4 py-2 rounded-xl text-xs font-body font-semibold transition-all ${
+            className={`min-h-11 px-4 rounded-xl text-xs font-body font-semibold whitespace-nowrap transition-all ${
               filter === "all" ? "bg-earth text-gold-light" : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            All Requests ({requests.length})
+            All ({requests.length})
           </button>
           <button
             onClick={() => setFilter("active")}
-            className={`px-4 py-2 rounded-xl text-xs font-body font-semibold transition-all ${
+            className={`min-h-11 px-4 rounded-xl text-xs font-body font-semibold whitespace-nowrap transition-all ${
               filter === "active" ? "bg-earth text-gold-light" : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -101,7 +101,7 @@ const SenderRequests = () => {
           </button>
           <button
             onClick={() => setFilter("delivered")}
-            className={`px-4 py-2 rounded-xl text-xs font-body font-semibold transition-all ${
+            className={`min-h-11 px-4 rounded-xl text-xs font-body font-semibold whitespace-nowrap transition-all ${
               filter === "delivered" ? "bg-earth text-gold-light" : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -116,10 +116,24 @@ const SenderRequests = () => {
           </div>
         )}
 
-        {!loading && filteredRequests.length === 0 && (
+        {!loading && requests.length > 0 && filteredRequests.length === 0 && (
+          <div className="text-center py-12 bg-card rounded-2xl border border-border/80 p-8 max-w-lg mx-auto">
+            <p className="font-body text-sm text-muted-foreground mb-4">
+              {filter === "active" ? "No requests in progress right now." : "None of your requests have been delivered yet."}
+            </p>
+            <button
+              onClick={() => setFilter("all")}
+              className="min-h-11 px-6 rounded-xl border border-border font-body font-semibold text-xs text-foreground hover:bg-secondary"
+            >
+              Show all requests
+            </button>
+          </div>
+        )}
+
+        {!loading && requests.length === 0 && (
           <div className="text-center py-20 bg-card rounded-2xl border border-border/80 p-10 max-w-lg mx-auto">
             <EmptyIllustration kind="package" />
-            <h3 className="font-display text-2xl font-semibold text-foreground mb-2">No package requests found</h3>
+            <h3 className="font-display text-2xl font-semibold text-foreground mb-2">No requests yet</h3>
             <p className="font-body text-sm text-muted-foreground mb-6">
               Browse trips to book a traveler, or post a request and let travelers claim it.
             </p>

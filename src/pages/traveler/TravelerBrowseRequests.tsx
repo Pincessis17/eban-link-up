@@ -120,7 +120,7 @@ const TravelerBrowseRequests = () => {
   return (
     <div className="min-h-screen bg-background">
       <TravelerNav />
-      <div className="container mx-auto px-6 py-10 max-w-5xl">
+      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-5xl">
         <div className="mb-8">
           <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Browse requests</h1>
           <p className="font-body text-sm text-slate mt-2">
@@ -129,12 +129,12 @@ const TravelerBrowseRequests = () => {
         </div>
 
         {!verified && !profileLoading && (
-          <div className="bg-gold/10 border border-gold/30 rounded-2xl p-5 mb-6 flex items-center justify-between gap-4">
+          <div className="bg-gold/10 border border-gold/30 rounded-2xl p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3 font-body text-sm text-foreground">
               <ShieldAlert className="w-5 h-5 text-gold-dark shrink-0" />
               You can browse now, but you need to finish ID verification before claiming a request.
             </div>
-            <Link to="/traveler/verification" className="bg-earth text-gold-light font-body text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0">
+            <Link to="/traveler/verification" className="inline-flex items-center justify-center min-h-[44px] bg-earth text-gold-light font-body text-sm font-semibold px-5 rounded-xl shrink-0">
               Verify
             </Link>
           </div>
@@ -150,8 +150,32 @@ const TravelerBrowseRequests = () => {
         {!loading && visible.length === 0 && (
           <div className="text-center py-16 bg-card rounded-2xl border border-border/80">
             <EmptyIllustration kind="package" />
-            <p className="font-display text-xl font-semibold text-foreground mb-1">No open requests right now</p>
-            <p className="font-body text-sm text-muted-foreground">Post a trip so senders can find and book you directly.</p>
+            {requests.length > 0 ? (
+              <>
+                <p className="font-display text-xl font-semibold text-foreground mb-1">No requests match that route</p>
+                <p className="font-body text-sm text-muted-foreground px-4">Try a country instead of a city, or clear the search.</p>
+                <button
+                  type="button"
+                  onClick={() => { setFrom(""); setTo(""); }}
+                  className="mt-5 inline-flex items-center justify-center min-h-[44px] px-6 border border-border rounded-xl font-body text-sm font-semibold text-foreground hover:bg-secondary transition-colors"
+                >
+                  Clear search
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="font-display text-xl font-semibold text-foreground mb-1">No open requests right now</p>
+                <p className="font-body text-sm text-muted-foreground px-4">Post a trip so senders can find and book you directly.</p>
+              </>
+            )}
+            <div className="mt-3">
+              <Link
+                to="/traveler/new-trip"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-6 bg-gradient-gold text-accent-foreground font-body text-sm font-semibold rounded-xl hover:opacity-90"
+              >
+                <Plus className="w-4 h-4" /> Post a trip
+              </Link>
+            </div>
           </div>
         )}
 
@@ -191,7 +215,7 @@ const TravelerBrowseRequests = () => {
                   <div className="flex flex-wrap gap-1.5 mb-4">
                     {r.special_handling_flags.map((f) => (
                       <span key={f} className="px-2.5 py-0.5 rounded-lg text-[11px] font-body font-semibold bg-earth text-gold-light capitalize">
-                        {f.replace("_", " ")}
+                        {f.replace(/_/g, " ")}
                       </span>
                     ))}
                   </div>
@@ -226,14 +250,15 @@ const TravelerBrowseRequests = () => {
             <DialogTitle className="font-display">Claim this request</DialogTitle>
             <DialogDescription>
               {claiming?.origin_city} to {claiming?.destination_city}, {claiming ? Number(claiming.weight_kg) : 0} kg of {claiming?.item_type.toLowerCase()}.
-              You're responsible for checking the item before you take it.
+              Check the item with the sender before you take it. If it doesn't match the description, don't take it.
             </DialogDescription>
           </DialogHeader>
           {claiming && (
             <div className="space-y-4">
               <div>
-                <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Which trip?</label>
+                <label htmlFor="claim-trip" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Which trip?</label>
                 <select
+                  id="claim-trip"
                   value={tripId}
                   onChange={(e) => setTripId(e.target.value)}
                   className="w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm"

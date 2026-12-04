@@ -373,6 +373,36 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
   const initial = (otherName || "?").slice(0, 1).toUpperCase();
   const busy = phase !== "idle";
 
+  // Keyboard and screen reader focus for the full-screen call: move focus in when it opens (Answer when
+  // ringing, End otherwise), keep Tab inside it, and give focus back to where it was when it closes.
+  const dialogOpen = phase !== "idle" && !(minimized && phase !== "incoming" && phase !== "ended");
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const restoreFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (dialogOpen) {
+      if (!restoreFocus.current) restoreFocus.current = document.activeElement as HTMLElement | null;
+      const el = dialogRef.current;
+      if (!el || el.contains(document.activeElement)) return;
+      (el.querySelector<HTMLElement>("[data-autofocus]") ?? el).focus();
+    } else if (restoreFocus.current) {
+      const back = restoreFocus.current;
+      restoreFocus.current = null;
+      // Minimised for the chat: the chat panel takes focus instead.
+      if (!minimized && back.isConnected) back.focus();
+    }
+  }, [dialogOpen, phase, minimized]);
+
+  const trapTab = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab" || !dialogRef.current) return;
+    const items = Array.from(dialogRef.current.querySelectorAll<HTMLElement>("button:not([disabled])"));
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === dialogRef.current)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+  };
+
   return (
     <CallContext.Provider value={{ startCall, openCall, busy }}>
       {children}
@@ -381,7 +411,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
         <button
           type="button"
           onClick={() => setMinimized(false)}
-          className="fixed top-0 inset-x-0 z-[200] bg-[#1F8A55] text-white font-body text-sm font-semibold py-2.5 px-4 flex items-center justify-center gap-2"
+          className="fixed top-0 inset-x-0 z-[200] min-h-[44px] bg-[#17744A] text-white font-body text-sm font-semibold py-2.5 px-4 flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-[#D9A62A]"
           style={{ paddingTop: "calc(0.625rem + env(safe-area-inset-top))" }}
         >
           <Phone className="w-4 h-4" aria-hidden />
@@ -392,10 +422,13 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
       )}
       {phase !== "idle" && !(minimized && phase !== "incoming" && phase !== "ended") && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={phase === "incoming" ? `${otherName} is calling` : `Call with ${otherName}`}
-          className="fixed inset-0 z-[200] bg-[#0C1119] text-[#FBF7EF] flex flex-col items-center px-8 pt-20 pb-14 font-body"
+          tabIndex={-1}
+          onKeyDown={trapTab}
+          className="fixed inset-0 z-[200] overflow-y-auto outline-none bg-[#0C1119] text-[#FBF7EF] flex flex-col items-center px-8 pt-20 pb-14 font-body"
           style={{ paddingBottom: "calc(3.5rem + env(safe-area-inset-bottom))" }}
         >
           <p className="text-[13px] font-semibold tracking-[0.16em] uppercase text-[#D9A62A]">Eban voice call</p>
@@ -410,7 +443,8 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
           <h2 className="mt-10 font-display text-4xl leading-tight text-center">
             {phase === "incoming" ? `${otherName} is calling` : otherName}
           </h2>
-          <p className="mt-3 text-lg text-[#DDE1E7] tabular-nums" aria-live="polite">
+          {/* The running timer is left out of announcements so a screen reader isn't read the time every second. */}
+          <p className="mt-3 text-lg text-[#DDE1E7] tabular-nums" aria-live={phase === "active" ? "off" : "polite"}>
             {phase === "outgoing" && "Ringing..."}
             {phase === "connecting" && "Connecting..."}
             {phase === "active" && mmss(seconds)}
@@ -418,7 +452,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
             {phase === "incoming" && <span className="text-base text-[#B9C0CB]">About your Eban delivery</span>}
           </p>
           {phase === "active" && (
-            <p className="mt-3 flex items-center gap-2 text-[13px] text-[#B9C0CB]">
+            <p role="status" className="mt-3 flex items-center gap-2 text-[13px] text-[#B9C0CB]">
               <Signal className={`w-4 h-4 ${weak ? "text-[#E0A23B]" : "text-[#1F8A55]"}`} aria-hidden />
               {weak ? "Weak connection, reconnecting..." : "Connected"}
             </p>
@@ -433,14 +467,14 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
             {phase === "incoming" ? (
               <div className="flex justify-between px-3">
                 <CallButton label="Decline" color="bg-[#C2412D] text-white" onClick={hangUp}><PhoneOff className="w-8 h-8" /></CallButton>
-                <CallButton label="Answer" color="bg-[#1F8A55] text-white" onClick={answer}><Phone className="w-8 h-8" /></CallButton>
+                <CallButton label="Answer" color="bg-[#17744A] text-white" onClick={answer} autoFocus><Phone className="w-8 h-8" /></CallButton>
               </div>
             ) : phase === "ended" ? null : (
               <div className="flex justify-between items-start px-1">
                 <CallButton label={muted ? "Unmute" : "Mute"} color={muted ? "bg-[#FBF7EF] text-[#0C1119]" : "bg-[#2A2F38] text-white"} onClick={toggleMute} small>
                   {muted ? <MicOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
                 </CallButton>
-                <CallButton label={phase === "outgoing" ? "Cancel" : "End"} color="bg-[#C2412D] text-white" onClick={hangUp}><PhoneOff className="w-8 h-8" /></CallButton>
+                <CallButton label={phase === "outgoing" ? "Cancel call" : "End call"} color="bg-[#C2412D] text-white" onClick={hangUp} autoFocus><PhoneOff className="w-8 h-8" /></CallButton>
                 <CallButton label="Chat" color="bg-[#2A2F38] text-white" onClick={openChat} small><MessageCircle className="w-7 h-7" /></CallButton>
               </div>
             )}
@@ -451,16 +485,17 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-const CallButton = ({ label, color, onClick, small, children }: { label: string; color: string; onClick: () => void; small?: boolean; children: React.ReactNode }) => (
+const CallButton = ({ label, color, onClick, small, autoFocus, children }: { label: string; color: string; onClick: () => void; small?: boolean; autoFocus?: boolean; children: React.ReactNode }) => (
   <div className="flex flex-col items-center gap-3">
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`${small ? "w-[68px] h-[68px]" : "w-[76px] h-[76px]"} rounded-full ${color} flex items-center justify-center focus:outline-none focus-visible:ring-4 focus-visible:ring-[#D9A62A]/60 active:scale-95 transition-transform`}
+      data-autofocus={autoFocus ? "" : undefined}
+      className={`${small ? "w-[68px] h-[68px]" : "w-[76px] h-[76px]"} rounded-full ${color} flex items-center justify-center focus:outline-none focus-visible:ring-4 focus-visible:ring-[#D9A62A]/60 motion-safe:active:scale-95 motion-safe:transition-transform`}
     >
       {children}
     </button>
-    <span className="text-[15px] text-[#DDE1E7]">{label}</span>
+    <span className="text-[15px] text-[#DDE1E7]" aria-hidden>{label}</span>
   </div>
 );

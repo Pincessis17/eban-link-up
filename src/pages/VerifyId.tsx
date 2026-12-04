@@ -94,19 +94,20 @@ const VerifyId = () => {
         {!blocked && (
           <form onSubmit={submit} className="bg-card rounded-2xl p-6 sm:p-8 border border-border/80 space-y-6">
             <div>
-              <label className="font-body text-xs font-semibold uppercase tracking-wider text-foreground mb-2 block">Document type</label>
-              <select value={docType} onChange={(e) => setDocType(e.target.value)}
+              <label htmlFor="id-doc-type" className="font-body text-xs font-semibold uppercase tracking-wider text-foreground mb-2 block">Document type</label>
+              <select id="id-doc-type" value={docType} onChange={(e) => setDocType(e.target.value)}
                 className="w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/20">
                 {DOCUMENT_TYPES.map((t) => <option key={t}>{t}</option>)}
               </select>
             </div>
             <div>
-              <label className="font-body text-xs font-semibold uppercase tracking-wider text-foreground mb-2 block">Photo or scan</label>
-              <div className="border-2 border-dashed border-border/80 rounded-2xl p-8 text-center bg-secondary/30 relative">
-                <input type="file" accept="image/*,.pdf" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+              <label htmlFor="id-doc-file" className="font-body text-xs font-semibold uppercase tracking-wider text-foreground mb-2 block">Photo or scan</label>
+              {/* The real file input is invisible over the drop zone, so show its keyboard focus on the zone itself. */}
+              <div className="border-2 border-dashed border-border/80 rounded-2xl p-8 text-center bg-secondary/30 relative focus-within:border-gold focus-within:ring-2 focus-within:ring-ring">
+                <input id="id-doc-file" type="file" accept="image/*,.pdf" required aria-describedby="id-doc-file-help" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
                 <Upload className="w-9 h-9 text-gold-dark/60 mx-auto mb-3" />
                 <p className="font-body text-sm font-semibold text-foreground break-all">{file ? file.name : "Tap to choose a photo or PDF"}</p>
-                <p className="font-body text-sm text-slate mt-2">PNG, JPG or PDF, up to 10MB. All four corners visible.</p>
+                <p id="id-doc-file-help" className="font-body text-sm text-slate mt-2">PNG, JPG or PDF, up to 10MB. All four corners visible.</p>
               </div>
             </div>
             <button type="submit" disabled={uploading || !file}

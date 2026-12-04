@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -25,6 +25,7 @@ interface DeliveryRequest {
   destination_country: string;
   destination_city: string;
   item_type: string;
+  item_description?: string | null;
   weight_kg: number;
   item_value: number;
   preferred_date: string | null;
@@ -55,8 +56,8 @@ interface HandoffPreference {
 const STATUS_STEPS = ["accepted_by_traveller", "paid", "handed_to_traveller", "in_transit", "delivered"];
 const STATUS_LABELS: Record<string, string> = {
   accepted_by_traveller: "Accepted",
-  paid: "Funded",
-  handed_to_traveller: "Received",
+  paid: "Paid",
+  handed_to_traveller: "Collected",
   in_transit: "In transit",
   delivered: "Delivered",
 };
@@ -208,7 +209,12 @@ const TravelerRequestDetail = () => {
     return (
       <div className="min-h-screen bg-background">
         <TravelerNav />
-        <div className="text-center py-16 font-body text-muted-foreground">Request not found.</div>
+        <div className="text-center py-16 px-6 font-body text-muted-foreground">
+          <p>We couldn't find this request. It may have been cancelled or taken by someone else.</p>
+          <Link to="/traveler/requests" className="inline-flex items-center justify-center min-h-[44px] mt-4 px-5 rounded-lg border border-border text-foreground font-display text-sm font-semibold hover:bg-secondary transition-colors">
+            Back to your bookings
+          </Link>
+        </div>
       </div>
     );
   }
@@ -216,8 +222,8 @@ const TravelerRequestDetail = () => {
   return (
     <div className="min-h-screen bg-background">
       <TravelerNav />
-      <div className="container mx-auto px-6 py-10 max-w-xl">
-        <div className="bg-card rounded-2xl border border-border p-8">
+      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-xl">
+        <div className="bg-card rounded-2xl border border-border p-5 sm:p-8">
           <p className="font-body text-xs text-muted-foreground mb-1">Request</p>
           <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-4">
             {request.origin_city}, {request.origin_country} &rarr; {request.destination_city}, {request.destination_country}
@@ -227,6 +233,22 @@ const TravelerRequestDetail = () => {
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <ProfileLink requestId={request.id} name={counterparty.first_name} />
               <CallButton requestId={request.id} status={request.status} name={counterparty.first_name} />
+            </div>
+          )}
+
+          {request.item_description && (
+            <div className="mb-4">
+              <p className="font-body text-xs text-muted-foreground mb-1">What the sender says is inside</p>
+              <p className="font-body text-sm text-foreground whitespace-pre-line">{request.item_description}</p>
+            </div>
+          )}
+          {request.special_handling_flags?.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-4">
+              {request.special_handling_flags.map((f) => (
+                <span key={f} className="px-2.5 py-0.5 rounded-lg text-[11px] font-body font-semibold bg-earth text-gold-light capitalize">
+                  {f.replace(/_/g, " ")}
+                </span>
+              ))}
             </div>
           )}
 
@@ -256,7 +278,7 @@ const TravelerRequestDetail = () => {
           </div>
 
           <div className="bg-accent/10 text-accent-foreground rounded-lg p-3 mb-6 font-body text-xs">
-            EBAN is a marketplace: you and the sender are responsible for the item and its handover. Check what you are carrying before you take it. Use Messages to agree the handover.
+            Eban is a marketplace: you and the sender are responsible for the item and its handover. You only carry what you've seen and agree to carry. Use Messages to agree the handover.
           </div>
 
           {match.status === "pending" && (
@@ -276,7 +298,7 @@ const TravelerRequestDetail = () => {
 
           {match.status === "accepted" && !handoff && (
             <form onSubmit={handleHandoffSubmit} className="space-y-4">
-              <p className="font-display text-sm font-semibold text-foreground">When would you like to receive the package?</p>
+              <p className="font-display text-sm font-semibold text-foreground">Where will you collect the parcel?</p>
               <div className="space-y-2">
                 <button
                   type="button"
@@ -302,12 +324,12 @@ const TravelerRequestDetail = () => {
               {handoffType === "custom" && (
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="font-display text-xs font-semibold text-foreground mb-1 block">Time</label>
-                    <input type="datetime-local" required className={inputClasses} value={customTime} onChange={(e) => setCustomTime(e.target.value)} />
+                    <label htmlFor="ho-time" className="font-display text-xs font-semibold text-foreground mb-1 block">Time</label>
+                    <input id="ho-time" type="datetime-local" required className={inputClasses} value={customTime} onChange={(e) => setCustomTime(e.target.value)} />
                   </div>
                   <div>
-                    <label className="font-display text-xs font-semibold text-foreground mb-1 block">Location</label>
-                    <input type="text" required className={inputClasses} placeholder="e.g. Arrival hall, Terminal 2" value={customLocation} onChange={(e) => setCustomLocation(e.target.value)} />
+                    <label htmlFor="ho-place" className="font-display text-xs font-semibold text-foreground mb-1 block">Location</label>
+                    <input id="ho-place" type="text" required className={inputClasses} placeholder="e.g. Arrival hall, Terminal 2" value={customLocation} onChange={(e) => setCustomLocation(e.target.value)} />
                   </div>
                 </div>
               )}
@@ -341,15 +363,28 @@ const TravelerRequestDetail = () => {
 
               {request.status === "accepted_by_traveller" && (
                 <p className="font-body text-sm text-muted-foreground text-center py-4">
-                  Waiting for the sender to pay into escrow. Don't take the item until the payment shows as funded.
+                  Waiting for the sender to pay. Eban holds the money until delivery. Don't take the parcel until the tracker above shows "Paid".
                 </p>
+              )}
+              {["paid", "dropped_off"].includes(request.status) && (
+                <div className="rounded-xl border border-gold/30 bg-gold/5 p-4 mb-4 font-body text-sm text-foreground">
+                  <p className="font-display text-sm font-semibold mb-2">Before you take the parcel</p>
+                  <ul className="list-disc pl-5 space-y-1 text-slate">
+                    <li>Ask the sender to open it, and look inside yourself.</li>
+                    <li>Check it matches what's described above and the weight you agreed.</li>
+                    <li>Don't take anything sealed that you can't check, or anything you're not comfortable carrying.</li>
+                  </ul>
+                  <p className="mt-2 text-slate">
+                    If something isn't right, don't take it. Use "Report an issue" at the bottom of this page and Eban will review it.
+                  </p>
+                </div>
               )}
               {["paid", "dropped_off"].includes(request.status) && !photoKinds.includes("handover_photo") && (
                 <EvidencePicker
                   requestId={request.id}
                   kind="handover_photo"
                   title="Step 1: photo of the parcel"
-                  hint="When the sender hands it over, take a clear photo of the parcel showing its condition. The sender and Eban get a copy, which protects you both."
+                  hint="Once you've checked it, take a clear photo of the parcel showing its condition. The sender and Eban get a copy, which protects you both."
                   buttonLabel="Save photo"
                   onUploaded={load}
                 />
@@ -363,8 +398,13 @@ const TravelerRequestDetail = () => {
                 <SignaturePad onCapture={handleSignatureCapture} onCancel={() => setShowSignature(false)} />
               )}
               {request.status === "handed_to_traveller" && (
+                <p className="font-body text-sm text-muted-foreground text-center mb-3">
+                  You have the parcel. When you set off on your trip, let the sender know.
+                </p>
+              )}
+              {request.status === "handed_to_traveller" && (
                 <button onClick={() => advanceStatus("in_transit")} disabled={busy} className="w-full border border-border text-foreground font-display font-bold py-3 rounded-lg text-sm hover:bg-secondary transition-colors disabled:opacity-50">
-                  Mark in transit
+                  I'm on my way: mark in transit
                 </button>
               )}
               {request.status === "in_transit" && (
@@ -377,7 +417,7 @@ const TravelerRequestDetail = () => {
                       requestId={request.id}
                       kind="delivery_photo"
                       title="Photo at delivery"
-                      hint="Take a photo of the parcel at the hand-over, ideally with the recipient or the place you left it. It is your proof of delivery."
+                      hint="Take a photo of the parcel as you hand it to the recipient. It is your proof of delivery."
                       buttonLabel="Save photo"
                       onUploaded={load}
                     />
@@ -407,10 +447,11 @@ const TravelerRequestDetail = () => {
               {request.status === "completed" && (
                 <p className="font-body text-sm text-green-700 text-center py-4">
                   Confirmed by the sender. {money(request.agreed_price ?? request.offered_price)} is on its way to you. Thank you for carrying!
+                  <Link to="/traveler/earnings" className="block mt-2 underline text-foreground">Check your payout details</Link>
                 </p>
               )}
               {request.status === "disputed" && (
-                <p className="font-body text-sm text-destructive text-center py-4">A dispute is open. The payment stays in escrow while EBAN reviews it.</p>
+                <p className="font-body text-sm text-destructive text-center py-4">A dispute is open. The payment stays in escrow while Eban reviews it.</p>
               )}
             </div>
           )}

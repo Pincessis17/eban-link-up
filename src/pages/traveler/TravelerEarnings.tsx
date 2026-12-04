@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTravellerProfile } from "@/hooks/useTravellerProfile";
 import { TravelerNav } from "@/components/TravelerNav";
 import { useLiveRefresh } from "@/lib/liveRefresh";
+import { money } from "@/lib/marketplace";
 
 interface Payout {
   id: string;
@@ -24,6 +25,13 @@ interface HeldRequest {
 
 const inputCls =
   "w-full bg-background border border-border rounded-xl px-4 py-3 font-body text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
+
+const statusLabels: Record<string, string> = {
+  pending: "Waiting to send",
+  processing: "Sending",
+  paid: "Paid",
+  failed: "Failed: check your details",
+};
 
 const statusColors: Record<string, string> = {
   pending: "bg-gold/15 text-gold-dark border-gold/30",
@@ -113,41 +121,41 @@ const TravelerEarnings = () => {
     <div className="min-h-screen bg-background">
       <TravelerNav />
 
-      <div className="container mx-auto px-6 py-10 max-w-3xl">
+      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-3xl">
         <div className="flex items-center gap-4 mb-8">
           <div className="w-12 h-12 rounded-2xl bg-gradient-gold flex items-center justify-center">
             <Wallet className="w-6 h-6 text-accent-foreground" />
           </div>
           <div>
             <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Earnings and payouts</h1>
-            <p className="font-body text-sm text-slate mt-2">Track your baggage space compensation and withdrawal history.</p>
+            <p className="font-body text-sm text-slate mt-2">What you've earned from carrying parcels, and where Eban sends it.</p>
           </div>
         </div>
 
         {/* Metric Summary Cards */}
         <div className="grid sm:grid-cols-2 gap-4 mb-10">
           <div className="bg-charcoal text-white rounded-2xl p-6 border border-gold/20 shadow-xl relative overflow-hidden">
-            <span className="font-body text-[10px] uppercase tracking-widest text-gold-light">Total Disbursed Payouts</span>
+            <span className="font-body text-[10px] uppercase tracking-widest text-gold-light">Paid out to you</span>
             <div className="flex items-baseline gap-1 mt-2">
-              <span className="font-display text-4xl font-bold text-white">${totalPaid}</span>
+              <span className="font-display text-4xl font-bold text-white">{money(totalPaid)}</span>
               <span className="font-body text-xs text-gray-400">USD</span>
             </div>
             <p className="font-body text-xs text-emerald-400 mt-2 flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5" /> Transfer completed directly to bank
+              <CheckCircle2 className="w-3.5 h-3.5" /> Already sent to your payout details
             </p>
           </div>
 
           <div className="bg-card rounded-2xl p-6 border border-border/80">
             <span className="font-body text-[10px] uppercase tracking-widest text-muted-foreground">In escrow</span>
             <div className="flex items-baseline gap-1 mt-2">
-              <span className="font-display text-4xl font-bold text-gold-dark">${inEscrow}</span>
+              <span className="font-display text-4xl font-bold text-gold-dark">{money(inEscrow)}</span>
               <span className="font-body text-xs text-muted-foreground">USD</span>
             </div>
             <p className="font-body text-xs text-muted-foreground mt-2 flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-gold-dark" /> Held by Eban until the sender confirms receipt
             </p>
             {awaitingTransfer > 0 && (
-              <p className="font-body text-xs text-foreground mt-2">${awaitingTransfer} confirmed and waiting for Eban to transfer</p>
+              <p className="font-body text-xs text-foreground mt-2">{money(awaitingTransfer)} confirmed and waiting for Eban to send</p>
             )}
           </div>
         </div>
@@ -159,7 +167,7 @@ const TravelerEarnings = () => {
               <h3 className="font-display text-xl text-foreground">Where we send your earnings</h3>
             </div>
             {hasDetails && !editing && (
-              <button onClick={() => setEditing(true)} className="font-body text-sm font-semibold text-forest hover:underline">
+              <button onClick={() => setEditing(true)} className="min-h-[44px] px-2 font-body text-sm font-semibold text-forest hover:underline">
                 Edit
               </button>
             )}
@@ -186,14 +194,15 @@ const TravelerEarnings = () => {
           {(editing || !hasDetails) && (
             <div className="mt-5 grid sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <label className="font-body text-sm font-semibold text-foreground mb-2 block">How should we pay you?</label>
+                <p className="font-body text-sm font-semibold text-foreground mb-2">How should we pay you?</p>
                 <div className="flex gap-2">
                   {[{ id: "bank", label: "Bank transfer" }, { id: "mobile_money", label: "Mobile money" }].map((m) => (
                     <button
                       key={m.id}
                       type="button"
+                      aria-pressed={details.method === m.id}
                       onClick={() => setDetails({ ...details, method: m.id })}
-                      className={`px-4 py-2.5 rounded-xl border font-body text-sm transition-colors ${details.method === m.id ? "bg-forest text-white border-forest font-semibold" : "bg-card text-muted-foreground border-border hover:border-gold/50"}`}
+                      className={`min-h-[44px] px-4 py-2.5 rounded-xl border font-body text-sm transition-colors ${details.method === m.id ? "bg-forest text-white border-forest font-semibold" : "bg-card text-muted-foreground border-border hover:border-gold/50"}`}
                     >
                       {m.label}
                     </button>
@@ -201,23 +210,23 @@ const TravelerEarnings = () => {
                 </div>
               </div>
               <div>
-                <label className="font-body text-sm font-semibold text-foreground mb-2 block">Account name</label>
-                <input className={inputCls} value={details.name} onChange={(e) => setDetails({ ...details, name: e.target.value })} placeholder="Name on the account" />
+                <label htmlFor="po-name" className="font-body text-sm font-semibold text-foreground mb-2 block">Account name</label>
+                <input id="po-name" autoComplete="name" className={inputCls} value={details.name} onChange={(e) => setDetails({ ...details, name: e.target.value })} placeholder="Name on the account" />
               </div>
               <div>
-                <label className="font-body text-sm font-semibold text-foreground mb-2 block">{details.method === "bank" ? "Account number" : "Mobile number"}</label>
-                <input className={inputCls} value={details.number} onChange={(e) => setDetails({ ...details, number: e.target.value })} placeholder={details.method === "bank" ? "Account number or IBAN" : "e.g. +233 24 000 0000"} />
+                <label htmlFor="po-number" className="font-body text-sm font-semibold text-foreground mb-2 block">{details.method === "bank" ? "Account number" : "Mobile number"}</label>
+                <input id="po-number" inputMode={details.method === "bank" ? "text" : "tel"} className={inputCls} value={details.number} onChange={(e) => setDetails({ ...details, number: e.target.value })} placeholder={details.method === "bank" ? "Account number or IBAN" : "e.g. +233 24 000 0000"} />
               </div>
               <div className="sm:col-span-2">
-                <label className="font-body text-sm font-semibold text-foreground mb-2 block">{details.method === "bank" ? "Bank name" : "Provider (MTN, Vodafone, Orange...)"}</label>
-                <input className={inputCls} value={details.provider} onChange={(e) => setDetails({ ...details, provider: e.target.value })} />
+                <label htmlFor="po-provider" className="font-body text-sm font-semibold text-foreground mb-2 block">{details.method === "bank" ? "Bank name" : "Provider (MTN, Vodafone, Orange...)"}</label>
+                <input id="po-provider" className={inputCls} value={details.provider} onChange={(e) => setDetails({ ...details, provider: e.target.value })} />
               </div>
               <div className="sm:col-span-2 flex gap-3">
                 <button onClick={saveDetails} disabled={saving} className="bg-gradient-gold text-accent-foreground font-body text-sm font-semibold px-6 py-3 rounded-xl hover:opacity-90 disabled:opacity-50">
                   {saving ? "Saving..." : "Save payout details"}
                 </button>
                 {hasDetails && (
-                  <button onClick={() => setEditing(false)} className="font-body text-sm text-muted-foreground px-4">Cancel</button>
+                  <button onClick={() => setEditing(false)} className="min-h-[44px] font-body text-sm text-muted-foreground px-4">Cancel</button>
                 )}
               </div>
               <p className="sm:col-span-2 font-body text-xs text-muted-foreground">Only you and the Eban team can see these details.</p>
@@ -225,7 +234,7 @@ const TravelerEarnings = () => {
           )}
         </div>
 
-        <h3 className="font-display text-2xl font-light text-foreground mb-4">Payout Transaction History</h3>
+        <h3 className="font-display text-2xl font-light text-foreground mb-4">Payout history</h3>
 
         {loading && (
           <div className="text-center py-16 font-body text-muted-foreground">
@@ -242,7 +251,7 @@ const TravelerEarnings = () => {
 
         <div className="grid gap-3">
           {payouts.map((p) => (
-            <div key={p.id} className="flex items-center justify-between p-5 rounded-2xl border border-border/80 bg-card shadow-sm hover:border-gold/30 transition-colors">
+            <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 p-5 rounded-2xl border border-border/80 bg-card shadow-sm hover:border-gold/30 transition-colors">
               <div>
                 <p className="font-body text-sm font-semibold text-foreground">
                   {p.delivery_requests?.origin_city ?? "Route"} &rarr; {p.delivery_requests?.destination_city ?? "Destination"}
@@ -250,10 +259,10 @@ const TravelerEarnings = () => {
                 <p className="font-body text-sm text-slate mt-2">{new Date(p.created_at).toLocaleDateString()}</p>
               </div>
 
-              <div className="flex items-center gap-4">
-                <span className="font-mono text-lg font-bold text-foreground">${p.amount} USD</span>
-                <span className={`px-3 py-1 rounded-full text-xs font-body font-semibold uppercase tracking-wider border ${statusColors[p.status] ?? statusColors.pending}`}>
-                  {p.status}
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-mono text-lg font-bold text-foreground">{money(p.amount)}</span>
+                <span className={`px-3 py-1 rounded-full text-xs font-body font-semibold border ${statusColors[p.status] ?? statusColors.pending}`}>
+                  {statusLabels[p.status] ?? p.status.replace(/_/g, " ")}
                 </span>
               </div>
             </div>

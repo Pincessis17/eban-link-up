@@ -23,6 +23,13 @@ interface Trip {
   status: string;
 }
 
+const tripStatusLabel: Record<string, string> = {
+  open: "Open to bookings",
+  full: "Full",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
 const TravelerHome = () => {
   const { travellerProfile, loading: profileLoading } = useTravellerProfile();
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -61,13 +68,13 @@ const TravelerHome = () => {
     <div className="min-h-screen bg-background">
       <TravelerNav />
 
-      <div className="container mx-auto px-6 py-10 max-w-4xl">
+      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-4xl">
         <VerificationNudge why="so senders can book you and you can claim requests" />
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Your trips</h1>
-            <p className="font-body text-sm text-slate mt-2">Manage your active flight itineraries and luggage space.</p>
+            <p className="font-body text-sm text-slate mt-2">Your upcoming flights and the luggage space you've offered.</p>
           </div>
 
           <Link
@@ -88,7 +95,7 @@ const TravelerHome = () => {
         {!loading && trips.length === 0 && (
           <div className="text-center py-20 bg-card rounded-2xl border border-border/80 p-10 max-w-lg mx-auto">
             <EmptyIllustration kind="plane" />
-            <h3 className="font-display text-2xl font-semibold text-foreground mb-2">No active flight trips listed</h3>
+            <h3 className="font-display text-2xl font-semibold text-foreground mb-2">No trips yet</h3>
             <p className="font-body text-sm text-muted-foreground mb-6">
               Share your upcoming flight and your price per kg. Senders can book you, and you can claim open requests on your route.
             </p>
@@ -117,27 +124,27 @@ const TravelerHome = () => {
                       <Calendar className="w-3.5 h-3.5 text-gold-dark" />
                       {new Date(trip.departure_date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
                     </div>
-                    <span className="px-3 py-1 rounded-full text-xs font-body font-semibold bg-secondary text-secondary-foreground uppercase tracking-wider">
-                      {trip.status}
+                    <span className="px-3 py-1 rounded-full text-xs font-body font-semibold bg-secondary text-secondary-foreground">
+                      {tripStatusLabel[trip.status] ?? trip.status.replace(/_/g, " ")}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-2xl font-bold text-foreground">{trip.origin_city}</span>
-                    <div className="flex-1 flex items-center gap-1 max-w-[120px]">
+                    <span className="font-mono text-xl sm:text-2xl font-bold text-foreground break-words min-w-0">{trip.origin_city}</span>
+                    <div className="flex-1 flex items-center gap-1 max-w-[120px] min-w-[40px]">
                       <span className="w-1.5 h-1.5 rounded-full bg-gold" />
                       <div className="h-px bg-border flex-1 relative flex items-center justify-center">
                         <Plane className="w-3.5 h-3.5 text-gold absolute -top-1.5" />
                       </div>
                       <span className="w-1.5 h-1.5 rounded-full bg-gold" />
                     </div>
-                    <span className="font-mono text-2xl font-bold text-foreground">{trip.destination_city}</span>
+                    <span className="font-mono text-xl sm:text-2xl font-bold text-foreground break-words min-w-0">{trip.destination_city}</span>
                   </div>
 
                   <div className="bg-secondary/40 rounded-xl p-3.5 border border-border/60 max-w-md">
-                    <div className="flex justify-between items-center text-xs mb-1 font-body">
+                    <div className="flex flex-wrap justify-between items-center gap-1 text-xs mb-1 font-body">
                       <span className="text-muted-foreground flex items-center gap-1.5">
-                        <Weight className="w-3.5 h-3.5 text-gold-dark" /> Luggage Allowance
+                        <Weight className="w-3.5 h-3.5 text-gold-dark" /> Luggage space
                       </span>
                       <span className="font-semibold text-foreground">{trip.available_kg} kg available / {trip.capacity_kg} kg total</span>
                     </div>

@@ -18,7 +18,7 @@ type ProfileData = {
 type Review = { rating: number; comment: string | null; created_at: string; reviewer_first_name: string; reviewer_role: string; route: string };
 
 const Stars = ({ value, size = "w-4 h-4" }: { value: number; size?: string }) => (
-  <span className="inline-flex gap-0.5" aria-label={`${value} out of 5`}>
+  <span className="inline-flex gap-0.5" role="img" aria-label={`${Math.round(value * 10) / 10} out of 5 stars`}>
     {[1, 2, 3, 4, 5].map((n) => (
       <Star key={n} className={`${size} ${n <= Math.round(value) ? "fill-gold text-gold" : "text-border"}`} />
     ))}

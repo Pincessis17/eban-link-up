@@ -2,8 +2,9 @@ import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { SUPPORT_WHATSAPP_URL } from "@/lib/siteConfig";
+import { usePlatformFee, type FeeSettings } from "@/lib/fees";
 
-const FAQS: Record<string, { q: string; a: string }[]> = {
+const faqs = (fee: FeeSettings): Record<string, { q: string; a: string }[]> => ({
   General: [
     {
       q: "What is Eban?",
@@ -19,7 +20,7 @@ const FAQS: Record<string, { q: string; a: string }[]> = {
     },
     {
       q: "Which routes are available?",
-      a: "Whatever travelers have posted. The Available routes section on this page shows where there is open space right now, and it changes as new trips are added.",
+      a: "Whatever travelers have posted. The Open routes section on this page shows where there is open space right now, and it changes as new trips are added.",
     },
   ],
   "Safety & Security": [
@@ -43,7 +44,7 @@ const FAQS: Record<string, { q: string; a: string }[]> = {
   "Pricing & Payments": [
     {
       q: "How much does it cost to send a package?",
-      a: "Each traveler sets their own price per kg, and you see it before you book. We show travelers suggested rates as a guide, but they can charge what they like. Eban adds a service fee (currently 15% of the traveller's price, minimum $3), always shown before you pay.",
+      a: `Each traveler sets their own price per kg, and you see it before you book. We show travelers suggested rates as a guide, but they can charge what they like. Eban adds a service fee (currently ${fee.percent}% of the traveler's price, minimum USD ${fee.minimum}), always shown before you pay.`,
     },
     {
       q: "How do I pay?",
@@ -58,9 +59,10 @@ const FAQS: Record<string, { q: string; a: string }[]> = {
       a: "Yes. Each traveler lists how many kg they have free, and your item has to fit that and follow airline rules. The limit is shown on each trip before you book.",
     },
   ],
-};
+});
 
 export const FaqSection = () => {
+  const FAQS = faqs(usePlatformFee());
   const tabs = Object.keys(FAQS);
   const [tab, setTab] = useState(tabs[0]);
 
@@ -96,7 +98,7 @@ export const FaqSection = () => {
                   role="tab"
                   aria-selected={tab === t}
                   onClick={() => setTab(t)}
-                  className={`px-4 py-2 rounded-full text-xs font-body font-semibold transition-colors border ${
+                  className={`min-h-[44px] px-4 py-2 rounded-full text-[13px] font-body font-semibold transition-colors border ${
                     tab === t ? "bg-ink text-paper border-ink" : "bg-card text-muted-foreground border-border hover:border-gold/50"
                   }`}
                 >

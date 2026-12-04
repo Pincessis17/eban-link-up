@@ -12,7 +12,13 @@ export const AuthShell = ({ headline, children }: { headline: string; children: 
       <div className="flex flex-col px-6 sm:px-12 lg:px-16 py-10">
         <EbanLogo to="/?view=site" sub="Peer delivery" />
         <div className="flex-1 flex items-center">
-          <div className="w-full max-w-[380px] py-10">{children}</div>
+          <div className="w-full max-w-[380px] py-10">
+            {children}
+            {/* The photo panel with this promise is desktop-only; keep the reassurance on phones too. */}
+            <p className="lg:hidden mt-8 pt-5 border-t border-line font-body text-xs text-slate leading-relaxed">
+              Every traveller is ID-checked. Every payment is held until the parcel arrives.
+            </p>
+          </div>
         </div>
       </div>
       <div className="relative hidden lg:block overflow-hidden bg-ink-2">

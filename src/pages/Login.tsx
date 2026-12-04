@@ -72,7 +72,7 @@ const Login = () => {
         <div>
           <div className="flex items-baseline justify-between">
             <label className={authLabel} htmlFor="password">Password</label>
-            <Link to="/forgot-password" className="font-body text-xs text-slate hover:text-ink">Forgot password?</Link>
+            <Link to="/forgot-password" className="inline-flex min-h-[44px] items-center -my-3 font-body text-[13px] text-slate hover:text-ink">Forgot password?</Link>
           </div>
           <input id="password" type="password" required autoComplete="current-password" className={authInput} placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>

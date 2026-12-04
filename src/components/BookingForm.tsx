@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { CityPicker, type Place } from "@/components/CityPicker";
 import { VerificationNudge } from "@/components/VerificationNudge";
 import { canonicalCity, sameCity } from "@/lib/cities";
-import { parcelQuote, usePlatformFee } from "@/lib/fees";
+import { allInRate, parcelQuote, usePlatformFee } from "@/lib/fees";
 import { errMsg, formatDate, money } from "@/lib/marketplace";
 
 const ITEM_TYPES = ["Documents", "Clothing", "Gifts", "Food (packaged)", "Electronics", "Cosmetics", "Other"];
@@ -63,6 +63,7 @@ const BookingForm = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [doneId, setDoneId] = useState<string | null>(null);
+  const [recipientSaved, setRecipientSaved] = useState(true);
 
   useEffect(() => {
     if (!user) return;
@@ -139,6 +140,7 @@ const BookingForm = () => {
       p_pickup_note: recipient.pickup,
     });
     if (he) console.warn("Recipient details not saved yet", he);
+    setRecipientSaved(!he);
     setSaving(false);
     setDoneId(data.id);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -157,6 +159,11 @@ const BookingForm = () => {
           <p className="font-body text-slate mt-3 max-w-md mx-auto">
             Travellers going {from.city} → {to.city} can now see it and offer to carry it. We'll notify you the moment one does. You don't pay anything until a traveller accepts.
           </p>
+          {!recipientSaved && (
+            <p role="alert" className="mt-4 max-w-md mx-auto rounded-lg bg-kente/10 border border-kente/30 px-4 py-3 font-body text-sm text-kente">
+              Your request is posted, but we couldn't save the recipient's details. Open your request and add them under "Who receives it".
+            </p>
+          )}
           <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
             <button onClick={() => navigate(`/sender/requests/${doneId}`)} className="h-12 px-6 rounded-xl bg-ink text-paper font-body font-semibold text-sm hover:bg-ink-2">
               View my request
@@ -227,7 +234,7 @@ const BookingForm = () => {
                               </span>
                             )}
                           </span>
-                          {t.price_per_kg != null && <span className="font-body text-[13px] text-slate shrink-0">{money(Number(t.price_per_kg))}/kg</span>}
+                          {t.price_per_kg != null && <span className="font-body text-[13px] text-slate shrink-0">{money(allInRate(t.price_per_kg, fee))}/kg</span>}
                         </li>
                       ))}
                     </ul>
@@ -330,7 +337,7 @@ const BookingForm = () => {
             </div>
             <div>
               <label htmlFor="bf-rphone" className={labelCls}>Recipient's phone (with country code)</label>
-              <input id="bf-rphone" type="tel" inputMode="tel" maxLength={30} value={recipient.phone} onChange={(e) => setRecipient({ ...recipient, phone: e.target.value })} placeholder="e.g. +44 7700 900123" className={field} />
+              <input id="bf-rphone" type="tel" inputMode="tel" maxLength={30} value={recipient.phone} onChange={(e) => setRecipient({ ...recipient, phone: e.target.value })} placeholder="e.g. +233 20 000 0000" className={field} />
             </div>
             <div>
               <label htmlFor="bf-pickup" className={labelCls}>Where you'll hand it to the traveller <span className="font-normal text-slate">(optional)</span></label>
@@ -352,13 +359,16 @@ const BookingForm = () => {
                 ["Parcel", `${itemType} · ${kg} kg · ${money(parseFloat(value) || 0)} value`, 1],
                 ["What's inside", description.trim(), 1],
                 ["Recipient", `${recipient.name.trim()} · ${recipient.phone.trim()}`, 2],
+                ...(flags.length || offer
+                  ? [["Extras", [flags.map((f) => FLAGS.find((x) => x.key === f)?.label).join(", "), offer ? `your offer ${money(parseFloat(offer) || 0)}` : ""].filter(Boolean).join(" · "), 1]]
+                  : []),
               ].map(([k, v, s]) => (
                 <div key={k as string} className="flex items-start justify-between gap-4 px-4 py-3">
                   <div className="min-w-0">
                     <dt className="font-body text-[12px] text-slate">{k}</dt>
                     <dd className="font-body text-sm text-ink break-words">{v}</dd>
                   </div>
-                  <button type="button" onClick={() => setStep(s as number)} className="font-body text-[13px] font-semibold text-brass-deep shrink-0">Edit</button>
+                  <button type="button" onClick={() => setStep(s as number)} aria-label={`Edit ${String(k).toLowerCase()}`} className="min-h-11 -my-2 -mr-2 px-2 font-body text-[13px] font-semibold text-brass-deep shrink-0">Edit</button>
                 </div>
               ))}
             </dl>

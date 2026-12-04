@@ -64,6 +64,9 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const bubbleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const wasExpanded = useRef(expanded);
   const availabilityNotified = useRef<string | null>(null);
 
   const load = useCallback(async () => {
@@ -85,7 +88,11 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
 
   // "Chat" on the call screen, or a link with ?chat=1, opens the panel.
   useEffect(() => {
-    const open = () => setExpanded(true);
+    const open = () => {
+      setExpanded(true);
+      // From the call screen: put focus straight in the message box.
+      window.setTimeout(() => panelRef.current?.querySelector<HTMLElement>("input, button")?.focus(), 0);
+    };
     window.addEventListener("eban:open-chat", open);
     return () => window.removeEventListener("eban:open-chat", open);
   }, []);
@@ -145,6 +152,19 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
     if (expanded) endRef.current?.scrollIntoView({ block: "nearest" });
   }, [messages.length, expanded]);
 
+  // Keyboard and screen reader focus: into the panel when it opens, back to the chat button when it folds away.
+  useEffect(() => {
+    if (expanded && !wasExpanded.current) {
+      panelRef.current?.querySelector<HTMLElement>("input, button")?.focus();
+    } else if (!expanded && wasExpanded.current && panelRef.current === null) {
+      bubbleRef.current?.focus();
+    }
+    wasExpanded.current = expanded;
+  }, [expanded]);
+  const onPanelKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.stopPropagation(); setExpanded(false); }
+  };
+
   const unread = messages.filter((m) => m.author_id !== user?.id && m.created_at > seenAt).length;
 
   const send = async (e: React.FormEvent) => {
@@ -162,15 +182,17 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
     load();
   };
 
-  const wrap = "fixed right-4 bottom-4 z-40 flex flex-col items-end gap-3";
+  // On phones, sit above the bottom tab bar instead of covering it.
+  const wrap = "fixed right-4 bottom-[76px] lg:bottom-4 z-40 flex flex-col items-end gap-3";
   const wrapStyle = { paddingRight: "env(safe-area-inset-right, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" };
 
   const bubble = (
     <button
+      ref={bubbleRef}
       type="button"
       onClick={() => setExpanded((v) => !v)}
       aria-expanded={expanded}
-      aria-label={expanded ? "Close chat" : chatOpen ? "Open chat" : "Chat not available"}
+      aria-label={expanded ? "Close chat" : chatOpen ? (unread > 0 ? `Open chat, ${unread} unread` : "Open chat") : "Chat not available"}
       className="relative h-14 w-14 rounded-full bg-gradient-gold text-accent-foreground flex items-center justify-center hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {expanded ? (
@@ -201,12 +223,12 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
     return (
       <div className={wrap} style={wrapStyle}>
         {expanded && (
-          <div className={panel} role="dialog" aria-label="Chat locked">
+          <div ref={panelRef} className={panel} role="dialog" aria-label="Chat locked" onKeyDown={onPanelKey}>
             <div className="flex items-start justify-between gap-3 mb-2">
               <h3 className="font-display text-base font-medium text-foreground flex items-center gap-2">
                 <Lock className="w-4 h-4 text-gold-dark" /> Chat is not available
               </h3>
-              <button onClick={() => setExpanded(false)} aria-label="Close" className="text-muted-foreground"><X className="w-4 h-4" /></button>
+              <button onClick={() => setExpanded(false)} aria-label="Close" className="-m-3 h-11 w-11 shrink-0 flex items-center justify-center text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
             </div>
             <p className="font-body text-xs text-muted-foreground">
               Chat opens as soon as a traveler is matched with this request and closes if the request is cancelled.
@@ -221,7 +243,7 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
   return (
     <div className={wrap} style={wrapStyle}>
       {expanded && (
-        <div className={panel} role="dialog" aria-label="Chat">
+        <div ref={panelRef} className={panel} role="dialog" aria-label={otherName ? `Chat with ${otherName}` : "Chat"} onKeyDown={onPanelKey}>
           <div className="flex items-center justify-between gap-3 mb-2">
             <h3 className="font-display text-base font-medium text-foreground flex items-center gap-2 min-w-0">
               <MessageCircle className="w-4 h-4 text-gold-dark shrink-0" /> <span className="truncate">{otherName ? `Chat with ${otherName}` : "Messages"}</span>
@@ -260,7 +282,7 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
             </p>
           )}
 
-          <div className="h-64 max-h-[45vh] overflow-y-auto space-y-2 mb-3 pr-1">
+          <div className="h-64 max-h-[45vh] overflow-y-auto space-y-2 mb-3 pr-1" role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
             {timeline.length === 0 && (
               <p className="font-body text-sm text-muted-foreground text-center py-6">No messages yet. Say hello.</p>
             )}
@@ -297,8 +319,9 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
                       mine ? "bg-gradient-gold text-accent-foreground" : "bg-secondary text-foreground"
                     }`}
                   >
+                    <span className="sr-only">{mine ? "You: " : `${otherName ?? "They"}: `}</span>
                     {m.body}
-                    <span className="block text-[10px] opacity-60 mt-1">
+                    <span className="block text-[11px] opacity-80 mt-1">
                       {new Date(m.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                     </span>
                   </div>
@@ -317,6 +340,7 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
           <form onSubmit={send} className="flex gap-2">
             <input
               id={`chat-input-${requestId}`}
+              aria-label={otherName ? `Message to ${otherName}` : "Message"}
               value={body}
               onChange={(e) => setBody(e.target.value)}
               maxLength={2000}
@@ -326,7 +350,7 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
             <button
               type="submit"
               disabled={sending || !body.trim()}
-              className="bg-gradient-gold text-accent-foreground rounded-xl px-3.5 hover:opacity-90 disabled:opacity-50"
+              className="min-h-11 min-w-11 flex items-center justify-center bg-gradient-gold text-accent-foreground rounded-xl px-3.5 hover:opacity-90 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Send message"
             >
               <Send className="w-4 h-4" />

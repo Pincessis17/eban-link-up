@@ -72,16 +72,25 @@ const Navbar = () => {
               <Link to="/signup?next=/sender/new-request" className="inline-flex h-10 items-center px-4 rounded-lg bg-brass font-body text-sm font-semibold text-ink hover:bg-[#CB9A22]">Post a request</Link>
             </>
           )}
-          <button className="md:hidden p-2 text-ink" onClick={() => setOpen((o) => !o)} aria-label="Menu" aria-expanded={open}>
-            <Menu className="w-5 h-5" />
+          <button className="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink hover:bg-paper-2" onClick={() => setOpen((o) => !o)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-menu">
+            {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </div>
       {open && (
-        <nav className="md:hidden container mx-auto flex flex-col pb-3" aria-label="Main">
-          {NAV_LINKS.map((l) => (
-            <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="py-2.5 font-body text-[15px] text-ink border-b border-line last:border-0">{l.label}</a>
+        <nav id="mobile-menu" className="md:hidden container mx-auto flex flex-col pb-3" aria-label="Main">
+          {[...NAV_LINKS, { href: "#faq", label: "Questions" }].map((l) => (
+            <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="flex min-h-[44px] items-center font-body text-[15px] text-ink border-b border-line">{l.label}</a>
           ))}
+          {user ? (
+            <Link to={home} onClick={() => setOpen(false)} className="flex min-h-[44px] items-center font-body text-[15px] font-semibold text-ink">
+              {profile?.role === "Admin" ? "Admin" : "My account"}
+            </Link>
+          ) : (
+            <Link to="/login" onClick={() => setOpen(false)} className="flex min-h-[44px] items-center font-body text-[15px] font-semibold text-ink">
+              Log in
+            </Link>
+          )}
         </nav>
       )}
       <div className="kente-rail" />
@@ -253,7 +262,7 @@ const HowItWorks = () => {
                 role="tab"
                 aria-selected={role === id}
                 onClick={() => setRole(id)}
-                className={`px-4 py-2 rounded-md font-body text-sm font-semibold transition-colors ${role === id ? "bg-ink text-paper" : "text-slate hover:text-ink"}`}
+                className={`min-h-[44px] px-4 py-2 rounded-md font-body text-sm font-semibold transition-colors ${role === id ? "bg-ink text-paper" : "text-slate hover:text-ink"}`}
               >
                 {label}
               </button>

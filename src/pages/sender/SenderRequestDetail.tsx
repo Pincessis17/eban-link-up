@@ -15,6 +15,48 @@ import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { ReportNotReceivedButton } from "@/components/ReportNotReceivedButton";
 import { ExtraBagCard } from "@/components/ExtraBagCard";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
+/** Asks once before an action that can't be undone (releasing payment, cancelling). */
+const ConfirmAction = ({
+  trigger,
+  title,
+  body,
+  confirmLabel,
+  keepLabel,
+  onConfirm,
+}: {
+  trigger: React.ReactNode;
+  title: string;
+  body: string;
+  confirmLabel: string;
+  keepLabel: string;
+  onConfirm: () => void;
+}) => (
+  <AlertDialog>
+    <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{title}</AlertDialogTitle>
+        <AlertDialogDescription>{body}</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel className="min-h-11">{keepLabel}</AlertDialogCancel>
+        <AlertDialogAction className="min-h-11" onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
+);
 import { PAYMENT_METHODS, paymentReference } from "@/lib/paymentConfig";
 import { calcServiceFee, usePlatformFee } from "@/lib/fees";
 import { REQUEST_STEPS, stepIndex, SENDER_DELETABLE, IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
@@ -55,7 +97,8 @@ interface Counterparty {
   my_rating: number | null;
 }
 
-const ITEM_TYPES = ["Documents", "Electronics", "Clothing", "Gifts", "Other"];
+// Same list as the request form, so a saved type (e.g. "Food (packaged)") still shows as selected.
+const ITEM_TYPES = ["Documents", "Clothing", "Gifts", "Food (packaged)", "Electronics", "Cosmetics", "Other"];
 const URGENCY_LEVELS = ["standard", "priority", "urgent"] as const;
 const HANDLING_FLAGS = ["fragile", "high_value"] as const;
 
@@ -192,7 +235,7 @@ const SenderRequestDetail = () => {
     setPayOpen(false);
   };
   const confirmReceipt = () =>
-    run(() => supabase.rpc("confirm_receipt", { p_request_id: request!.id }), "Receipt confirmed. Payment released to the traveler.");
+    run(() => supabase.rpc("confirm_receipt", { p_request_id: request!.id }), "Thanks! The traveller has been paid.");
   const cancelRequest = () =>
     run(() => supabase.rpc("cancel_request", { p_request_id: request!.id }), "Request cancelled");
 
@@ -254,29 +297,37 @@ const SenderRequestDetail = () => {
         </Link>
 
         {/* Flight-Style Route Card */}
-        <div className="bg-charcoal text-white rounded-2xl p-8 mb-8 border border-gold/20 shadow-2xl relative overflow-hidden">
-          <div className="flex items-center justify-between pb-6 border-b border-white/10 mb-6">
+        <div className="bg-charcoal text-white rounded-2xl p-5 sm:p-8 mb-8 border border-gold/20 shadow-2xl relative overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-white/10 mb-6">
             <div>
               <span className="font-body text-[10px] uppercase tracking-widest text-gold-light">Tracking Reference</span>
               <p className="font-mono text-sm font-bold text-white uppercase">{request.id.slice(0, 13)}</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {canEdit && !editing && (
                 <button
                   onClick={startEditing}
-                  className="inline-flex items-center gap-1.5 bg-gold/10 hover:bg-gold/20 text-gold-light border border-gold/30 px-3.5 py-1.5 rounded-xl font-body text-xs font-semibold transition-all"
+                  className="inline-flex items-center gap-1.5 min-h-11 bg-gold/10 hover:bg-gold/20 text-gold-light border border-gold/30 px-4 rounded-xl font-body text-xs font-semibold transition-all"
                 >
-                  <Edit3 className="w-3.5 h-3.5" /> Edit Request
+                  <Edit3 className="w-3.5 h-3.5" aria-hidden /> Edit request
                 </button>
               )}
               {["matched", "accepted_by_traveller"].includes(request.status) && (
-                <button
-                  onClick={cancelRequest}
-                  disabled={acting}
-                  className="inline-flex items-center gap-1.5 border border-white/20 text-white/80 hover:bg-white/10 px-3.5 py-1.5 rounded-xl font-body text-xs font-semibold transition-all disabled:opacity-50"
-                >
-                  Cancel request
-                </button>
+                <ConfirmAction
+                  title="Cancel this request?"
+                  body={`${counterparty?.first_name ?? "The traveller"} will no longer carry it, and the space on their trip goes back to them.${payment ? " You've reported a payment, so message the Eban team about it." : " You haven't paid anything yet."}`}
+                  confirmLabel="Cancel request"
+                  keepLabel="Keep request"
+                  onConfirm={cancelRequest}
+                  trigger={
+                    <button
+                      disabled={acting}
+                      className="inline-flex items-center gap-1.5 min-h-11 border border-white/20 text-white/80 hover:bg-white/10 px-4 rounded-xl font-body text-xs font-semibold transition-all disabled:opacity-50"
+                    >
+                      Cancel request
+                    </button>
+                  }
+                />
               )}
               {SENDER_DELETABLE.includes(request.status) && (
                 <DeleteButton
@@ -360,7 +411,7 @@ const SenderRequestDetail = () => {
         {request.status === "matched" && (
           <div className="bg-blue-500/10 border border-blue-500/30 rounded-2xl p-6 mb-8">
             <h4 className="font-display text-lg font-semibold text-foreground">Waiting for {counterparty?.first_name ?? "the traveler"} to accept</h4>
-            <p className="font-body text-sm text-slate mt-2">You'll be asked to pay into escrow as soon as they confirm.</p>
+            <p className="font-body text-sm text-slate mt-2">Nothing to do yet. Once they accept, you'll be asked to pay here. Eban holds the money until the parcel arrives.</p>
           </div>
         )}
 
@@ -388,7 +439,7 @@ const SenderRequestDetail = () => {
             </div>
             <button
               onClick={() => setPayOpen(true)}
-              className="bg-gradient-gold text-accent-foreground font-body font-semibold text-xs py-3 px-6 rounded-xl hover:opacity-90 whitespace-nowrap"
+              className="min-h-11 bg-gradient-gold text-accent-foreground font-body font-semibold text-sm px-6 rounded-xl hover:opacity-90 whitespace-nowrap"
             >
               {`Pay ${money(total)}`}
             </button>
@@ -403,14 +454,22 @@ const SenderRequestDetail = () => {
             </p>
             {["handed_to_traveller", "in_transit"].includes(request.status) && (
               <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
-                <p className="font-body text-sm text-slate flex-1">Already received it? You can confirm now and release the payment.</p>
-                <button
-                  onClick={confirmReceipt}
-                  disabled={acting}
-                  className="border border-emerald-600 text-emerald-700 font-body font-semibold text-xs py-2.5 px-5 rounded-xl hover:bg-emerald-600/10 disabled:opacity-50 whitespace-nowrap"
-                >
-                  {acting ? "Confirming..." : "Confirm receipt"}
-                </button>
+                <p className="font-body text-sm text-slate flex-1">Has the recipient already got it? You can confirm now and pay the traveller.</p>
+                <ConfirmAction
+                  title="Has the recipient got the parcel?"
+                  body={`Only confirm once the person receiving it has the parcel and has checked it. ${counterparty?.first_name ?? "The traveller"} is paid straight away and this can't be undone.`}
+                  confirmLabel="Yes, it arrived"
+                  keepLabel="Not yet"
+                  onConfirm={confirmReceipt}
+                  trigger={
+                    <button
+                      disabled={acting}
+                      className="min-h-11 border border-emerald-600 text-emerald-700 font-body font-semibold text-xs px-5 rounded-xl hover:bg-emerald-600/10 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {acting ? "Confirming..." : "Confirm receipt"}
+                    </button>
+                  }
+                />
               </div>
             )}
           </div>
@@ -423,7 +482,7 @@ const SenderRequestDetail = () => {
             <div>
               <h4 className="font-display text-lg font-semibold text-emerald-700">The traveler says it's delivered</h4>
               <p className="font-body text-sm text-slate mt-2">
-                Check the item. Confirming releases {money(price)} to the traveler. If it hasn't reached you, say so and your payment stays safe in escrow while EBAN looks into it.
+                Check the item. Confirming releases {money(price)} to the traveler. If it hasn't arrived, tell us and Eban keeps holding your payment while we look into it.
               </p>
               {autoReleaseDate(request.delivered_at) && (
                 <p className="font-body text-xs text-slate mt-2">
@@ -433,13 +492,21 @@ const SenderRequestDetail = () => {
             </div>
             <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
               <ReportNotReceivedButton requestId={request.id} onDone={load} />
-              <button
-                onClick={confirmReceipt}
-                disabled={acting}
-                className="bg-emerald-600 text-white font-body font-bold text-xs uppercase tracking-wider py-3 px-6 rounded-xl hover:bg-emerald-700 transition-all shadow-sm disabled:opacity-50 whitespace-nowrap"
-              >
-                {acting ? "Confirming..." : "Confirm receipt & release payment"}
-              </button>
+              <ConfirmAction
+                title="Has the recipient got the parcel?"
+                body={`Only confirm once the person receiving it has the parcel and has checked it. ${counterparty?.first_name ?? "The traveller"} is paid straight away and this can't be undone.`}
+                confirmLabel="Yes, it arrived"
+                keepLabel="Not yet"
+                onConfirm={confirmReceipt}
+                trigger={
+                  <button
+                    disabled={acting}
+                    className="min-h-11 bg-emerald-600 text-white font-body font-bold text-xs uppercase tracking-wider px-6 rounded-xl hover:bg-emerald-700 transition-all shadow-sm disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {acting ? "Confirming..." : "It arrived: pay the traveller"}
+                  </button>
+                }
+              />
             </div>
           </div>
         )}
@@ -447,7 +514,28 @@ const SenderRequestDetail = () => {
         {isDisputed && (
           <div className="bg-destructive/10 border border-destructive/30 rounded-2xl p-6 mb-8">
             <h4 className="font-display text-lg font-semibold text-destructive">Dispute open</h4>
-            <p className="font-body text-sm text-slate mt-2">Payment stays in escrow while EBAN reviews what happened.</p>
+            <p className="font-body text-sm text-slate mt-2">Eban keeps holding your payment while the team reviews what happened. Use Messages below to add anything that helps.</p>
+          </div>
+        )}
+
+        {isCancelled && (
+          <div className="bg-secondary/60 border border-border rounded-2xl p-6 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <h4 className="font-display text-lg font-semibold text-foreground">This request was cancelled</h4>
+              <p className="font-body text-sm text-slate mt-2">No traveller will carry it. Post a new request if you still want to send it.</p>
+            </div>
+            <Link to="/sender/new-request" className="min-h-11 inline-flex items-center bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 rounded-xl hover:opacity-90 whitespace-nowrap">
+              Post a new request
+            </Link>
+          </div>
+        )}
+
+        {request.status === "completed" && (
+          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-6 mb-8">
+            <h4 className="font-display text-lg font-semibold text-emerald-700">Delivered and done</h4>
+            <p className="font-body text-sm text-slate mt-2">
+              {counterparty?.first_name ?? "The traveller"} has been paid.{counterparty && counterparty.my_rating == null ? " Leave a rating below to help other senders." : ""}
+            </p>
           </div>
         )}
 
@@ -481,20 +569,20 @@ const SenderRequestDetail = () => {
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Origin Country</label>
-                  <input required className={fieldClasses} value={form.originCountry} onChange={(e) => setForm({ ...form, originCountry: e.target.value })} />
+                  <label htmlFor="ed-originCountry" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Origin Country</label>
+                  <input id="ed-originCountry" required className={fieldClasses} value={form.originCountry} onChange={(e) => setForm({ ...form, originCountry: e.target.value })} />
                 </div>
                 <div>
-                  <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Origin City</label>
-                  <input required className={fieldClasses} value={form.originCity} onChange={(e) => setForm({ ...form, originCity: e.target.value })} />
+                  <label htmlFor="ed-originCity" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Origin City</label>
+                  <input id="ed-originCity" required className={fieldClasses} value={form.originCity} onChange={(e) => setForm({ ...form, originCity: e.target.value })} />
                 </div>
                 <div>
-                  <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Destination Country</label>
-                  <input required className={fieldClasses} value={form.destinationCountry} onChange={(e) => setForm({ ...form, destinationCountry: e.target.value })} />
+                  <label htmlFor="ed-destinationCountry" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Destination Country</label>
+                  <input id="ed-destinationCountry" required className={fieldClasses} value={form.destinationCountry} onChange={(e) => setForm({ ...form, destinationCountry: e.target.value })} />
                 </div>
                 <div>
-                  <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Destination City</label>
-                  <input required className={fieldClasses} value={form.destinationCity} onChange={(e) => setForm({ ...form, destinationCity: e.target.value })} />
+                  <label htmlFor="ed-destinationCity" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Destination City</label>
+                  <input id="ed-destinationCity" required className={fieldClasses} value={form.destinationCity} onChange={(e) => setForm({ ...form, destinationCity: e.target.value })} />
                 </div>
               </div>
 
@@ -517,8 +605,8 @@ const SenderRequestDetail = () => {
               </div>
 
               <div>
-                <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Item Description</label>
-                <textarea
+                <label htmlFor="ed-desc" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Item Description</label>
+                <textarea id="ed-desc"
                   required
                   rows={3}
                   className={`${fieldClasses} resize-none`}
@@ -529,18 +617,18 @@ const SenderRequestDetail = () => {
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Weight (kg)</label>
-                  <input type="number" step="0.1" min="0" required className={fieldClasses} value={form.weightKg} onChange={(e) => setForm({ ...form, weightKg: e.target.value })} />
+                  <label htmlFor="ed-kg" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Weight (kg)</label>
+                  <input id="ed-kg" type="number" step="0.1" min="0" required className={fieldClasses} value={form.weightKg} onChange={(e) => setForm({ ...form, weightKg: e.target.value })} />
                 </div>
                 <div>
-                  <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Declared Value (USD $)</label>
-                  <input type="number" step="1" min="0" required className={fieldClasses} value={form.itemValue} onChange={(e) => setForm({ ...form, itemValue: e.target.value })} />
+                  <label htmlFor="ed-val" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Declared Value (USD $)</label>
+                  <input id="ed-val" type="number" step="1" min="0" required className={fieldClasses} value={form.itemValue} onChange={(e) => setForm({ ...form, itemValue: e.target.value })} />
                 </div>
               </div>
 
               <div>
-                <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Price you offer the traveler (USD $)</label>
-                <input type="number" step="0.5" min="0" className={fieldClasses} placeholder="Leave empty to accept the traveler's price per kg. Eban's service fee is added when you pay." value={form.offeredPrice} onChange={(e) => setForm({ ...form, offeredPrice: e.target.value })} />
+                <label htmlFor="ed-offer" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Price you offer the traveler (USD $)</label>
+                <input id="ed-offer" type="number" step="0.5" min="0" className={fieldClasses} placeholder="Leave empty to accept the traveler's price per kg. Eban's service fee is added when you pay." value={form.offeredPrice} onChange={(e) => setForm({ ...form, offeredPrice: e.target.value })} />
               </div>
 
               <div className="flex gap-3 pt-4">
@@ -608,7 +696,7 @@ const SenderRequestDetail = () => {
 
               <div className="bg-gold/10 border border-gold/20 text-gold-dark rounded-xl p-4 font-body text-xs flex items-center gap-3">
                 <ShieldCheck className="w-5 h-5 text-gold shrink-0" />
-                <span>EBAN is a marketplace: you and the traveler are responsible for the item and its handover. Your payment is protected by escrow and released when you confirm receipt, or automatically 72 hours after delivery unless you report a problem.</span>
+                <span>EBAN is a marketplace: you and the traveler are responsible for the item and its handover. Eban holds your payment and only pays the traveller when you confirm it arrived, or automatically 72 hours after delivery unless you report a problem.</span>
               </div>
               {price != null && (
                 <p className="font-body text-xs text-muted-foreground mt-4">

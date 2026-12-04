@@ -75,11 +75,12 @@ export const AppNav = ({ home, sub, items }: { home: string; sub: string; items:
             <Link
               to="/profile"
               title="Your profile"
-              className="w-8 h-8 rounded-full bg-paper-2 border border-line flex items-center justify-center text-[11px] font-body font-bold text-brass-deep hover:border-brass transition-colors"
+              aria-label="Your profile"
+              className="relative after:absolute after:-inset-1.5 after:content-[''] w-8 h-8 rounded-full bg-paper-2 border border-line flex items-center justify-center text-[11px] font-body font-bold text-brass-deep hover:border-brass transition-colors"
             >
               {initials(profile?.full_name, user?.email)}
             </Link>
-            <button onClick={signOut} title="Sign out" className="hidden lg:inline-flex p-2 text-slate hover:text-kente transition-colors" aria-label="Sign out">
+            <button onClick={signOut} title="Sign out" className="hidden lg:inline-flex p-3 text-slate hover:text-kente transition-colors" aria-label="Sign out">
               <LogOut className="w-4 h-4" />
             </button>
           </div>

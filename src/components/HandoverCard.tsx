@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { KeyRound, Phone, User, MapPin, Pencil } from "lucide-react";
+import { KeyRound, Phone, User, MapPin, Pencil, Copy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { errMsg } from "@/lib/marketplace";
@@ -85,7 +85,7 @@ export const SenderHandoverCard = ({ requestId, status }: { requestId: string; s
           </p>
         </div>
         {canEdit && !editing && !missing && (
-          <button onClick={startEdit} className="inline-flex items-center gap-1.5 font-body text-sm font-semibold text-gold-dark hover:underline">
+          <button onClick={startEdit} aria-label="Edit recipient details" className="inline-flex items-center gap-1.5 min-h-11 px-2 -mr-2 font-body text-sm font-semibold text-gold-dark hover:underline">
             <Pencil className="w-4 h-4" aria-hidden /> Edit
           </button>
         )}
@@ -106,17 +106,17 @@ export const SenderHandoverCard = ({ requestId, status }: { requestId: string; s
             <input id="ho-note" className={field} value={form.note} maxLength={200} placeholder="e.g. Kotoka arrivals hall, or East Legon" onChange={(e) => setForm({ ...form, note: e.target.value })} />
           </div>
           <div className="sm:col-span-2 flex gap-3">
-            <button type="submit" disabled={saving} className="bg-gradient-gold text-accent-foreground font-body font-semibold text-sm py-2.5 px-5 rounded-xl disabled:opacity-50">
+            <button type="submit" disabled={saving} className="min-h-11 bg-gradient-gold text-accent-foreground font-body font-semibold text-sm px-5 rounded-xl disabled:opacity-50">
               {saving ? "Saving..." : "Save recipient"}
             </button>
-            <button type="button" onClick={() => setEditing(false)} className="border border-border font-body text-sm py-2.5 px-5 rounded-xl">Cancel</button>
+            <button type="button" onClick={() => setEditing(false)} className="min-h-11 border border-border font-body text-sm px-5 rounded-xl">Cancel</button>
           </div>
         </form>
       ) : missing ? (
         <div className="mt-4 rounded-xl border border-gold/40 bg-gold/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="font-body text-sm text-foreground">Add who will collect the parcel so the traveller knows who to hand it to.</p>
           {canEdit && (
-            <button onClick={startEdit} className="bg-gradient-gold text-accent-foreground font-body font-semibold text-sm py-2.5 px-5 rounded-xl whitespace-nowrap">
+            <button onClick={startEdit} className="min-h-11 bg-gradient-gold text-accent-foreground font-body font-semibold text-sm px-5 rounded-xl whitespace-nowrap">
               Add recipient
             </button>
           )}
@@ -140,8 +140,22 @@ export const SenderHandoverCard = ({ requestId, status }: { requestId: string; s
             <p className="font-body text-xs uppercase tracking-wider text-muted-foreground">Delivery code</p>
             <p className="font-mono text-3xl font-bold tracking-[0.3em] text-foreground">{h.delivery_code}</p>
             <p className="font-body text-sm text-muted-foreground mt-1">
-              Send this code to {h.recipient_name || "the person receiving it"} only. They tell it to the traveller when they get the parcel. Don't share it before then.
+              Send this code to {h.recipient_name || "the person receiving it"} now. They read it out to the traveller only once the parcel is in their hands. Never give it to the traveller yourself.
             </p>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(h.delivery_code ?? "");
+                  toast({ title: "Code copied", description: `Paste it into a message to ${h.recipient_name || "the recipient"}.` });
+                } catch {
+                  toast({ title: "Couldn't copy", description: "Write the 4 digits down and send them by message instead.", variant: "destructive" });
+                }
+              }}
+              className="mt-3 inline-flex items-center gap-1.5 min-h-11 px-4 rounded-xl border border-border font-body text-sm font-semibold text-foreground hover:bg-secondary"
+            >
+              <Copy className="w-4 h-4" aria-hidden /> Copy code
+            </button>
           </div>
         </div>
       ) : null}

@@ -34,6 +34,12 @@ const VerifyIdentity = () => {
   const chunksRef = useRef<Blob[]>([]);
   const blobRef = useRef<Blob | null>(null);
   const timerRef = useRef<number | null>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+
+  // The button that was pressed disappears at each step, so put keyboard and screen reader focus on the next one.
+  useEffect(() => {
+    if (phase === "ready" || phase === "review") nextRef.current?.focus();
+  }, [phase]);
 
   const loadLatest = useCallback(async () => {
     if (!user) return;
@@ -194,18 +200,18 @@ const VerifyIdentity = () => {
                   <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse 46% 38% at 50% 46%, transparent 98%, rgba(0,0,0,.55) 100%)" }} />
                   <div className="absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 w-[72%] h-[60%] rounded-[50%] border-4 border-white/80 pointer-events-none" />
                   {phase === "recording" && (
-                    <div className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-center font-body text-sm py-3 px-3">{step}</div>
+                    <div role="status" aria-live="assertive" className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-center font-body text-sm py-3 px-3">{step}</div>
                   )}
                 </div>
                 {phase === "recording" ? (
                   <div className="mt-4">
-                    <div className="h-2 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-gradient-gold transition-all" style={{ width: `${Math.min(100, (elapsed / SECONDS) * 100)}%` }} /></div>
+                    <div className="h-2 rounded-full bg-secondary overflow-hidden" aria-hidden><div className="h-full bg-gradient-gold motion-safe:transition-all" style={{ width: `${Math.min(100, (elapsed / SECONDS) * 100)}%` }} /></div>
                     <p className="font-body text-xs text-muted-foreground mt-2 text-center">Recording {elapsed}s of {SECONDS}s</p>
                   </div>
                 ) : (
                   <div className="mt-4 text-center">
                     <p className="font-body text-xs text-muted-foreground mb-3">Fit your face inside the oval, then start. Say your full name and these numbers first: <strong className="text-foreground tracking-widest">{code.split("").join(" ")}</strong></p>
-                    <button onClick={startRecording} className="bg-destructive text-destructive-foreground font-body font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-xl">Start recording</button>
+                    <button ref={nextRef} onClick={startRecording} className="bg-destructive text-destructive-foreground font-body font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-xl">Start recording</button>
                   </div>
                 )}
               </>
@@ -217,13 +223,13 @@ const VerifyIdentity = () => {
                 <p className="font-body text-xs text-muted-foreground mt-3 text-center">Check that your face is clear and you can hear yourself.</p>
                 <div className="flex justify-center gap-3 mt-4">
                   <button disabled={phase === "uploading"} onClick={retake} className="inline-flex items-center gap-1.5 border border-border text-xs font-body font-semibold px-5 py-3 rounded-xl text-muted-foreground disabled:opacity-50"><RotateCcw className="w-3.5 h-3.5" /> Retake</button>
-                  <button disabled={phase === "uploading"} onClick={submit} className="bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl disabled:opacity-50">
+                  <button ref={nextRef} disabled={phase === "uploading"} onClick={submit} className="bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl disabled:opacity-50">
                     {phase === "uploading" ? "Uploading..." : "Submit for review"}
                   </button>
                 </div>
               </>
             )}
-            {error && <p className="font-body text-sm text-destructive mt-4">{error}</p>}
+            {error && <p role="alert" className="font-body text-sm text-destructive mt-4">{error}</p>}
           </div>
         )}
 
