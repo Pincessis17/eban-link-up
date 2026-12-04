@@ -31,7 +31,7 @@ const TravelerNewTrip = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!travellerProfile) {
-      toast({ title: "Your traveller profile isn't ready", description: "Refresh the page and try again. If it keeps happening, sign out and back in.", variant: "destructive" });
+      toast({ title: "Your traveler profile isn't ready", description: "Refresh the page and try again. If it keeps happening, sign out and back in.", variant: "destructive" });
       return;
     }
     if (!form.originCountry || !form.destinationCountry) {
@@ -99,7 +99,7 @@ const TravelerNewTrip = () => {
             </div>
           </div>
           <p className="font-body text-xs text-muted-foreground mb-4 -mt-2">
-            You set the price. Senders see it before booking, and Eban holds their payment until they confirm delivery. You can always decline a booking, and you only carry what you've checked.
+            You set the price. Senders see it before booking, and EBAN holds their payment until they confirm delivery. You can always decline a booking, and you only carry what you've checked.
           </p>
           <div className="rounded-2xl border border-gold/30 bg-gold/5 p-4 mb-5">
             <p className="font-display text-sm font-semibold text-foreground">Suggested prices per kg</p>

@@ -1,4 +1,4 @@
-// Countries for the sign-up form, named by the browser in English. The most common ones for Eban come first.
+// Countries for the sign-up form, named by the browser in English. The most common ones for EBAN come first.
 const FIRST = ["MU", "GH", "NG", "GB", "US", "KE", "ZA", "CA", "FR", "DE", "AE", "CI", "SN", "CM", "TG", "BJ", "ZW", "ZM", "UG", "TZ", "RW", "MG", "RE"];
 
 const ALL =

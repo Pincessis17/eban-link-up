@@ -40,7 +40,7 @@ const NotePopup = ({ note, onOpen, onClose }: { note: Note; onOpen: () => void; 
     <div className="flex items-start gap-3 p-4">
       <img src={ebanSymbol} alt="" className="w-9 h-9 shrink-0 object-contain" />
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-        <span className="block font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-brass-deep">Eban · now</span>
+        <span className="block font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-brass-deep">EBAN · now</span>
         <span className="block font-body text-[14px] font-semibold text-ink mt-0.5">{note.title ?? "Update"}</span>
         <span className="block font-body text-[13px] leading-snug text-slate mt-0.5 line-clamp-3">{note.message}</span>
       </button>
@@ -198,7 +198,7 @@ export const NotificationBell = ({ dark = false }: { dark?: boolean }) => {
           <div className="px-4 py-3 border-b border-line bg-brass/5">
             <p className="font-body text-[13px] font-semibold text-ink">Never miss an update</p>
             <p className="font-body text-[12px] text-slate leading-snug mt-0.5">
-              {push === "off" ? "Get a notification on this device, even when Eban is closed." : PUSH_HELP["install-first"]}
+              {push === "off" ? "Get a notification on this device, even when EBAN is closed." : PUSH_HELP["install-first"]}
             </p>
             {push === "off" && (
               <button onClick={enablePush} className="mt-2 h-11 px-4 rounded-full bg-ink font-body text-[12px] font-semibold text-paper hover:bg-ink-2">

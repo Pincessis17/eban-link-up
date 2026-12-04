@@ -1,6 +1,6 @@
 {
-  "name": "Eban",
-  "short_name": "Eban",
+  "name": "EBAN",
+  "short_name": "EBAN",
   "description": "Send packages with verified travelers already flying your route.",
   "id": "/",
   "start_url": "/?source=pwa",

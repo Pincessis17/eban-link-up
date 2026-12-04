@@ -4,7 +4,7 @@ import { Package, Plane } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 
-/** One account for both sides: flip between sending packages and travelling. Hidden for admins. */
+/** One account for both sides: flip between sending packages and traveling. Hidden for admins. */
 export const ModeSwitcher = () => {
   const { profile, switchRole } = useAuth();
   const navigate = useNavigate();
@@ -40,7 +40,7 @@ export const ModeSwitcher = () => {
   );
 
   return (
-    <div className="flex items-center gap-0.5 rounded-lg border border-line bg-paper-2 p-0.5" role="group" aria-label="Switch between sending and travelling">
+    <div className="flex items-center gap-0.5 rounded-lg border border-line bg-paper-2 p-0.5" role="group" aria-label="Switch between sending and traveling">
       {pill("Sender", "Send", Package)}
       {pill("Traveller", "Travel", Plane)}
     </div>

@@ -7,8 +7,8 @@ import { usePlatformFee, type FeeSettings } from "@/lib/fees";
 const faqs = (fee: FeeSettings): Record<string, { q: string; a: string }[]> => ({
   General: [
     {
-      q: "What is Eban?",
-      a: "Eban is a marketplace that connects people who need something sent with ID-verified travelers who have spare luggage space on a flight they're already taking. Eban doesn't carry anything itself. You agree the details with the traveler.",
+      q: "What is EBAN?",
+      a: "EBAN is a marketplace that connects people who need something sent with ID-verified travelers who have spare luggage space on a flight they're already taking. EBAN doesn't carry anything itself. You agree the details with the traveler.",
     },
     {
       q: "How does it work?",
@@ -26,7 +26,7 @@ const faqs = (fee: FeeSettings): Record<string, { q: string; a: string }[]> => (
   "Safety & Security": [
     {
       q: "How are travelers verified?",
-      a: "Every traveler uploads an ID (passport, national ID, driver's licence or student ID). An Eban team member reviews it, and only approved travelers can be booked or claim requests.",
+      a: "Every traveler uploads an ID (passport, national ID, driver's licence or student ID). An EBAN team member reviews it, and only approved travelers can be booked or claim requests.",
     },
     {
       q: "What can't I send?",
@@ -34,25 +34,25 @@ const faqs = (fee: FeeSettings): Record<string, { q: string; a: string }[]> => (
     },
     {
       q: "What if something goes wrong?",
-      a: "Use Report an issue on your request. The payment stays held while the Eban team looks into what happened. Eban is a marketplace, so you and the traveler are responsible for the item and its handover. Check what you're sending and agree the handover clearly in the messages.",
+      a: "Use Report an issue on your request. The payment stays held while the EBAN team looks into what happened. EBAN is a marketplace, so you and the traveler are responsible for the item and its handover. Check what you're sending and agree the handover clearly in the messages.",
     },
     {
       q: "Is my payment safe?",
-      a: "Your payment is held by Eban and released to the traveler when you confirm you received your item. If you don't respond within 72 hours of delivery and haven't reported a problem, it is released automatically.",
+      a: "Your payment is held by EBAN and released to the traveler when you confirm you received your item. If you don't respond within 72 hours of delivery and haven't reported a problem, it is released automatically.",
     },
   ],
   "Pricing & Payments": [
     {
       q: "How much does it cost to send a package?",
-      a: `Each traveler sets their own price per kg, and you see it before you book. We show travelers suggested rates as a guide, but they can charge what they like. Eban adds a service fee (currently ${fee.percent}% of the traveler's price, minimum USD ${fee.minimum}), always shown before you pay.`,
+      a: `Each traveler sets their own price per kg, and you see it before you book. We show travelers suggested rates as a guide, but they can charge what they like. EBAN adds a service fee (currently ${fee.percent}% of the traveler's price, minimum USD ${fee.minimum}), always shown before you pay.`,
     },
     {
       q: "How do I pay?",
-      a: "Once the traveler accepts, you'll see Eban's bank details and a reference code. Send the amount with that reference and tap \"I've sent the payment\". Eban confirms it arrived and then your request moves forward. More payment options are planned.",
+      a: "Once the traveler accepts, you'll see EBAN's bank details and a reference code. Send the amount with that reference and tap \"I've sent the payment\". EBAN confirms it arrived and then your request moves forward. More payment options are planned.",
     },
     {
       q: "How does the traveler get paid?",
-      a: "After you confirm delivery, Eban pays the traveler their share.",
+      a: "After you confirm delivery, EBAN pays the traveler their share.",
     },
     {
       q: "Are there size or weight limits?",
@@ -76,7 +76,7 @@ export const FaqSection = () => {
               Questions, answered.
             </h2>
             <p className="font-body text-sm text-muted-foreground leading-relaxed mt-5">
-              The basics of sending with Eban, how travelers are checked, and how payments work.
+              The basics of sending with EBAN, how travelers are checked, and how payments work.
             </p>
             {SUPPORT_WHATSAPP_URL && (
               <a

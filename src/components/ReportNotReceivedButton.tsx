@@ -28,7 +28,7 @@ export const ReportNotReceivedButton = ({ requestId, onDone }: { requestId: stri
       toast({ title: "Couldn't send the report", description: errMsg(error), variant: "destructive" });
       return;
     }
-    toast({ title: "Report sent", description: "Eban keeps holding your payment while we look into it." });
+    toast({ title: "Report sent", description: "EBAN keeps holding your payment while we look into it." });
     setOpen(false);
     setDetails("");
     onDone();
@@ -48,7 +48,7 @@ export const ReportNotReceivedButton = ({ requestId, onDone }: { requestId: stri
         <AlertDialogHeader>
           <AlertDialogTitle>You haven't received the item?</AlertDialogTitle>
           <AlertDialogDescription>
-            Eban keeps holding your payment and the traveller is not paid for now. The Eban team reviews what happened and then either refunds you or pays the traveller.
+            EBAN keeps holding your payment and the traveler is not paid for now. The EBAN team reviews what happened and then either refunds you or pays the traveler.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <label htmlFor="nr-details" className="font-body text-sm font-semibold text-foreground -mb-2">What happened? (optional)</label>
@@ -57,7 +57,7 @@ export const ReportNotReceivedButton = ({ requestId, onDone }: { requestId: stri
           rows={4}
           value={details}
           onChange={(e) => setDetails(e.target.value)}
-          placeholder="e.g. My mother was home all day and no one came. The traveller isn't answering."
+          placeholder="e.g. My mother was home all day and no one came. The traveler isn't answering."
           className="w-full bg-background border border-border rounded-xl px-4 py-3 font-body text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-none"
         />
         <AlertDialogFooter>

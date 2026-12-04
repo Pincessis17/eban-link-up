@@ -85,7 +85,7 @@ const AdminPayouts = () => {
     <div className={`min-h-screen bg-background ${ADMIN_SIDEBAR_OFFSET_CLASS}`}>
       <AdminNav />
       <div className="container mx-auto px-6 py-10">
-        <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-8">Traveller payouts</h1>
+        <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-8">Traveler payouts</h1>
 
         {loading && <div className="font-body text-sm text-muted-foreground">Loading...</div>}
         {!loading && rows.length === 0 && (

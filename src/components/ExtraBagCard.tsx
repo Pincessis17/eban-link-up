@@ -75,7 +75,7 @@ export const ExtraBagCard = ({ requestId, role, requestStatus }: { requestId: st
               <Luggage className="w-4 h-4 text-gold-dark" /> Does this parcel need an extra bag?
             </h4>
             <p className="font-body text-xs text-muted-foreground mt-1 max-w-md">
-              Optional. If the sender needs more space than you have, flag it here. EBAN reviews it with you first. The sender pays the bag into escrow, so you are never out of pocket for more than half.
+              Optional. If the sender needs more space than you have, flag it here. EBAN reviews it with you first. The sender pays the bag to EBAN first, so you are never out of pocket for more than half.
             </p>
           </div>
           {!formOpen && (
@@ -99,7 +99,7 @@ export const ExtraBagCard = ({ requestId, role, requestStatus }: { requestId: st
             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Airline, bag size, anything EBAN should know (optional)" className="w-full bg-background border border-border rounded-xl px-3 py-2.5 font-body text-sm resize-none" />
             {c > 0 && (
               <div className="font-body text-xs text-muted-foreground bg-secondary/50 rounded-xl p-3 space-y-1">
-                <p>Sender pays about <strong className="text-foreground">{money(c + p + f)}</strong> into escrow (bag {money(c)} + your compensation {money(p)} + EBAN fee {money(f)} on the compensation).</p>
+                <p>Sender pays about <strong className="text-foreground">{money(c + p + f)}</strong> to EBAN (bag {money(c)} + your compensation {money(p)} + EBAN fee {money(f)} on the compensation).</p>
                 <p>You receive <strong className="text-foreground">{money(c / 2)}</strong> early toward the bag, pay the other half yourself, then get <strong className="text-foreground">{money(c / 2 + p)}</strong> after delivery.</p>
               </div>
             )}
@@ -126,11 +126,11 @@ export const ExtraBagCard = ({ requestId, role, requestStatus }: { requestId: st
     },
     approved: {
       title: role === "sender" ? "Extra bag approved: pay to go ahead" : "Approved by EBAN. Waiting for the sender to pay",
-      text: role === "sender" ? "Your payment is held in escrow. EBAN sends half the bag cost to the traveler now and the rest only after you confirm delivery." : "Once the sender pays, EBAN sends you half the bag cost.",
+      text: role === "sender" ? "EBAN is holding your payment. EBAN sends half the bag cost to the traveler now and the rest only after you confirm delivery." : "Once the sender pays, EBAN sends you half the bag cost.",
     },
     payment_pending: { title: "Payment reported", text: "EBAN is checking that the money arrived." },
     held: {
-      title: "Extra bag money is in escrow",
+      title: "Extra bag money is held by EBAN",
       text: role === "traveller" ? `EBAN will send you ${money(bag.advance_amount)} toward the bag. You cover the other half, and get ${money(bag.final_amount)} after delivery.` : "EBAN is sending the traveler the early half of the bag cost.",
     },
     advance_sent: {

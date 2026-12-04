@@ -90,7 +90,7 @@ const Profile = () => {
     if (!user) return;
     setSaving(true);
     const { error } = await supabase.from("profiles").update({ full_name: name.trim() || null, phone: phone.trim() || null }).eq("id", user.id);
-    // Keep the traveller row's display name in step so other people see the same name.
+    // Keep the traveler row's display name in step so other people see the same name.
     await supabase.from("traveller_profiles").update({ name: name.trim() || null }).eq("user_id", user.id);
     setSaving(false);
     if (error) return toast({ title: "Couldn't save", description: errMsg(error), variant: "destructive" });
@@ -170,7 +170,7 @@ const Profile = () => {
             {isMine && (
               <div className="bg-card rounded-2xl border border-line p-6 md:p-8 mt-6">
                 <h2 className="font-display text-xl text-ink">Verification</h2>
-                <p className="font-body text-sm text-slate mt-1 mb-5">Every sender and traveller does both checks. A person on our team reviews them.</p>
+                <p className="font-body text-sm text-slate mt-1 mb-5">Every sender and traveler does both checks. A person on our team reviews them.</p>
                 {[
                   { key: "id", label: "ID document", desc: "A photo of your passport or national ID.", Icon: ShieldCheck, status: idStatus, to: "/verify-id" },
                   { key: "face", label: "Face check", desc: "A 12 second video of your face.", Icon: ScanFace, status: faceStatus, to: "/verify-identity" },

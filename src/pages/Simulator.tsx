@@ -16,7 +16,7 @@ type Role = "sender" | "traveller" | "admin";
 
 const PEOPLE: Record<Role, { email: string; name: string; label: string; home: string; Icon: typeof Package }> = {
   sender: { email: "sender@example.com", name: "Kwame", label: "Sender", home: "/sender/requests", Icon: Package },
-  traveller: { email: "traveller@example.com", name: "Ama", label: "Traveller", home: "/traveler", Icon: Plane },
+  traveller: { email: "traveller@example.com", name: "Ama", label: "Traveler", home: "/traveler", Icon: Plane },
   admin: { email: "admin@example.com", name: "Efua", label: "Eban admin", home: "/admin/payments", Icon: ShieldCheck },
 };
 const ROLES: Role[] = ["sender", "traveller", "admin"];

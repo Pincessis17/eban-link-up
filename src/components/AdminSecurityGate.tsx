@@ -22,7 +22,7 @@ export const MfaCodeForm = ({ onDone }: { onDone: () => void }) => {
     const factor = factors?.totp?.[0];
     if (listErr || !factor) {
       setBusy(false);
-      setError("No authenticator found on this account. Contact another Eban admin.");
+      setError("No authenticator found on this account. Contact another EBAN admin.");
       return;
     }
     const { error: vErr } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: code.trim() });
@@ -100,7 +100,7 @@ export const AdminSecurityGate = ({ children }: { children: ReactNode }) => {
           <ShieldCheck className="w-8 h-8 text-brass-deep mb-4" />
           <h1 className="font-display text-2xl text-ink">Enter your code</h1>
           <p className="font-body text-sm text-slate mt-2 mb-6">
-            Open your authenticator app and type the 6-digit code for Eban.
+            Open your authenticator app and type the 6-digit code for EBAN.
           </p>
           <MfaCodeForm onDone={check} />
         </div>

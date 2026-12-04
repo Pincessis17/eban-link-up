@@ -1,5 +1,5 @@
-// Eban service worker: makes the app installable, keeps it opening when the network is bad,
-// and shows phone/computer notifications (web push) even when Eban is closed.
+// EBAN service worker: makes the app installable, keeps it opening when the network is bad,
+// and shows phone/computer notifications (web push) even when EBAN is closed.
 // Never caches API calls (Supabase) or anything cross-origin, so data is always live.
 const VERSION = "eban-v3";
 const SHELL = "eban-shell-" + VERSION;
@@ -60,7 +60,7 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
-  const title = data.title || "Eban";
+  const title = data.title || "EBAN";
   const options = {
     body: data.body || "You have a new update.",
     icon: "/icon-192.png",
@@ -78,7 +78,7 @@ self.addEventListener("push", (event) => {
   }
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
-      // Eban is open and on screen: the app shows its own popup and chime instead.
+      // EBAN is open and on screen: the app shows its own popup and chime instead.
       if (wins.some((w) => w.focused && w.visibilityState === "visible")) return;
       return self.registration.showNotification(title, options);
     })

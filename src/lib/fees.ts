@@ -9,7 +9,7 @@ export interface FeeSettings {
 // Used until the real numbers load (or if they can't be read). Matches the database defaults.
 export const DEFAULT_FEE: FeeSettings = { percent: 15, minimum: 3 };
 
-/** Eban's service fee on a traveler price: the larger of percent% and the minimum. */
+/** EBAN's service fee on a traveler price: the larger of percent% and the minimum. */
 export const calcServiceFee = (price: number | null | undefined, fee: FeeSettings): number => {
   const p = Number(price);
   if (!p || p <= 0) return 0;
@@ -22,7 +22,7 @@ export const allInRate = (rate: number | string | null | undefined, fee: FeeSett
 
 export interface ParcelQuote {
   price: number; // what the traveler receives
-  fee: number; // Eban's fee
+  fee: number; // EBAN's fee
   total: number; // what the sender pays
   subtotal: number; // weight x all-in per-kg rate
   minimumTopUp: number; // extra charged only when the minimum fee applies

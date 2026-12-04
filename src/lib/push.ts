@@ -81,9 +81,9 @@ export async function forgetThisDevice() {
 }
 
 export const PUSH_HELP: Record<PushState, string> = {
-  on: "You'll get a notification on this device, even when Eban is closed.",
+  on: "You'll get a notification on this device, even when EBAN is closed.",
   off: "Get a notification on this device when something happens, like Instagram does.",
-  blocked: "Notifications are blocked for Eban in this browser. Allow them in your browser's site settings, then try again.",
-  "install-first": "On iPhone, add Eban to your Home Screen first: tap Share, then Add to Home Screen. Open Eban from there and turn this on.",
+  blocked: "Notifications are blocked for EBAN in this browser. Allow them in your browser's site settings, then try again.",
+  "install-first": "On iPhone, add EBAN to your Home Screen first: tap Share, then Add to Home Screen. Open EBAN from there and turn this on.",
   unsupported: "This browser can't show notifications. Try Chrome, Edge, Firefox or Safari.",
 };

@@ -6,45 +6,46 @@ import { lazy, Suspense } from "react";
 import InstallPrompt from "@/components/InstallPrompt";
 import { TestSiteBanner } from "@/components/TestSiteBanner";
 import { IS_TEST_SITE, SIM_STORAGE_KEY } from "@/lib/env";
-import Profile from "./pages/Profile";
-import AdminDisputes from "./pages/admin/AdminDisputes";
-import AdminAudit from "./pages/admin/AdminAudit";
-import AdminSecurity from "./pages/admin/AdminSecurity";
-import AdminExtraBags from "./pages/admin/AdminExtraBags";
-import AdminIdentity from "./pages/admin/AdminIdentity";
-import VerifyIdentity from "./pages/VerifyIdentity";
-import VerifyId from "./pages/VerifyId";
+const Profile = lazy(() => import("./pages/Profile"));
+const AdminDisputes = lazy(() => import("./pages/admin/AdminDisputes"));
+const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
+const AdminSecurity = lazy(() => import("./pages/admin/AdminSecurity"));
+const AdminExtraBags = lazy(() => import("./pages/admin/AdminExtraBags"));
+const AdminIdentity = lazy(() => import("./pages/admin/AdminIdentity"));
+const VerifyIdentity = lazy(() => import("./pages/VerifyIdentity"));
+const VerifyId = lazy(() => import("./pages/VerifyId"));
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { CallProvider } from "@/components/CallProvider";
-import CallLink from "./pages/CallLink";
+import { PageTitle } from "@/components/PageTitle";
+const CallLink = lazy(() => import("./pages/CallLink"));
 import Index from "./pages/Index.tsx";
 import NotFound from "./pages/NotFound.tsx";
-import AdminBookings from "./pages/AdminBookings.tsx";
-import AdminFeedback from "./pages/admin/AdminFeedback";
-import AdminPayments from "./pages/admin/AdminPayments";
-import AdminFees from "./pages/admin/AdminFees";
+const AdminBookings = lazy(() => import("./pages/AdminBookings.tsx"));
+const AdminFeedback = lazy(() => import("./pages/admin/AdminFeedback"));
+const AdminPayments = lazy(() => import("./pages/admin/AdminPayments"));
+const AdminFees = lazy(() => import("./pages/admin/AdminFees"));
 import Login from "./pages/Login.tsx";
 import Signup from "./pages/Signup.tsx";
-import ForgotPassword from "./pages/ForgotPassword";
-import LegalPage from "./pages/LegalPage";
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const LegalPage = lazy(() => import("./pages/LegalPage"));
 import { LegalGate } from "@/components/LegalGate";
-import ResetPassword from "./pages/ResetPassword";
-import TravelerHome from "./pages/traveler/TravelerHome.tsx";
-import TravelerNewTrip from "./pages/traveler/TravelerNewTrip.tsx";
-import TravelerRequests from "./pages/traveler/TravelerRequests.tsx";
-import TravelerRequestDetail from "./pages/traveler/TravelerRequestDetail.tsx";
-import TravelerEarnings from "./pages/traveler/TravelerEarnings.tsx";
-import AdminMatch from "./pages/admin/AdminMatch.tsx";
-import AdminVerifications from "./pages/admin/AdminVerifications.tsx";
-import AdminPayouts from "./pages/admin/AdminPayouts.tsx";
-import AdminTravelers from "./pages/admin/AdminTravelers.tsx";
-import SenderRequests from "./pages/sender/SenderRequests.tsx";
-import SenderRequestDetail from "./pages/sender/SenderRequestDetail.tsx";
-import SenderNewRequest from "./pages/sender/SenderNewRequest.tsx";
-import SenderBrowseTrips from "./pages/sender/SenderBrowseTrips.tsx";
-import TravelerBrowseRequests from "./pages/traveler/TravelerBrowseRequests.tsx";
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const TravelerHome = lazy(() => import("./pages/traveler/TravelerHome.tsx"));
+const TravelerNewTrip = lazy(() => import("./pages/traveler/TravelerNewTrip.tsx"));
+const TravelerRequests = lazy(() => import("./pages/traveler/TravelerRequests.tsx"));
+const TravelerRequestDetail = lazy(() => import("./pages/traveler/TravelerRequestDetail.tsx"));
+const TravelerEarnings = lazy(() => import("./pages/traveler/TravelerEarnings.tsx"));
+const AdminMatch = lazy(() => import("./pages/admin/AdminMatch.tsx"));
+const AdminVerifications = lazy(() => import("./pages/admin/AdminVerifications.tsx"));
+const AdminPayouts = lazy(() => import("./pages/admin/AdminPayouts.tsx"));
+const AdminTravelers = lazy(() => import("./pages/admin/AdminTravelers.tsx"));
+const SenderRequests = lazy(() => import("./pages/sender/SenderRequests.tsx"));
+const SenderRequestDetail = lazy(() => import("./pages/sender/SenderRequestDetail.tsx"));
+const SenderNewRequest = lazy(() => import("./pages/sender/SenderNewRequest.tsx"));
+const SenderBrowseTrips = lazy(() => import("./pages/sender/SenderBrowseTrips.tsx"));
+const TravelerBrowseRequests = lazy(() => import("./pages/traveler/TravelerBrowseRequests.tsx"));
 
 const queryClient = new QueryClient();
 // Test site only: kept out of the real site's download.
@@ -60,7 +61,9 @@ const App = () => (
         <AuthProvider>
           <CallProvider>
           <TestSiteBanner />
+          <PageTitle />
           <LegalGate>
+          <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center font-body text-sm text-muted-foreground" role="status">Loading...</div>}>
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/login" element={<Login />} />
@@ -237,6 +240,7 @@ const App = () => (
             )}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
           </LegalGate>
           </CallProvider>
         </AuthProvider>

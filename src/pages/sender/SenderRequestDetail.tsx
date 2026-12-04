@@ -65,6 +65,14 @@ import { SenderHandoverCard } from "@/components/HandoverCard";
 import { VerificationNudge } from "@/components/VerificationNudge";
 import { useVerification } from "@/hooks/useVerification";
 
+
+const WITHDRAW_REASONS: Record<string, string> = {
+  not_as_described: "the parcel wasn't what was described",
+  cant_check: "they couldn't check what's inside",
+  not_allowed: "it contains something they can't carry",
+  plans_changed: "their travel plans changed",
+  other: "something else",
+};
 interface DeliveryRequest {
   id: string;
   origin_country: string;
@@ -148,6 +156,8 @@ const SenderRequestDetail = () => {
   const [payment, setPayment] = useState<{ status: string; amount: number; service_fee: number } | null>(null);
   const feeSettings = usePlatformFee();
   const [payOpen, setPayOpen] = useState(false);
+  const [rejection, setRejection] = useState<{ reason: string; created_at: string } | null>(null);
+  const [withdrawal, setWithdrawal] = useState<{ reason: string; note: string | null; was_paid: boolean; created_at: string } | null>(null);
   const verification = useVerification();
   const navigate = useNavigate();
 
@@ -157,6 +167,13 @@ const SenderRequestDetail = () => {
     setRequest(data as DeliveryRequest);
     const { data: pay } = await supabase.from("payments").select("status, amount, service_fee").eq("request_id", id).maybeSingle();
     setPayment(pay);
+    // Why the last payment wasn't accepted, and why a traveler stepped back (if either happened).
+    const [{ data: rej }, { data: wd }] = await Promise.all([
+      (supabase as any).from("payment_rejections").select("reason, created_at").eq("request_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      (supabase as any).from("traveler_withdrawals").select("reason, note, was_paid, created_at").eq("request_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    setRejection(rej ?? null);
+    setWithdrawal(wd ?? null);
     if (data?.matched_traveller_id) {
       const { data: cp } = await supabase.rpc("get_request_counterparty", { p_request_id: id });
       setCounterparty(cp?.[0] ?? null);
@@ -235,7 +252,7 @@ const SenderRequestDetail = () => {
     setPayOpen(false);
   };
   const confirmReceipt = () =>
-    run(() => supabase.rpc("confirm_receipt", { p_request_id: request!.id }), "Thanks! The traveller has been paid.");
+    run(() => supabase.rpc("confirm_receipt", { p_request_id: request!.id }), "Thanks! The traveler has been paid.");
   const cancelRequest = () =>
     run(() => supabase.rpc("cancel_request", { p_request_id: request!.id }), "Request cancelled");
 
@@ -315,7 +332,7 @@ const SenderRequestDetail = () => {
               {["matched", "accepted_by_traveller"].includes(request.status) && (
                 <ConfirmAction
                   title="Cancel this request?"
-                  body={`${counterparty?.first_name ?? "The traveller"} will no longer carry it, and the space on their trip goes back to them.${payment ? " You've reported a payment, so message the Eban team about it." : " You haven't paid anything yet."}`}
+                  body={`${counterparty?.first_name ?? "The traveler"} will no longer carry it, and the space on their trip goes back to them.${payment ? " You've reported a payment, so message the EBAN team about it." : " You haven't paid anything yet."}`}
                   confirmLabel="Cancel request"
                   keepLabel="Keep request"
                   onConfirm={cancelRequest}
@@ -396,6 +413,19 @@ const SenderRequestDetail = () => {
         )}
 
         {/* Status banners */}
+        {withdrawal && ["submitted", "cancelled"].includes(request.status) && (
+          <div role="status" className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-6 mb-8">
+            <h4 className="font-display text-lg font-semibold text-foreground">Your traveler stepped back</h4>
+            <p className="font-body text-sm text-slate mt-2">
+              Reason: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}
+              {withdrawal.note ? <> · "{withdrawal.note}"</> : null}.{" "}
+              {withdrawal.was_paid
+                ? "EBAN will send your payment back. You'll get a notification when the refund is sent."
+                : "Your request is back on the board, so other travelers can take it."}
+            </p>
+          </div>
+        )}
+
         {request.status === "submitted" && (
           <div className="bg-gold/10 border border-gold/30 rounded-2xl p-6 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
@@ -411,7 +441,7 @@ const SenderRequestDetail = () => {
         {request.status === "matched" && (
           <div className="bg-blue-500/10 border border-blue-500/30 rounded-2xl p-6 mb-8">
             <h4 className="font-display text-lg font-semibold text-foreground">Waiting for {counterparty?.first_name ?? "the traveler"} to accept</h4>
-            <p className="font-body text-sm text-slate mt-2">Nothing to do yet. Once they accept, you'll be asked to pay here. Eban holds the money until the parcel arrives.</p>
+            <p className="font-body text-sm text-slate mt-2">Nothing to do yet. Once they accept, you'll be asked to pay here. EBAN holds the money until the parcel arrives.</p>
           </div>
         )}
 
@@ -421,6 +451,14 @@ const SenderRequestDetail = () => {
             <p className="font-body text-sm text-slate mt-2">
               Reference <span className="font-mono font-semibold text-foreground">{paymentReference(request.id)}</span> · {money(payment.amount)}. Once confirmed, the traveler can collect your item.
             </p>
+          </div>
+        )}
+
+        {request.status === "accepted_by_traveller" && !payment && rejection && (
+          <div role="alert" className="bg-destructive/10 border border-destructive/30 rounded-2xl p-6 mb-4">
+            <h4 className="font-display text-lg font-semibold text-destructive">We couldn't confirm your last payment</h4>
+            <p className="font-body text-sm text-foreground mt-2">{rejection.reason}</p>
+            <p className="font-body text-sm text-slate mt-2">Check the amount and reference, then pay or send your proof again below.</p>
           </div>
         )}
 
@@ -454,10 +492,10 @@ const SenderRequestDetail = () => {
             </p>
             {["handed_to_traveller", "in_transit"].includes(request.status) && (
               <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
-                <p className="font-body text-sm text-slate flex-1">Has the recipient already got it? You can confirm now and pay the traveller.</p>
+                <p className="font-body text-sm text-slate flex-1">Has the recipient already got it? You can confirm now and pay the traveler.</p>
                 <ConfirmAction
                   title="Has the recipient got the parcel?"
-                  body={`Only confirm once the person receiving it has the parcel and has checked it. ${counterparty?.first_name ?? "The traveller"} is paid straight away and this can't be undone.`}
+                  body={`Only confirm once the person receiving it has the parcel and has checked it. ${counterparty?.first_name ?? "The traveler"} is paid straight away and this can't be undone.`}
                   confirmLabel="Yes, it arrived"
                   keepLabel="Not yet"
                   onConfirm={confirmReceipt}
@@ -482,7 +520,7 @@ const SenderRequestDetail = () => {
             <div>
               <h4 className="font-display text-lg font-semibold text-emerald-700">The traveler says it's delivered</h4>
               <p className="font-body text-sm text-slate mt-2">
-                Check the item. Confirming releases {money(price)} to the traveler. If it hasn't arrived, tell us and Eban keeps holding your payment while we look into it.
+                Check the item. Confirming releases {money(price)} to the traveler. If it hasn't arrived, tell us and EBAN keeps holding your payment while we look into it.
               </p>
               {autoReleaseDate(request.delivered_at) && (
                 <p className="font-body text-xs text-slate mt-2">
@@ -494,7 +532,7 @@ const SenderRequestDetail = () => {
               <ReportNotReceivedButton requestId={request.id} onDone={load} />
               <ConfirmAction
                 title="Has the recipient got the parcel?"
-                body={`Only confirm once the person receiving it has the parcel and has checked it. ${counterparty?.first_name ?? "The traveller"} is paid straight away and this can't be undone.`}
+                body={`Only confirm once the person receiving it has the parcel and has checked it. ${counterparty?.first_name ?? "The traveler"} is paid straight away and this can't be undone.`}
                 confirmLabel="Yes, it arrived"
                 keepLabel="Not yet"
                 onConfirm={confirmReceipt}
@@ -503,7 +541,7 @@ const SenderRequestDetail = () => {
                     disabled={acting}
                     className="min-h-11 bg-emerald-600 text-white font-body font-bold text-xs uppercase tracking-wider px-6 rounded-xl hover:bg-emerald-700 transition-all shadow-sm disabled:opacity-50 whitespace-nowrap"
                   >
-                    {acting ? "Confirming..." : "It arrived: pay the traveller"}
+                    {acting ? "Confirming..." : "It arrived: pay the traveler"}
                   </button>
                 }
               />
@@ -514,7 +552,7 @@ const SenderRequestDetail = () => {
         {isDisputed && (
           <div className="bg-destructive/10 border border-destructive/30 rounded-2xl p-6 mb-8">
             <h4 className="font-display text-lg font-semibold text-destructive">Dispute open</h4>
-            <p className="font-body text-sm text-slate mt-2">Eban keeps holding your payment while the team reviews what happened. Use Messages below to add anything that helps.</p>
+            <p className="font-body text-sm text-slate mt-2">EBAN keeps holding your payment while the team reviews what happened. Use Messages below to add anything that helps.</p>
           </div>
         )}
 
@@ -522,7 +560,7 @@ const SenderRequestDetail = () => {
           <div className="bg-secondary/60 border border-border rounded-2xl p-6 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <h4 className="font-display text-lg font-semibold text-foreground">This request was cancelled</h4>
-              <p className="font-body text-sm text-slate mt-2">No traveller will carry it. Post a new request if you still want to send it.</p>
+              <p className="font-body text-sm text-slate mt-2">No traveler will carry it. Post a new request if you still want to send it.</p>
             </div>
             <Link to="/sender/new-request" className="min-h-11 inline-flex items-center bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 rounded-xl hover:opacity-90 whitespace-nowrap">
               Post a new request
@@ -534,7 +572,7 @@ const SenderRequestDetail = () => {
           <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-6 mb-8">
             <h4 className="font-display text-lg font-semibold text-emerald-700">Delivered and done</h4>
             <p className="font-body text-sm text-slate mt-2">
-              {counterparty?.first_name ?? "The traveller"} has been paid.{counterparty && counterparty.my_rating == null ? " Leave a rating below to help other senders." : ""}
+              {counterparty?.first_name ?? "The traveler"} has been paid.{counterparty && counterparty.my_rating == null ? " Leave a rating below to help other senders." : ""}
             </p>
           </div>
         )}
@@ -628,7 +666,7 @@ const SenderRequestDetail = () => {
 
               <div>
                 <label htmlFor="ed-offer" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Price you offer the traveler (USD $)</label>
-                <input id="ed-offer" type="number" step="0.5" min="0" className={fieldClasses} placeholder="Leave empty to accept the traveler's price per kg. Eban's service fee is added when you pay." value={form.offeredPrice} onChange={(e) => setForm({ ...form, offeredPrice: e.target.value })} />
+                <input id="ed-offer" type="number" step="0.5" min="0" className={fieldClasses} placeholder="Leave empty to accept the traveler's price per kg. EBAN's service fee is added when you pay." value={form.offeredPrice} onChange={(e) => setForm({ ...form, offeredPrice: e.target.value })} />
               </div>
 
               <div className="flex gap-3 pt-4">
@@ -696,11 +734,11 @@ const SenderRequestDetail = () => {
 
               <div className="bg-gold/10 border border-gold/20 text-gold-dark rounded-xl p-4 font-body text-xs flex items-center gap-3">
                 <ShieldCheck className="w-5 h-5 text-gold shrink-0" />
-                <span>EBAN is a marketplace: you and the traveler are responsible for the item and its handover. Eban holds your payment and only pays the traveller when you confirm it arrived, or automatically 72 hours after delivery unless you report a problem.</span>
+                <span>EBAN is a marketplace: you and the traveler are responsible for the item and its handover. EBAN holds your payment and only pays the traveler when you confirm it arrived, or automatically 72 hours after delivery unless you report a problem.</span>
               </div>
               {price != null && (
                 <p className="font-body text-xs text-muted-foreground mt-4">
-                  Total: <strong className="text-foreground">{money(total)}</strong>, including Eban's service fee
+                  Total: <strong className="text-foreground">{money(total)}</strong>, including EBAN's service fee
                   {request.agreed_price == null && " (based on your offer; the traveler confirms when they claim it)"}
                 </p>
               )}
@@ -736,7 +774,7 @@ const SenderRequestDetail = () => {
           </DialogHeader>
           {!canPay ? (
             <div className="space-y-3 font-body text-sm">
-              <p className="text-foreground">Before you pay, finish your ID and face check. It protects you and the traveller.</p>
+              <p className="text-foreground">Before you pay, finish your ID and face check. It protects you and the traveler.</p>
               <VerificationNudge compact why="so you can pay and hand over your parcel" />
             </div>
           ) : (
@@ -744,7 +782,7 @@ const SenderRequestDetail = () => {
             <div className="rounded-xl border border-border p-4">
               <div className="flex justify-between font-semibold"><span>Total to send</span><span>{money(total)}</span></div>
               <p className="text-xs text-muted-foreground mt-1">
-                Price includes Eban's service fee.
+                Price includes EBAN's service fee.
                 {serviceFee > 0 && price != null && serviceFee > Math.round(Number(price) * feeSettings.percent) / 100 && ` Small parcels have a ${money(feeSettings.minimum)} minimum.`}
               </p>
             </div>
@@ -776,7 +814,7 @@ const SenderRequestDetail = () => {
                 requestId={request.id}
                 kind="payment_proof"
                 title="Proof of payment"
-                hint="A screenshot of the mobile money or bank confirmation showing the amount, date and reference. Only you and the Eban team can see it."
+                hint="A screenshot of the mobile money or bank confirmation showing the amount, date and reference. Only you and the EBAN team can see it."
                 buttonLabel={acting ? "Saving..." : "Send proof and confirm I've paid"}
                 withNote
                 onUploaded={reportPayment}

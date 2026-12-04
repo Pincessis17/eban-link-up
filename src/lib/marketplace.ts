@@ -8,11 +8,11 @@
 export const REQUEST_STEPS = [
   { key: "submitted", label: "Posted" },
   { key: "matched", label: "Matched" },
-  { key: "paid", label: "In escrow" },
+  { key: "paid", label: "Paid" },
   { key: "handed_to_traveller", label: "With traveler" },
   { key: "in_transit", label: "In transit" },
   { key: "delivered", label: "Delivered" },
-  { key: "completed", label: "Released" },
+  { key: "completed", label: "Done" },
 ] as const;
 
 /** Maps any DB status onto a step index of REQUEST_STEPS (or -1 for cancelled/disputed). */
@@ -45,8 +45,8 @@ export const SENDER_STATUS_LABEL: Record<string, string> = {
   submitted: "Open: waiting for a traveler",
   matched: "Waiting for traveler to accept",
   accepted_by_traveller: "Accepted: pay to confirm",
-  paid: "Payment held in escrow",
-  dropped_off: "Payment held in escrow",
+  paid: "Paid, held by EBAN",
+  dropped_off: "Paid, held by EBAN",
   handed_to_traveller: "With traveler",
   in_transit: "In transit",
   delivered: "Delivered: confirm receipt",
@@ -89,7 +89,7 @@ export const errMsg = (e: unknown, fallback = "Something went wrong. Please try 
 export const formatDate = (d: string | null | undefined) =>
   d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Flexible";
 
-/** Statuses where sender and traveller can chat: from the moment they are matched. */
+/** Statuses where sender and traveler can chat: from the moment they are matched. */
 export const CHAT_OPEN_STATUSES = [
   "matched", "accepted_by_traveller", "paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered", "completed", "disputed",
 ];
@@ -97,7 +97,7 @@ export const CHAT_OPEN_STATUSES = [
 /** Hours a match can wait for payment before it is released. */
 export const PAYMENT_WINDOW_HOURS = 48;
 
-/** Escrow pays the traveller automatically this many hours after "delivered", unless the sender reports a problem. */
+/** Escrow pays the traveler automatically this many hours after "delivered", unless the sender reports a problem. */
 export const AUTO_RELEASE_HOURS = 72;
 export const autoReleaseDate = (deliveredAt: string | null | undefined) => {
   if (!deliveredAt) return null;

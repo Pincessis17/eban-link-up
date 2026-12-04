@@ -29,7 +29,7 @@ export const CountrySelect = ({ value, onChange, id }: { value: string; onChange
 
 export const AgreeLabel = () => (
   <>
-    I'm 18 or over and I agree to Eban's{" "}
+    I'm 18 or over and I agree to EBAN's{" "}
     <Link to="/terms" target="_blank" className="text-brass-deep underline hover:text-ink">Terms of Service</Link> and{" "}
     <Link to="/privacy" target="_blank" className="text-brass-deep underline hover:text-ink">Privacy Policy</Link>.
   </>
@@ -37,7 +37,7 @@ export const AgreeLabel = () => (
 
 /**
  * Signed-in people who haven't agreed to the current Terms and Privacy Policy (existing accounts, or after an update)
- * see one screen asking them to agree before using Eban.
+ * see one screen asking them to agree before using EBAN.
  */
 export const LegalGate = ({ children }: { children: ReactNode }) => {
   const { user, profile } = useAuth();
@@ -88,8 +88,8 @@ export const LegalGate = ({ children }: { children: ReactNode }) => {
         <div>
           <h1 className="font-display text-3xl text-ink">Before you continue</h1>
           <p className="font-body text-sm text-slate mt-2">
-            Eban now has a Terms of Service and a Privacy Policy that explain how the service works, what we keep about you and
-            your rights. Please read them and agree to keep using Eban.
+            EBAN now has a Terms of Service and a Privacy Policy that explain how the service works, what we keep about you and
+            your rights. Please read them and agree to keep using EBAN.
           </p>
         </div>
         {missingCountry && (
@@ -102,7 +102,7 @@ export const LegalGate = ({ children }: { children: ReactNode }) => {
           <input type="checkbox" required checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 h-4 w-4 accent-[#B07D22]" />
           <span><AgreeLabel /></span>
         </label>
-        {error && <p className="font-body text-sm text-kente">{error}</p>}
+        {error && <p role="alert" className="font-body text-sm text-kente">{error}</p>}
         <button type="submit" disabled={busy || !agree || (missingCountry && !country)} className="w-full h-11 bg-brass text-ink font-body font-semibold text-sm rounded-lg hover:bg-[#CB9A22] disabled:opacity-60">
           {busy ? "Saving..." : "Agree and continue"}
         </button>

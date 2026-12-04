@@ -7,7 +7,7 @@ import { paymentReference } from "@/lib/paymentConfig";
 import type { ExtraBag } from "@/components/ExtraBagCard";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 
-type Row = ExtraBag & { route: string; sender: string; traveller: string; payout: string; requestStatus: string; created_at: string };
+type Row = ExtraBag & { route: string; sender: string; traveler: string; payout: string; requestStatus: string; created_at: string };
 
 const rpc = (name: string, args: Record<string, unknown>) => (supabase as any).rpc(name, args);
 
@@ -36,7 +36,7 @@ const AdminExtraBags = () => {
           route: r ? `${r.origin_city} to ${r.destination_city}` : "Unknown route",
           requestStatus: r?.status ?? "",
           sender: (senders ?? []).find((s) => s.id === b.sender_id)?.full_name ?? "Sender",
-          traveller: t?.name ?? "Traveller",
+          traveler: t?.name ?? "Traveler",
           payout: t?.payout_account_number ? `${t.payout_method === "mobile_money" ? "Mobile money" : "Bank"} ${t.payout_provider ?? ""} ${t.payout_account_number} (${t.payout_account_name ?? ""})` : "No payout details yet",
         } as Row;
       })
@@ -133,7 +133,7 @@ const AdminExtraBags = () => {
                     <div key={b.id} className="p-5 rounded-xl border border-border bg-card">
                       <p className="font-display text-sm font-bold text-foreground">{b.route} · sender pays {money(b.total)}</p>
                       <p className="font-body text-sm text-slate mt-2">
-                        {b.sender} (sender) with {b.traveller} (traveler) · reference <span className="font-mono font-semibold text-foreground">{paymentReference(b.request_id)}-BAG</span>
+                        {b.sender} (sender) with {b.traveler} (traveler) · reference <span className="font-mono font-semibold text-foreground">{paymentReference(b.request_id)}-BAG</span>
                       </p>
                       <p className="font-body text-xs text-muted-foreground mt-2">
                         Bag {money(b.bag_cost)} · compensation {money(b.compensation)} · your fee {money(b.service_fee)} · early half {money(b.advance_amount)} · after delivery {money(b.final_amount)}

@@ -48,7 +48,7 @@ const getMic = () =>
 
 const micHelp = (e: unknown) => {
   const name = (e as { name?: string })?.name;
-  if (name === "NotAllowedError") return "Allow Eban to use your microphone in your browser or phone settings, then try again.";
+  if (name === "NotAllowedError") return "Allow EBAN to use your microphone in your browser or phone settings, then try again.";
   if (name === "NotFoundError") return "No microphone was found on this device.";
   return "Your microphone couldn't start. Close other apps using it and try again.";
 };
@@ -376,6 +376,12 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
   // Keyboard and screen reader focus for the full-screen call: move focus in when it opens (Answer when
   // ringing, End otherwise), keep Tab inside it, and give focus back to where it was when it closes.
   const dialogOpen = phase !== "idle" && !(minimized && phase !== "incoming" && phase !== "ended");
+  // While the call is shrunk to the bar at the top, push the page down so the bar doesn't cover the header.
+  const barShown = phase !== "idle" && minimized && phase !== "incoming" && phase !== "ended";
+  useEffect(() => {
+    document.body.classList.toggle("has-callbar", barShown);
+    return () => document.body.classList.remove("has-callbar");
+  }, [barShown]);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -431,7 +437,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
           className="fixed inset-0 z-[200] overflow-y-auto outline-none bg-[#0C1119] text-[#FBF7EF] flex flex-col items-center px-8 pt-20 pb-14 font-body"
           style={{ paddingBottom: "calc(3.5rem + env(safe-area-inset-bottom))" }}
         >
-          <p className="text-[13px] font-semibold tracking-[0.16em] uppercase text-[#D9A62A]">Eban voice call</p>
+          <p className="text-[13px] font-semibold tracking-[0.16em] uppercase text-[#D9A62A]">EBAN voice call</p>
           <div
             className={`mt-12 w-32 h-32 rounded-full bg-[#2A2F38] flex items-center justify-center font-display text-5xl text-[#D9A62A] ${
               phase === "incoming" || phase === "outgoing" ? "border-2 border-[#D9A62A] shadow-[0_0_0_14px_rgba(217,166,42,0.12),0_0_0_30px_rgba(217,166,42,0.06)] motion-safe:animate-pulse" : ""
@@ -449,7 +455,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
             {phase === "connecting" && "Connecting..."}
             {phase === "active" && mmss(seconds)}
             {phase === "ended" && endText}
-            {phase === "incoming" && <span className="text-base text-[#B9C0CB]">About your Eban delivery</span>}
+            {phase === "incoming" && <span className="text-base text-[#B9C0CB]">About your EBAN delivery</span>}
           </p>
           {phase === "active" && (
             <p role="status" className="mt-3 flex items-center gap-2 text-[13px] text-[#B9C0CB]">
@@ -459,7 +465,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
           )}
           {phase === "incoming" && (
             <p className="mt-5 flex items-center gap-2 rounded-full bg-[#1B2029] px-3.5 py-2 text-[13px] text-[#B9C0CB]">
-              <ShieldCheck className="w-4 h-4 text-[#D9A62A]" aria-hidden /> Free call inside Eban
+              <ShieldCheck className="w-4 h-4 text-[#D9A62A]" aria-hidden /> Free call inside EBAN
             </p>
           )}
 

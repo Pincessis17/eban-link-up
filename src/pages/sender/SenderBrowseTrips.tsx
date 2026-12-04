@@ -97,7 +97,7 @@ const SenderBrowseTrips = () => {
         <div className="mb-8">
           <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Browse trips</h1>
           <p className="font-body text-sm text-slate mt-2">
-            Pick a traveller already flying your route and book space for your parcel. You pay once they accept, and Eban holds the money until it arrives.
+            Pick a traveler already flying your route and book space for your parcel. You pay once they accept, and EBAN holds the money until it arrives.
           </p>
         </div>
 
@@ -270,7 +270,7 @@ const SenderBrowseTrips = () => {
               </div>
             )}
             <p className="font-body text-xs text-muted-foreground">
-              Nothing is charged yet. You pay after the traveller accepts. Eban holds the money and pays the traveller when you confirm it arrived, or automatically 72 hours after delivery if you report no problem.
+              Nothing is charged yet. You pay after the traveler accepts. EBAN holds the money and pays the traveler when you confirm it arrived, or automatically 72 hours after delivery if you report no problem.
             </p>
             <button
               type="submit"

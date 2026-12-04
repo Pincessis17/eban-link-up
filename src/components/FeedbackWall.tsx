@@ -81,7 +81,7 @@ export const FeedbackWall = () => {
               Straight from the people using it.
             </h2>
             <p className="font-body text-sm text-muted-foreground leading-relaxed mt-5">
-              Every review here is written by a real Eban account. No edits, no invented quotes.
+              Every review here is written by a real EBAN account. No edits, no invented quotes.
             </p>
 
             {stats.total > 0 && (
@@ -130,7 +130,7 @@ export const FeedbackWall = () => {
               <div className="rounded-2xl border border-dashed border-border p-10 text-center">
                 <p className="font-display text-xl text-foreground">No reviews yet</p>
                 <p className="font-body text-sm text-muted-foreground mt-2">
-                  Be the first to share your experience with Eban and help others make informed decisions.
+                  Be the first to share your experience with EBAN and help others make informed decisions.
                 </p>
               </div>
             ) : (

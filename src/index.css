@@ -222,3 +222,9 @@
 @media (max-width: 1023px) {
   body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
+
+/* In-app call shrunk to the green bar at the top: keep the page header visible below it. */
+body.has-callbar { padding-top: calc(44px + env(safe-area-inset-top)); }
+/* Mobile bottom tab bar height, used to lift things that sit at the bottom of the screen. */
+@media (max-width:1023px){ body.has-tabbar{ --tabbar-h: 64px; } }
+body.has-callbar header.sticky { top: calc(44px + env(safe-area-inset-top)); }

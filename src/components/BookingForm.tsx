@@ -15,7 +15,7 @@ const FLAGS = [
   { key: "fragile", label: "Fragile" },
   { key: "high_value", label: "High value" },
 ] as const;
-// The same guide prices travellers see when they post a trip (per kg, by parcel size).
+// The same guide prices travelers see when they post a trip (per kg, by parcel size).
 const guideRate = (kg: number) => (kg < 2 ? 15 : kg <= 5 ? 12 : kg <= 10 ? 10 : 8);
 
 type Trip = {
@@ -85,7 +85,7 @@ const BookingForm = () => {
     if (rates.length) {
       const lo = parcelQuote(kg, Math.min(...rates), fee).total;
       const hi = parcelQuote(kg, Math.max(...rates), fee).total;
-      return { lo, hi, from: "travellers on this route" };
+      return { lo, hi, from: "travelers on this route" };
     }
     const q = parcelQuote(kg, guideRate(kg), fee).total;
     return { lo: q, hi: q, from: "our guide price per kg" };
@@ -157,7 +157,7 @@ const BookingForm = () => {
           </div>
           <h2 className="font-display text-3xl text-ink">Your request is on the board</h2>
           <p className="font-body text-slate mt-3 max-w-md mx-auto">
-            Travellers going {from.city} → {to.city} can now see it and offer to carry it. We'll notify you the moment one does. You don't pay anything until a traveller accepts.
+            Travelers going {from.city} → {to.city} can now see it and offer to carry it. We'll notify you the moment one does. You don't pay anything until a traveler accepts.
           </p>
           {!recipientSaved && (
             <p role="alert" className="mt-4 max-w-md mx-auto rounded-lg bg-kente/10 border border-kente/30 px-4 py-3 font-body text-sm text-kente">
@@ -187,7 +187,7 @@ const BookingForm = () => {
       <p className="eyebrow mb-2">Send a parcel</p>
       <h1 className="font-display text-3xl md:text-[40px] leading-tight text-ink">Post a request</h1>
       <p className="font-body text-slate mt-2 mb-6">
-        Travellers going your way can offer to carry it. Your payment is held until you confirm it arrived.
+        Travelers going your way can offer to carry it. Your payment is held until you confirm it arrived.
       </p>
 
       <ol className="flex items-center gap-2 mb-6" aria-label="Steps">
@@ -217,7 +217,7 @@ const BookingForm = () => {
                 {matching.length > 0 ? (
                   <>
                     <p className="font-body text-sm font-semibold text-ink">
-                      {matching.length} traveller{matching.length === 1 ? " is" : "s are"} already going {from.city} → {to.city}
+                      {matching.length} traveler{matching.length === 1 ? " is" : "s are"} already going {from.city} → {to.city}
                     </p>
                     <ul className="mt-3 space-y-2">
                       {matching.slice(0, 3).map((t) => (
@@ -225,7 +225,7 @@ const BookingForm = () => {
                           <span className="flex items-center gap-2 min-w-0 font-body text-sm text-ink">
                             <Plane className="w-4 h-4 text-brass-deep shrink-0" aria-hidden />
                             <span className="truncate">
-                              {t.traveller_first_name ?? "Traveller"} · {formatDate(t.departure_date)} · {Number(t.available_kg)} kg free
+                              {t.traveller_first_name ?? "Traveler"} · {formatDate(t.departure_date)} · {Number(t.available_kg)} kg free
                             </span>
                             {t.traveller_verified && <ShieldCheck className="w-4 h-4 text-forest shrink-0" aria-label="ID checked" />}
                             {Number(t.traveller_rating) > 0 && (
@@ -250,7 +250,7 @@ const BookingForm = () => {
                   </>
                 ) : (
                   <p className="font-body text-sm text-slate">
-                    No one has posted a trip {from.city} → {to.city} yet. Post your request and travellers on this route can claim it; we'll notify you when one does.
+                    No one has posted a trip {from.city} → {to.city} yet. Post your request and travelers on this route can claim it; we'll notify you when one does.
                   </p>
                 )}
               </div>
@@ -278,7 +278,7 @@ const BookingForm = () => {
                 placeholder="e.g. Two dresses and a pair of shoes, packed in a small box"
                 className={`${field} h-auto py-3 resize-none`}
               />
-              <p className="font-body text-[12px] text-slate mt-1">Be specific. Travellers decline parcels they can't check. <Link to="/?view=site#safety" className="underline">What's allowed</Link></p>
+              <p className="font-body text-[12px] text-slate mt-1">Be specific. Travelers decline parcels they can't check. <Link to="/?view=site#safety" className="underline">What's allowed</Link></p>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -316,9 +316,9 @@ const BookingForm = () => {
                   </div>
                 </fieldset>
                 <div>
-                  <label htmlFor="bf-offer" className={labelCls}>Your offer to the traveller (USD)</label>
-                  <input id="bf-offer" type="number" inputMode="decimal" min="0" step="0.5" value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="Leave empty to accept the traveller's price" className={field} />
-                  <p className="font-body text-[12px] text-slate mt-1">Only if you want to suggest a price. The traveller's own price per kg applies otherwise.</p>
+                  <label htmlFor="bf-offer" className={labelCls}>Your offer to the traveler (USD)</label>
+                  <input id="bf-offer" type="number" inputMode="decimal" min="0" step="0.5" value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="Leave empty to accept the traveler's price" className={field} />
+                  <p className="font-body text-[12px] text-slate mt-1">Only if you want to suggest a price. The traveler's own price per kg applies otherwise.</p>
                 </div>
               </div>
             )}
@@ -329,7 +329,7 @@ const BookingForm = () => {
           <div className="space-y-5">
             <h2 className="font-display text-2xl text-ink">Who receives it?</h2>
             <p className="font-body text-sm text-slate -mt-3">
-              The traveller sees these only after you've paid, to deliver to the right person in {to.city || "the destination"}.
+              The traveler sees these only after you've paid, to deliver to the right person in {to.city || "the destination"}.
             </p>
             <div>
               <label htmlFor="bf-rname" className={labelCls}>Recipient's full name</label>
@@ -340,11 +340,11 @@ const BookingForm = () => {
               <input id="bf-rphone" type="tel" inputMode="tel" maxLength={30} value={recipient.phone} onChange={(e) => setRecipient({ ...recipient, phone: e.target.value })} placeholder="e.g. +233 20 000 0000" className={field} />
             </div>
             <div>
-              <label htmlFor="bf-pickup" className={labelCls}>Where you'll hand it to the traveller <span className="font-normal text-slate">(optional)</span></label>
+              <label htmlFor="bf-pickup" className={labelCls}>Where you'll hand it to the traveler <span className="font-normal text-slate">(optional)</span></label>
               <input id="bf-pickup" maxLength={300} value={recipient.pickup} onChange={(e) => setRecipient({ ...recipient, pickup: e.target.value })} placeholder={`e.g. East Legon, ${from.city || "Accra"}, or at the airport`} className={field} />
             </div>
             <p className="font-body text-[13px] text-slate">
-              After you pay, you'll get a 4-digit delivery code to pass to the recipient. The traveller needs it to mark the parcel delivered.
+              After you pay, you'll get a 4-digit delivery code to pass to the recipient. The traveler needs it to mark the parcel delivered.
             </p>
           </div>
         )}
@@ -380,12 +380,12 @@ const BookingForm = () => {
                   {estimate.lo === estimate.hi ? `about ${money(estimate.lo)}` : `${money(estimate.lo)} to ${money(estimate.hi)}`}
                 </p>
                 <p className="font-body text-[13px] text-paper/70 mt-1">
-                  Based on {estimate.from}, including Eban's {fee.percent}% fee (minimum {money(fee.minimum)}). You see the exact price and pay only after a traveller accepts.
+                  Based on {estimate.from}, including EBAN's {fee.percent}% fee (minimum {money(fee.minimum)}). You see the exact price and pay only after a traveler accepts.
                 </p>
               </div>
             )}
 
-            <VerificationNudge compact why="now, so you can pay as soon as a traveller accepts" />
+            <VerificationNudge compact why="now, so you can pay as soon as a traveler accepts" />
           </div>
         )}
 

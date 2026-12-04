@@ -49,7 +49,7 @@ const Login = () => {
       <p className="font-body text-sm text-slate mt-2 mb-8">Sign in to manage requests, trips and payouts.</p>
 
       {justConfirmed && !error && (
-        <div className="bg-forest/10 border border-forest/30 text-forest rounded-lg p-3 mb-5 text-sm font-body">Email confirmed. Welcome to Eban.</div>
+        <div className="bg-forest/10 border border-forest/30 text-forest rounded-lg p-3 mb-5 text-sm font-body">Email confirmed. Welcome to EBAN.</div>
       )}
       {error && (
         <div className="bg-kente/10 border border-kente/30 text-kente rounded-lg p-3 mb-5 text-sm font-body">

@@ -62,7 +62,7 @@ const TravelerEarnings = () => {
       .order("created_at", { ascending: false });
     setPayouts((data as unknown as Payout[]) || []);
 
-    // Money already paid in by senders and held by Eban, for deliveries not yet confirmed.
+    // Money already paid in by senders and held by EBAN, for deliveries not yet confirmed.
     const { data: heldRows } = await supabase
       .from("delivery_requests")
       .select("id, agreed_price, status")
@@ -114,7 +114,7 @@ const TravelerEarnings = () => {
     }
     setHasDetails(true);
     setEditing(false);
-    toast({ title: "Payout details saved", description: "Eban will send your earnings here." });
+    toast({ title: "Payout details saved", description: "EBAN will send your earnings here." });
   };
 
   return (
@@ -128,7 +128,7 @@ const TravelerEarnings = () => {
           </div>
           <div>
             <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Earnings and payouts</h1>
-            <p className="font-body text-sm text-slate mt-2">What you've earned from carrying parcels, and where Eban sends it.</p>
+            <p className="font-body text-sm text-slate mt-2">What you've earned from carrying parcels, and where EBAN sends it.</p>
           </div>
         </div>
 
@@ -152,10 +152,10 @@ const TravelerEarnings = () => {
               <span className="font-body text-xs text-muted-foreground">USD</span>
             </div>
             <p className="font-body text-xs text-muted-foreground mt-2 flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5 text-gold-dark" /> Held by Eban until the sender confirms receipt
+              <Clock className="w-3.5 h-3.5 text-gold-dark" /> Held by EBAN until the sender confirms receipt
             </p>
             {awaitingTransfer > 0 && (
-              <p className="font-body text-xs text-foreground mt-2">{money(awaitingTransfer)} confirmed and waiting for Eban to send</p>
+              <p className="font-body text-xs text-foreground mt-2">{money(awaitingTransfer)} confirmed and waiting for EBAN to send</p>
             )}
           </div>
         </div>
@@ -177,7 +177,7 @@ const TravelerEarnings = () => {
             <div className="mt-4 flex items-start gap-3 bg-gold/10 border border-gold/30 rounded-xl p-4">
               <AlertCircle className="w-4 h-4 text-gold-dark mt-0.5 shrink-0" />
               <p className="font-body text-sm text-foreground">
-                Add your bank or mobile money details so Eban can pay you after a delivery is confirmed.
+                Add your bank or mobile money details so EBAN can pay you after a delivery is confirmed.
               </p>
             </div>
           )}
@@ -229,7 +229,7 @@ const TravelerEarnings = () => {
                   <button onClick={() => setEditing(false)} className="min-h-[44px] font-body text-sm text-muted-foreground px-4">Cancel</button>
                 )}
               </div>
-              <p className="sm:col-span-2 font-body text-xs text-muted-foreground">Only you and the Eban team can see these details.</p>
+              <p className="sm:col-span-2 font-body text-xs text-muted-foreground">Only you and the EBAN team can see these details.</p>
             </div>
           )}
         </div>
@@ -245,7 +245,7 @@ const TravelerEarnings = () => {
 
         {!loading && payouts.length === 0 && (
           <div className="text-center py-16 bg-card rounded-2xl border border-border/80 p-8 font-body text-sm text-muted-foreground max-w-md mx-auto">
-            No payouts yet. When a sender confirms delivery, Eban sends your earnings to the details above.
+            No payouts yet. When a sender confirms delivery, EBAN sends your earnings to the details above.
           </div>
         )}
 

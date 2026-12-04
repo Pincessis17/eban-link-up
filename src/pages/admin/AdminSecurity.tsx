@@ -36,7 +36,7 @@ const AdminSecurity = () => {
     }
     const { data: en, error } = await supabase.auth.mfa.enroll({
       factorType: "totp",
-      friendlyName: `Eban admin ${new Date().toLocaleDateString()} ${Math.random().toString(36).slice(2, 6)}`,
+      friendlyName: `EBAN admin ${new Date().toLocaleDateString()} ${Math.random().toString(36).slice(2, 6)}`,
     });
     setBusy(false);
     if (error || !en) {

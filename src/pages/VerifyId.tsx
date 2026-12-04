@@ -74,7 +74,7 @@ const VerifyId = () => {
           <div>
             <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Upload your ID</h1>
             <p className="font-body text-sm text-slate mt-2">
-              Everyone on Eban, senders and travellers, shows an ID. Only the Eban team can see it.
+              Everyone on EBAN, senders and travelers, shows an ID. Only the EBAN team can see it.
             </p>
           </div>
         </div>

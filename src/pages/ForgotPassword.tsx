@@ -33,7 +33,7 @@ const ForgotPassword = () => {
         </div>
         <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Check your email.</h1>
         <p className="font-body text-sm text-slate mt-3 mb-8 leading-relaxed">
-          If there's an Eban account for <strong className="text-ink">{email}</strong>, we've sent a link to choose a new password.
+          If there's an EBAN account for <strong className="text-ink">{email}</strong>, we've sent a link to choose a new password.
           It works for one hour. Not there after a few minutes? Check your spam folder.
         </p>
         <Link to="/login" className="w-full h-11 bg-brass text-ink font-body font-semibold text-sm rounded-lg hover:bg-[#CB9A22] flex items-center justify-center gap-2">

@@ -9,6 +9,7 @@ import { ProfileLink } from "@/components/ProfileLink";
 import { ExtraBagCard } from "@/components/ExtraBagCard";
 import { RequestMessages } from "@/components/RequestMessages";
 import { CallButton } from "@/components/CallButton";
+import { CantTakeParcel } from "@/components/CantTakeParcel";
 import { EvidencePicker } from "@/components/EvidencePicker";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
 import { RateCounterparty } from "@/components/RateCounterparty";
@@ -278,7 +279,7 @@ const TravelerRequestDetail = () => {
           </div>
 
           <div className="bg-accent/10 text-accent-foreground rounded-lg p-3 mb-6 font-body text-xs">
-            Eban is a marketplace: you and the sender are responsible for the item and its handover. You only carry what you've seen and agree to carry. Use Messages to agree the handover.
+            EBAN is a marketplace: you and the sender are responsible for the item and its handover. You only carry what you've seen and agree to carry. Use Messages to agree the handover.
           </div>
 
           {match.status === "pending" && (
@@ -363,7 +364,7 @@ const TravelerRequestDetail = () => {
 
               {request.status === "accepted_by_traveller" && (
                 <p className="font-body text-sm text-muted-foreground text-center py-4">
-                  Waiting for the sender to pay. Eban holds the money until delivery. Don't take the parcel until the tracker above shows "Paid".
+                  Waiting for the sender to pay. EBAN holds the money until delivery. Don't take the parcel until the tracker above shows "Paid".
                 </p>
               )}
               {["paid", "dropped_off"].includes(request.status) && (
@@ -375,7 +376,7 @@ const TravelerRequestDetail = () => {
                     <li>Don't take anything sealed that you can't check, or anything you're not comfortable carrying.</li>
                   </ul>
                   <p className="mt-2 text-slate">
-                    If something isn't right, don't take it. Use "Report an issue" at the bottom of this page and Eban will review it.
+                    If something isn't right, don't take it. Tap "Can't take this parcel" below.
                   </p>
                 </div>
               )}
@@ -384,7 +385,7 @@ const TravelerRequestDetail = () => {
                   requestId={request.id}
                   kind="handover_photo"
                   title="Step 1: photo of the parcel"
-                  hint="Once you've checked it, take a clear photo of the parcel showing its condition. The sender and Eban get a copy, which protects you both."
+                  hint="Once you've checked it, take a clear photo of the parcel showing its condition. The sender and EBAN get a copy, which protects you both."
                   buttonLabel="Save photo"
                   onUploaded={load}
                 />
@@ -396,6 +397,9 @@ const TravelerRequestDetail = () => {
               )}
               {["paid", "dropped_off"].includes(request.status) && photoKinds.includes("handover_photo") && showSignature && (
                 <SignaturePad onCapture={handleSignatureCapture} onCancel={() => setShowSignature(false)} />
+              )}
+              {["accepted_by_traveller", "paid", "dropped_off"].includes(request.status) && (
+                <CantTakeParcel requestId={request.id} paid={request.status !== "accepted_by_traveller"} senderName={counterparty?.first_name} />
               )}
               {request.status === "handed_to_traveller" && (
                 <p className="font-body text-sm text-muted-foreground text-center mb-3">
@@ -451,7 +455,7 @@ const TravelerRequestDetail = () => {
                 </p>
               )}
               {request.status === "disputed" && (
-                <p className="font-body text-sm text-destructive text-center py-4">A dispute is open. The payment stays in escrow while Eban reviews it.</p>
+                <p className="font-body text-sm text-destructive text-center py-4">A dispute is open. The payment stays in escrow while EBAN reviews it.</p>
               )}
             </div>
           )}

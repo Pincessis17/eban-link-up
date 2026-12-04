@@ -2,7 +2,7 @@ import { Phone } from "lucide-react";
 import { useCalls } from "@/components/CallProvider";
 import { CALL_OPEN_STATUSES } from "@/components/RequestMessages";
 
-/** "Call Kofi": a free voice call inside Eban. Shown once the payment is held. */
+/** "Call Kofi": a free voice call inside EBAN. Shown once the payment is held. */
 export const CallButton = ({ requestId, status, name }: { requestId: string; status: string; name?: string }) => {
   const { startCall, busy } = useCalls();
   if (!CALL_OPEN_STATUSES.includes(status)) return null;

@@ -4,7 +4,7 @@ import { AppNav } from "@/components/AppNav";
 export const TravelerNav = () => (
   <AppNav
     home="/traveler"
-    sub="Traveller"
+    sub="Traveler"
     items={[
       { to: "/traveler", label: "Your trips", short: "Trips", icon: Plane },
       { to: "/traveler/browse", label: "Find requests", short: "Find", icon: Search },

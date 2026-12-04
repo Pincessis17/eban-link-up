@@ -16,7 +16,7 @@ export const AuthShell = ({ headline, children }: { headline: string; children: 
             {children}
             {/* The photo panel with this promise is desktop-only; keep the reassurance on phones too. */}
             <p className="lg:hidden mt-8 pt-5 border-t border-line font-body text-xs text-slate leading-relaxed">
-              Every traveller is ID-checked. Every payment is held until the parcel arrives.
+              Every traveler is ID-checked. Every payment is held until the parcel arrives.
             </p>
           </div>
         </div>
@@ -27,7 +27,7 @@ export const AuthShell = ({ headline, children }: { headline: string; children: 
         <div className="absolute left-12 right-12 bottom-14 text-paper">
           <p className="font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-brass mb-3">Send · Carry · Deliver</p>
           <h2 className="font-display text-4xl leading-tight max-w-md">{headline}</h2>
-          <p className="font-body text-paper/75 mt-3 max-w-md">Every traveller is ID-checked. Every payment is held until the parcel arrives.</p>
+          <p className="font-body text-paper/75 mt-3 max-w-md">Every traveler is ID-checked. Every payment is held until the parcel arrives.</p>
           <div className="flex gap-10 mt-8">
             {[["100%", "ID checked"], ["48h", "to pay after a match"], ["Escrow", "until receipt"]].map(([n, l]) => (
               <div key={l}>

@@ -52,7 +52,7 @@ export const NotificationSettings = ({ emailOn, onEmail }: { emailOn: boolean | 
   return (
     <div className="bg-card rounded-2xl border border-line p-6 md:p-8 mt-6">
       <h2 className="font-display text-xl text-ink">Notifications</h2>
-      <p className="font-body text-sm text-slate mt-1 mb-5">How Eban lets you know about bookings, payments, hand-overs and messages.</p>
+      <p className="font-body text-sm text-slate mt-1 mb-5">How EBAN lets you know about bookings, payments, hand-overs and messages.</p>
       <Row Icon={BellRing} title="Notifications on this device" text={push ? PUSH_HELP[push] : "Checking..."}>
         <Switch
           checked={push === "on"}

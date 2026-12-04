@@ -61,18 +61,18 @@ const InstallPrompt = () => {
   if (hidden) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 p-3 md:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+    <div className="fixed inset-x-0 bottom-0 z-[60] p-3 md:hidden" style={{ paddingBottom: "calc(max(0.75rem, env(safe-area-inset-bottom)) + (var(--tabbar-h, 0px)))" }}>
       <div className="mx-auto max-w-md rounded-xl border border-border bg-card p-3 shadow-lg">
         <div className="flex items-center gap-3">
           <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-lg" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-foreground">Install Eban</p>
+            <p className="text-sm font-semibold text-foreground">Install EBAN</p>
             <p className="text-xs text-muted-foreground">Add it to your home screen for quick access.</p>
           </div>
           <Button size="sm" onClick={install}>
             <Download className="mr-1 h-4 w-4" /> Install
           </Button>
-          <button onClick={dismiss} aria-label="Dismiss" className="p-1 text-muted-foreground">
+          <button onClick={dismiss} aria-label="Dismiss" className="h-11 w-11 -mr-2 flex items-center justify-center text-muted-foreground">
             <X className="h-4 w-4" />
           </button>
         </div>

@@ -29,7 +29,7 @@ export const codeOf = (city: string) => city.replace(/[^a-zA-Z]/g, "").slice(0, 
 export const shortDate = (d: string) =>
   new Date(d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
-/** Open space on the network grouped by route. Carries no traveller details: no names, prices or ids. */
+/** Open space on the network grouped by route. Carries no traveler details: no names, prices or ids. */
 export const useOpenRoutes = () => {
   const [trips, setTrips] = useState<OpenTrip[]>([]);
   const [loading, setLoading] = useState(true);
@@ -118,7 +118,7 @@ export const AvailableTrips = () => {
             <h2 className="font-display text-3xl md:text-[40px] leading-tight text-ink">Where space is open right now.</h2>
           </div>
           <p className="font-body text-sm text-slate max-w-sm">
-            Travellers with spare luggage space. Names and prices show once you sign in.
+            Travelers with spare luggage space. Names and prices show once you sign in.
           </p>
         </div>
 
@@ -128,7 +128,7 @@ export const AvailableTrips = () => {
           <div className="rounded-xl border border-line bg-white p-10 text-center">
             <img src={ebanSymbol} alt="" className="w-9 h-9 mx-auto mb-4" />
             <h3 className="font-display text-xl text-ink mb-2">No open routes at the moment.</h3>
-            <p className="font-body text-sm text-slate">Post an open request and travellers heading your way can claim it.</p>
+            <p className="font-body text-sm text-slate">Post an open request and travelers heading your way can claim it.</p>
             <Link
               to={user ? "/sender/new-request" : "/signup?next=/sender/new-request"}
               className="mt-6 inline-flex h-11 items-center justify-center gap-2 px-5 rounded-lg bg-brass font-body text-sm font-semibold text-ink hover:bg-[#CB9A22]"
@@ -166,7 +166,7 @@ export const AvailableTrips = () => {
 
         {!authLoading && !user && (
           <p className="mt-5 font-body text-sm text-slate">
-            New here? <Link to="/signup?next=/sender/trips" className="inline-flex min-h-[44px] items-center font-semibold text-brass-deep hover:underline">Create a free account</Link> to see travellers and book space.
+            New here? <Link to="/signup?next=/sender/trips" className="inline-flex min-h-[44px] items-center font-semibold text-brass-deep hover:underline">Create a free account</Link> to see travelers and book space.
           </p>
         )}
       </div>

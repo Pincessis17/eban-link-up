@@ -61,7 +61,7 @@ const parse = (md: string): Block[] => {
   return blocks;
 };
 
-/** Renders Eban's legal texts (a small, safe subset of Markdown) in the site's style. */
+/** Renders EBAN's legal texts (a small, safe subset of Markdown) in the site's style. */
 export const LegalText = ({ md }: { md: string }) => (
   <div className="font-body text-[15px] leading-relaxed text-slate">
     {parse(md).map((b, n) => {

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 /**
  * Live updates without a page refresh.
  *
- * Almost every change on Eban (a request accepted, a payment confirmed, an ID approved, a message) creates
+ * Almost every change on EBAN (a request accepted, a payment confirmed, an ID approved, a message) creates
  * a notification for the people involved, and the bell already listens for those live. When one arrives,
  * the bell calls emitLiveChange(), and every page using the hooks below quietly reloads its data.
  * Pages also reload when the person comes back to the tab or reconnects, in case they missed something.

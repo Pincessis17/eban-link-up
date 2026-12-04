@@ -270,7 +270,7 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
           </p>
           <p className="font-body text-[11px] text-foreground bg-gold/10 border border-gold/30 rounded-lg px-3 py-2 mb-3 flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-gold-dark" />
-            It is safer to pay through EBAN. Your money is held in escrow until the parcel arrives, and EBAN steps in if something goes wrong.
+            It is safer to pay through EBAN. EBAN holds your money until the parcel arrives, and EBAN steps in if something goes wrong.
           </p>
           {contact && (
             <p className="font-body text-xs text-foreground bg-secondary/60 rounded-xl px-3 py-2 mb-3 flex items-center gap-2">
@@ -334,7 +334,7 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
           {CONTACT_PATTERN.test(body) && (
             <p className="font-body text-[11px] text-foreground bg-gold/15 border border-gold/40 rounded-lg px-3 py-2 mb-2 flex items-start gap-2">
               <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-gold-dark" />
-              Sending money through EBAN escrow keeps you covered: disputes, refunds and your ratings only work for deliveries paid there.
+              Paying through EBAN keeps you covered: disputes, refunds and your ratings only work for deliveries paid there.
             </p>
           )}
           <form onSubmit={send} className="flex gap-2">

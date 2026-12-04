@@ -134,7 +134,7 @@ const Hero = () => (
           Send it with someone already flying your way.
         </h1>
         <p className="font-body text-lg text-slate leading-relaxed mt-6 max-w-[520px]">
-          Eban pairs you with ID-checked travellers who have spare luggage. You pay Eban, we hold the money, and the traveller is paid only after you confirm the parcel arrived.
+          EBAN pairs you with ID-checked travelers who have spare luggage. You pay EBAN, we hold the money, and the traveler is paid only after you confirm the parcel arrived.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 mt-8">
           <Link to="/signup?next=/sender/new-request" className="inline-flex h-12 items-center justify-center gap-2 px-6 rounded-lg bg-brass font-body text-[15px] font-semibold text-ink hover:bg-[#CB9A22]">
@@ -145,7 +145,7 @@ const Hero = () => (
           </a>
         </div>
         <ul className="flex flex-wrap gap-x-6 gap-y-2 mt-8 font-body text-sm text-slate">
-          {["ID-checked travellers", "Escrow until receipt", "Signed handover"].map((t) => (
+          {["ID-checked travelers", "Escrow until receipt", "Signed handover"].map((t) => (
             <li key={t} className="flex items-center gap-1.5"><Check className="w-4 h-4 text-brass-deep" /> {t}</li>
           ))}
         </ul>
@@ -162,14 +162,14 @@ const Hero = () => (
 
 const senderSteps = [
   { title: "Post a request", desc: "Say what you're sending and where, or book a trip that's already listed." },
-  { title: "Pay into escrow", desc: "You pay Eban. We hold the money until the parcel arrives." },
-  { title: "Hand it over", desc: "Meet your traveller. The handover is signed in the app." },
-  { title: "Confirm receipt", desc: "Tell us it arrived and the traveller is paid." },
+  { title: "Pay into escrow", desc: "You pay EBAN. We hold the money until the parcel arrives." },
+  { title: "Hand it over", desc: "Meet your traveler. The handover is signed in the app." },
+  { title: "Confirm receipt", desc: "Tell us it arrived and the traveler is paid." },
 ];
 const travellerSteps = [
   { title: "Get verified", desc: "Upload your ID and record a short face check. Our team reviews both." },
   { title: "Post your trip", desc: "Add your flight and spare kg, and set your own price per kg." },
-  { title: "Carry and deliver", desc: "Take a request once Eban confirms the sender has paid." },
+  { title: "Carry and deliver", desc: "Take a request once EBAN confirms the sender has paid." },
   { title: "Get paid", desc: "Your full price is released when the sender confirms receipt." },
 ];
 
@@ -187,9 +187,9 @@ const Showreel = () => {
       <div className="container mx-auto grid gap-10 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-14 items-center">
         <div className="max-w-md">
           <p className="eyebrow mb-3">Watch how it works</p>
-          <h2 className="font-display text-4xl md:text-[60px] leading-[1.04] text-ink">See Eban in 20 seconds.</h2>
+          <h2 className="font-display text-4xl md:text-[60px] leading-[1.04] text-ink">See EBAN in 20 seconds.</h2>
           <p className="font-body text-slate text-[17px] md:text-[19px] leading-relaxed mt-5">
-            Press play to follow a parcel from booking a traveller to the photo at delivery.
+            Press play to follow a parcel from booking a traveler to the photo at delivery.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <button
@@ -218,7 +218,7 @@ const Showreel = () => {
               playsInline
               preload="none"
               onPlay={() => setStarted(true)}
-              aria-label="Eban in 20 seconds: how sending a parcel with a traveller works"
+              aria-label="EBAN in 20 seconds: how sending a parcel with a traveler works"
             />
             {!started && (
               <button
@@ -256,7 +256,7 @@ const HowItWorks = () => {
             <h2 className="font-display text-3xl md:text-[40px] leading-tight text-ink">Four steps, one handover.</h2>
           </div>
           <div role="tablist" aria-label="How it works for" className="inline-flex self-start p-1 rounded-lg bg-paper-2 border border-line">
-            {([["sender", "I'm sending"], ["traveller", "I'm travelling"]] as const).map(([id, label]) => (
+            {([["sender", "I'm sending"], ["traveller", "I'm traveling"]] as const).map(([id, label]) => (
               <button
                 key={id}
                 role="tab"
@@ -293,12 +293,12 @@ const Escrow = () => {
           <p className="font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-brass mb-3">Escrow and pricing</p>
           <h2 className="font-display text-3xl md:text-[40px] leading-tight">Money moves only when the parcel does.</h2>
           <p className="font-body text-paper/70 mt-5 leading-relaxed max-w-md">
-            The traveller sets their price per kg and keeps all of it. Eban adds a service fee of {fee.percent}% of the traveller's price (minimum USD {fee.minimum}), always shown before you pay. Nothing is charged until a traveller accepts.
+            The traveler sets their price per kg and keeps all of it. EBAN adds a service fee of {fee.percent}% of the traveler's price (minimum USD {fee.minimum}), always shown before you pay. Nothing is charged until a traveler accepts.
           </p>
         </div>
         <Reveal className="grid sm:grid-cols-3 gap-8">
           {[
-            { n: "01", t: "You pay Eban", d: "With your request reference, after the traveller accepts." },
+            { n: "01", t: "You pay EBAN", d: "With your request reference, after the traveler accepts." },
             { n: "02", t: "We hold it", d: "The money sits in escrow while the parcel travels." },
             { n: "03", t: "Released on receipt", d: "You confirm it arrived, or it releases itself 72 hours after delivery. If something is wrong, report it and the payment stays frozen." },
           ].map((s) => (
@@ -325,22 +325,22 @@ const Fence = () => (
         <div className="absolute -bottom-6 left-4 sm:left-6 inline-flex items-center gap-3 bg-white rounded-2xl border border-line px-4 py-3 shadow-[var(--shadow-elevated)]">
           <img src={ebanSymbol} alt="" className="w-10 h-10 object-contain scale-150" />
           <div>
-            <p className="font-display text-lg leading-none text-ink">Eban</p>
+            <p className="font-display text-lg leading-none text-ink">EBAN</p>
             <p className="font-body text-xs text-slate mt-1">A fence around your parcel</p>
           </div>
         </div>
       </div>
       <div>
-        <p className="eyebrow mb-3">Why “Eban”</p>
+        <p className="eyebrow mb-3">Why “EBAN”</p>
         <h2 className="font-display text-3xl md:text-[40px] leading-tight text-ink">A fence around your parcel.</h2>
         <p className="font-body text-slate leading-relaxed mt-5">
-          Eban is the Akan Adinkra symbol for a fence: safety, security and home. That is the promise. Every step between you and the person carrying your parcel is checked.
+          EBAN is the Akan Adinkra symbol for a fence: safety, security and home. That is the promise. Every step between you and the person carrying your parcel is checked.
         </p>
         <ul className="mt-8 space-y-5">
           {[
-            { icon: ShieldCheck, t: "Everyone is verified", d: "Senders and travellers upload an ID and record a short face check. A person on our team reviews both." },
-            { icon: Lock, t: "Payment held in escrow", d: "The traveller is paid only after you confirm the parcel arrived." },
-            { icon: FileSignature, t: "Signed handover and ratings", d: "The traveller signs at pickup, and both sides rate each other after delivery." },
+            { icon: ShieldCheck, t: "Everyone is verified", d: "Senders and travelers upload an ID and record a short face check. A person on our team reviews both." },
+            { icon: Lock, t: "Payment held in escrow", d: "The traveler is paid only after you confirm the parcel arrived." },
+            { icon: FileSignature, t: "Signed handover and ratings", d: "The traveler signs at pickup, and both sides rate each other after delivery." },
           ].map((p) => (
             <li key={p.t} className="flex gap-4">
               <span className="w-9 h-9 shrink-0 rounded-full bg-white border border-line flex items-center justify-center"><p.icon className="w-4 h-4 text-forest" /></span>
@@ -380,7 +380,7 @@ const Rules = () => (
       <h2 className="font-display text-3xl md:text-[40px] leading-tight text-ink max-w-xl">Clear rules, shared responsibility.</h2>
       <Reveal className="grid md:grid-cols-2 gap-6 mt-10">
         {[
-          { title: "What travellers carry", items: eligibleItems, Icon: Check, tone: "text-forest", ring: "bg-forest/10" },
+          { title: "What travelers carry", items: eligibleItems, Icon: Check, tone: "text-forest", ring: "bg-forest/10" },
           { title: "What we never carry", items: prohibitedItems, Icon: X, tone: "text-kente", ring: "bg-kente/10" },
         ].map((col) => (
           <div key={col.title} className="rounded-xl border border-line bg-white p-6 md:p-8">
@@ -398,7 +398,7 @@ const Rules = () => (
           </div>
         ))}
       </Reveal>
-      <p className="font-body text-sm text-slate mt-6">Eban is a marketplace. Senders and travellers are responsible for what they send and carry.</p>
+      <p className="font-body text-sm text-slate mt-6">EBAN is a marketplace. Senders and travelers are responsible for what they send and carry.</p>
     </div>
   </section>
 );
@@ -408,14 +408,14 @@ const Cta = () => (
     <div className="container mx-auto py-16 md:py-20 flex flex-col md:flex-row md:items-center md:justify-between gap-8">
       <div>
         <h2 className="font-display text-3xl md:text-[40px] leading-tight text-ink">Someone is already flying your way.</h2>
-        <p className="font-body text-ink/75 mt-3">Post a request in two minutes. Pay only when a traveller accepts.</p>
+        <p className="font-body text-ink/75 mt-3">Post a request in two minutes. Pay only when a traveler accepts.</p>
       </div>
       <div className="flex flex-col sm:flex-row gap-3">
         <Link to="/signup?next=/sender/new-request" className="inline-flex h-12 items-center justify-center gap-2 px-6 rounded-lg bg-ink font-body text-[15px] font-semibold text-paper hover:bg-ink-2">
           Post a request <ArrowRight className="w-4 h-4" />
         </Link>
-        <Link to="/signup?as=traveller&next=/traveler/new-trip" className="inline-flex h-12 items-center justify-center px-6 rounded-lg border border-ink/20 font-body text-[15px] font-semibold text-ink hover:bg-ink/5">
-          Become a traveller
+        <Link to="/signup?as=traveler&next=/traveler/new-trip" className="inline-flex h-12 items-center justify-center px-6 rounded-lg border border-ink/20 font-body text-[15px] font-semibold text-ink hover:bg-ink/5">
+          Become a traveler
         </Link>
       </div>
     </div>
@@ -432,7 +432,7 @@ const Footer = () => (
           <p className="font-body text-sm text-paper/60 mt-4 max-w-xs">Send it with someone already flying your way.</p>
         </div>
         <div className="font-body text-sm space-y-2.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-paper/40 mb-3">Eban</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-paper/40 mb-3">EBAN</p>
           {NAV_LINKS.map((l) => <a key={l.href} href={l.href} className="block text-paper/75 hover:text-paper">{l.label}</a>)}
         </div>
         <div className="font-body text-sm space-y-2.5">
@@ -444,7 +444,7 @@ const Footer = () => (
           <Link to="/privacy" className="block text-paper/75 hover:text-paper">Privacy Policy</Link>
         </div>
       </div>
-      <p className="pt-6 font-body text-xs text-paper/45">© {new Date().getFullYear()} Eban. A marketplace: senders and travellers are responsible for what they send and carry.</p>
+      <p className="pt-6 font-body text-xs text-paper/45">© {new Date().getFullYear()} EBAN. A marketplace: senders and travelers are responsible for what they send and carry.</p>
     </div>
   </footer>
 );
@@ -456,7 +456,7 @@ const Index = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-paper">
-        <img src={ebanSymbol} alt="Loading Eban" className="w-10 h-10 animate-pulse" />
+        <img src={ebanSymbol} alt="Loading EBAN" className="w-10 h-10 animate-pulse" />
       </div>
     );
   }

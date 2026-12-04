@@ -1,10 +1,10 @@
 /**
- * Eban's legal texts. The wording comes from the "Eban Terms of Service and Privacy Policy" doc.
+ * EBAN's legal texts. The wording comes from the "EBAN Terms of Service and Privacy Policy" doc.
  *
  * To publish a change:
  *   1. edit the text below,
  *   2. change TERMS_VERSION and/or PRIVACY_VERSION to today's date (add -2, -3 for a second change the same day),
- *   3. push. Everyone is asked to agree to the new version the next time they open Eban.
+ *   3. push. Everyone is asked to agree to the new version the next time they open EBAN.
  *
  * Fill in LEGAL_DETAILS before going live: anything still in [square brackets] shows on the pages as it is.
  */
@@ -12,10 +12,10 @@
 export const TERMS_VERSION = "2026-11-20-2"; // fee minimum lowered to USD 3
 export const PRIVACY_VERSION = "2026-12-04"; // in-app voice calls
 
-// Eban isn't registered as a business yet, so it is run by its founder personally.
+// EBAN isn't registered as a business yet, so it is run by its founder personally.
 // When it's registered: put the business name and registered address here and change both versions above.
 export const LEGAL_DETAILS = {
-  entity: "Princess Nhyira Addai, trading as Eban (business registration in progress)",
+  entity: "Princess Nhyira Addai, trading as EBAN (business registration in progress)",
   address: "Pamplemousses, Mauritius",
   supportEmail: "support@ebancompany.com",
   privacyEmail: "privacy@ebancompany.com",
@@ -33,11 +33,11 @@ const longDate = (iso: string) =>
 
 export const TERMS_MD = fill(`*Last updated: ${longDate(TERMS_VERSION)}*
 
-These terms are the agreement between you and **{entity}** ("Eban", "we"), based in {address}. By creating an account or using ebancompany.com you agree to them. If you don't agree, don't use Eban.
+These terms are the agreement between you and **{entity}** ("EBAN", "we"), based in {address}. By creating an account or using ebancompany.com you agree to them. If you don't agree, don't use EBAN.
 
-### 1. What Eban is
+### 1. What EBAN is
 
-Eban is a marketplace. It connects people who want to send items (**senders**) with people already travelling the same route who have spare luggage space (**travellers**). Eban is not a courier, airline, freight forwarder or customs agent. We don't carry, inspect or take possession of items. The sender and the traveller make the delivery arrangement between themselves; Eban provides the platform, identity checks, messaging and payment holding.
+EBAN is a marketplace. It connects people who want to send items (**senders**) with people already traveling the same route who have spare luggage space (**travelers**). EBAN is not a courier, airline, freight forwarder or customs agent. We don't carry, inspect or take possession of items. The sender and the traveler make the delivery arrangement between themselves; EBAN provides the platform, identity checks, messaging and payment holding.
 
 ### 2. Your account
 
@@ -48,22 +48,22 @@ Eban is a marketplace. It connects people who want to send items (**senders**) w
 
 ### 3. Identity checks
 
-Every sender and traveller uploads an ID document and records a short face video. A person at Eban reviews them by hand. We may refuse, pause or remove an account if a check fails or something doesn't add up. An approved check means the documents looked genuine to us at the time; it is not a guarantee of anyone's honesty or behaviour.
+Every sender and traveler uploads an ID document and records a short face video. A person at EBAN reviews them by hand. We may refuse, pause or remove an account if a check fails or something doesn't add up. An approved check means the documents looked genuine to us at the time; it is not a guarantee of anyone's honesty or behaviour.
 
 ### 4. Sending items
 
 As a sender you must:
 
 - describe the item truthfully, including its contents, weight and value;
-- pack it securely and leave it open for the traveller to inspect if they ask;
+- pack it securely and leave it open for the traveler to inspect if they ask;
 - make sure it is legal to export from the departure country and import into the destination country, and pay any duties or taxes due;
 - never send anything on the prohibited list (section 6).
 
-The item details are locked once a traveller accepts. To change them, cancel and create a new request.
+The item details are locked once a traveler accepts. To change them, cancel and create a new request.
 
 ### 5. Carrying items
 
-As a traveller you must:
+As a traveler you must:
 
 - only accept items you are willing and allowed to carry, and check them before you take them;
 - refuse anything that looks prohibited, unsafe or different from its description;
@@ -84,38 +84,38 @@ Never send or carry:
 - counterfeit goods, stolen goods, or anything illegal in either country;
 - goods over customs allowances, or anything an airline or customs authority restricts.
 
-Travellers can also list items they won't carry, and can decline any request. Eban may remove listings and accounts linked to prohibited items and report them to the authorities.
+Travelers can also list items they won't carry, and can decline any request. EBAN may remove listings and accounts linked to prohibited items and report them to the authorities.
 
 ### 7. Prices, fees and payment
 
-- Each traveller sets their own price. Eban adds a service fee of **15% of the traveller's price, with a minimum of USD 3**, shown before you pay. We will show any change to the fee before you book.
-- The sender pays the full amount to Eban by the methods shown in the app, using the payment reference, and uploads proof of payment. Eban confirms the money arrived before the traveller collects the item.
-- Eban holds the payment until delivery is confirmed. The traveller's price is then paid to them; Eban keeps the service fee.
-- If the sender doesn't confirm or report a problem within **72 hours** of the traveller marking the item delivered, the payment is released to the traveller automatically.
-- Travellers must keep their payout details correct. We are not responsible for payments sent to details you gave us.
+- Each traveler sets their own price. EBAN adds a service fee of **15% of the traveler's price, with a minimum of USD 3**, shown before you pay. We will show any change to the fee before you book.
+- The sender pays the full amount to EBAN by the methods shown in the app, using the payment reference, and uploads proof of payment. EBAN confirms the money arrived before the traveler collects the item.
+- EBAN holds the payment until delivery is confirmed. The traveler's price is then paid to them; EBAN keeps the service fee.
+- If the sender doesn't confirm or report a problem within **72 hours** of the traveler marking the item delivered, the payment is released to the traveler automatically.
+- Travelers must keep their payout details correct. We are not responsible for payments sent to details you gave us.
 
 ### 8. Extra bags
 
-A traveller may offer to buy an extra bag allowance for a request. Eban reviews the price first. If the sender accepts and pays, Eban advances money to the traveller to buy the bag and settles the rest after delivery, as shown in the app.
+A traveler may offer to buy an extra bag allowance for a request. EBAN reviews the price first. If the sender accepts and pays, EBAN advances money to the traveler to buy the bag and settles the rest after delivery, as shown in the app.
 
 ### 9. Cancellations and refunds
 
 - A sender can cancel at no cost before paying.
 - A booking that isn't paid within **48 hours** of being made is cancelled automatically.
-- After payment, cancellation goes through Eban. If the traveller hasn't collected the item, we refund the sender in full.
-- If a traveller cancels after payment, the sender is refunded in full.
+- After payment, cancellation goes through EBAN. If the traveler hasn't collected the item, we refund the sender in full.
+- If a traveler cancels after payment, the sender is refunded in full.
 
 ### 10. Problems and disputes
 
-If an item doesn't arrive, arrives damaged, or something else goes wrong, report it in the app before the 72-hour release. The payment then stays held while Eban reviews the messages, photos and receipts on the request. Eban may release the payment to the traveller, refund the sender, or return the request to "delivered". Our decision on where the held payment goes is final within Eban, but it doesn't stop you from taking the matter up with the other person or the courts.
+If an item doesn't arrive, arrives damaged, or something else goes wrong, report it in the app before the 72-hour release. The payment then stays held while EBAN reviews the messages, photos and receipts on the request. EBAN may release the payment to the traveler, refund the sender, or return the request to "delivered". Our decision on where the held payment goes is final within EBAN, but it doesn't stop you from taking the matter up with the other person or the courts.
 
 ### 11. Behaviour
 
-Be honest and respectful. Don't use Eban to harass anyone, to arrange deals outside the platform to avoid fees, or to share other people's personal details. Keep messages about the delivery. Ratings must be truthful.
+Be honest and respectful. Don't use EBAN to harass anyone, to arrange deals outside the platform to avoid fees, or to share other people's personal details. Keep messages about the delivery. Ratings must be truthful.
 
 ### 12. Our responsibility
 
-- Eban doesn't own or carry items and isn't responsible for their loss, damage, delay or seizure, or for anything a sender or traveller does or fails to do. Our responsibility for a request is limited to the payment we hold for it.
+- EBAN doesn't own or carry items and isn't responsible for their loss, damage, delay or seizure, or for anything a sender or traveler does or fails to do. Our responsibility for a request is limited to the payment we hold for it.
 - We aim to keep the service running but don't promise it will always be available or error-free.
 - Nothing in these terms limits liability that the law doesn't allow us to limit, such as for fraud, or for death or personal injury caused by our negligence.
 
@@ -138,9 +138,9 @@ These terms are governed by the laws of Mauritius. Disputes go to the courts of 
 
 export const PRIVACY_MD = fill(`*Last updated: ${longDate(PRIVACY_VERSION)}*
 
-This policy explains what personal information Eban collects, why, who sees it, how long we keep it, and your rights. **{entity}**, based in {address}, is responsible for your information (the "data controller"). Contact our data protection officer at {privacy}.
+This policy explains what personal information EBAN collects, why, who sees it, how long we keep it, and your rights. **{entity}**, based in {address}, is responsible for your information (the "data controller"). Contact our data protection officer at {privacy}.
 
-Eban is used by people in many countries. Wherever you live, we apply the protections in this policy as a minimum, and you keep any extra rights your own country's data protection law gives you.
+EBAN is used by people in many countries. Wherever you live, we apply the protections in this policy as a minimum, and you keep any extra rights your own country's data protection law gives you.
 
 ### 1. What we collect
 
@@ -150,9 +150,9 @@ Eban is used by people in many countries. Wherever you live, we apply the protec
 | Identity checks | Photo of your passport or national ID, ID type, a 12-second face video with a code you read out, our review decision | You |
 | Trips and requests | Routes, dates, free luggage space, item type, description, weight and value, handover place and time | You |
 | Payments | Amounts, payment reference, your screenshot or receipt of the transfer, refund and payout records | You and our records |
-| Payout details | Bank or mobile money account for travellers | You |
+| Payout details | Bank or mobile money account for travelers | You |
 | Recipient details | Name and phone number of the person collecting the parcel, and where to meet (optional) | The sender |
-| Delivery proof | Photos of the item at collection and delivery, the handover signature, the 4-digit delivery code and when it was entered | The traveller and our records |
+| Delivery proof | Photos of the item at collection and delivery, the handover signature, the 4-digit delivery code and when it was entered | The traveler and our records |
 | Messages and reviews | Chat messages on a request, ratings and comments, problem reports, feedback | You and the other person on the request |
 | Calls | Who called whom on which request, when, how long the call lasted and whether it was answered. We never record or store what is said | Our records |
 | Agreements | Which version of these terms and this policy you agreed to, and when | Our records |
@@ -161,13 +161,13 @@ Eban is used by people in many countries. Wherever you live, we apply the protec
 
 We don't use advertising or tracking cookies. The app stores your sign-in in your browser's local storage so you stay signed in, and keeps a copy of the app's files so it opens on a bad connection.
 
-**Device notifications.** If you turn on notifications, we store a notification token for your device and a short description of it (for example "Android, Chrome") so we can send you updates, even when Eban is closed. The message passes through your browser or phone maker's notification service (such as Google or Apple) to reach you. The token can only be used to send notifications to that device; it doesn't give us your phone number, location or anything else on it. You can turn notifications off at any time on your profile or in your device settings, and signing out removes the token for that device.
+**Device notifications.** If you turn on notifications, we store a notification token for your device and a short description of it (for example "Android, Chrome") so we can send you updates, even when EBAN is closed. The message passes through your browser or phone maker's notification service (such as Google or Apple) to reach you. The token can only be used to send notifications to that device; it doesn't give us your phone number, location or anything else on it. You can turn notifications off at any time on your profile or in your device settings, and signing out removes the token for that device.
 
 ### 2. Why we use it
 
 | Purpose | Legal basis |
 | --- | --- |
-| Running your account and matching senders with travellers | Performing our contract with you |
+| Running your account and matching senders with travelers | Performing our contract with you |
 | Checking identities and preventing fraud, smuggling and misuse | Our legitimate interest in a safe marketplace, and your consent for the face video |
 | Holding and releasing payments, refunds and payouts | Performing our contract; keeping financial records is a legal obligation |
 | Settling disputes using messages, photos and receipts | Our legitimate interest, and to establish or defend legal claims |
@@ -179,10 +179,10 @@ We don't sell your information and don't use it for advertising. We don't make d
 
 ### 3. Who sees it
 
-- **The other person on your request** sees your first name, rating, verification badge, the request details, messages, and the collection and delivery photos. Payment receipts are seen only by the sender who uploaded them and Eban.
-- **The traveller carrying a parcel** sees the recipient's name, phone number and meeting place only after the sender's payment is confirmed, so they can hand the parcel over. The delivery code is shown only to the sender (who passes it to the recipient) and Eban. Senders: only add a recipient who has agreed to their details being shared this way.
-- **Eban admins** see what they need to review identities, confirm payments and settle disputes. Every admin change is recorded in an audit log that can't be edited, and admin accounts require two-step login.
-- **Service providers** that run Eban for us, under contracts that limit them to our instructions:
+- **The other person on your request** sees your first name, rating, verification badge, the request details, messages, and the collection and delivery photos. Payment receipts are seen only by the sender who uploaded them and EBAN.
+- **The traveler carrying a parcel** sees the recipient's name, phone number and meeting place only after the sender's payment is confirmed, so they can hand the parcel over. The delivery code is shown only to the sender (who passes it to the recipient) and EBAN. Senders: only add a recipient who has agreed to their details being shared this way.
+- **EBAN admins** see what they need to review identities, confirm payments and settle disputes. Every admin change is recorded in an audit log that can't be edited, and admin accounts require two-step login.
+- **Service providers** that run EBAN for us, under contracts that limit them to our instructions:
   - Supabase: database, file storage and sign-in (data stored in Ireland, EU)
   - Vercel: hosts the website
   - Cloudflare: relays call audio when two phones can't connect directly (the audio is encrypted and passes through without being stored)
@@ -193,7 +193,7 @@ We don't sell your information and don't use it for advertising. We don't make d
 
 ### 4. Information sent abroad
 
-Eban is based in Mauritius and serves people in many countries. Your information is stored in Ireland (EU) and may be handled by our providers in other countries, including the United States. We only use providers that commit to protecting it to the standard of the laws that apply to us, and we use contractual safeguards where the law requires them.
+EBAN is based in Mauritius and serves people in many countries. Your information is stored in Ireland (EU) and may be handled by our providers in other countries, including the United States. We only use providers that commit to protecting it to the standard of the laws that apply to us, and we use contractual safeguards where the law requires them.
 
 ### 5. How long we keep it
 
@@ -236,7 +236,7 @@ Email {privacy}. We reply within one month. You can also complain to the data pr
 
 ### 8. Children
 
-Eban is only for people aged 18 and over. We don't knowingly collect information about children. If you think a child has an account, tell us and we will delete it.
+EBAN is only for people aged 18 and over. We don't knowingly collect information about children. If you think a child has an account, tell us and we will delete it.
 
 ### 9. Changes
 

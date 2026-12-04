@@ -51,7 +51,7 @@ const AdminFees = () => {
       <AdminNav />
       <div className={ADMIN_SIDEBAR_OFFSET_CLASS}>
         <div className="container mx-auto px-6 py-10 max-w-2xl">
-          <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-2">Eban service fee</h1>
+          <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-2">EBAN service fee</h1>
           <p className="font-body text-sm text-muted-foreground mb-8">
             Added on top of the traveler's price and paid by the sender. The traveler always receives their full price.
             The fee is the larger of the percentage and the minimum.
@@ -95,7 +95,7 @@ const AdminFees = () => {
                       <thead className="bg-secondary/50 text-muted-foreground text-left">
                         <tr>
                           <th className="px-4 py-3 font-medium">Traveler's price</th>
-                          <th className="px-4 py-3 font-medium">Eban fee</th>
+                          <th className="px-4 py-3 font-medium">EBAN fee</th>
                           <th className="px-4 py-3 font-medium">Sender pays</th>
                         </tr>
                       </thead>

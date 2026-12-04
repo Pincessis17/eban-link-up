@@ -32,7 +32,7 @@ export const ReportIssueButton = ({ requestId, onDone }: { requestId: string; on
       toast({ title: "Couldn't report the issue", description: errMsg(error), variant: "destructive" });
       return;
     }
-    toast({ title: "Issue reported", description: "Payment stays in escrow while we review." });
+    toast({ title: "Issue reported", description: "The payment stays with EBAN while we review." });
     setOpen(false);
     setReason("");
     onDone();
@@ -52,7 +52,7 @@ export const ReportIssueButton = ({ requestId, onDone }: { requestId: string; on
         <AlertDialogHeader>
           <AlertDialogTitle>Report an issue</AlertDialogTitle>
           <AlertDialogDescription>
-            This freezes the delivery and keeps the payment in escrow until EBAN reviews what happened.
+            This freezes the delivery and keeps the payment with EBAN until we review what happened.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <textarea

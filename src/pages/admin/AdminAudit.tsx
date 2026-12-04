@@ -28,7 +28,7 @@ const TABLE_LABEL: Record<string, string> = {
   verifications: "Old verification",
   profiles: "Profile",
   sender_profiles: "Sender profile",
-  traveller_profiles: "Traveller profile",
+  traveller_profiles: "Traveler profile",
   platform_settings: "Fees / settings",
   pricing_breakdowns: "Price breakdown",
   routes: "Route",
@@ -71,7 +71,7 @@ const Changes = ({ e }: { e: Entry }) => {
   );
 };
 
-/** Read-only history of everything admins (and Eban's automatic money jobs) changed. */
+/** Read-only history of everything admins (and EBAN's automatic money jobs) changed. */
 const AdminAudit = () => {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);

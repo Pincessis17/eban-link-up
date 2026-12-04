@@ -8,7 +8,7 @@ import { useLiveRefresh } from "@/lib/liveRefresh";
 
 type Row = {
   id: string; request_id: string; reason: string; kind: string; status: string; resolution: string | null; admin_note: string | null; created_at: string;
-  route: string; sender: string; traveller: string; held: number | null; price: number | null; payout: string;
+  route: string; sender: string; traveler: string; held: number | null; price: number | null; payout: string;
 };
 
 const OUTCOMES = [
@@ -52,7 +52,7 @@ const AdminDisputes = () => {
           admin_note: d.admin_note, created_at: d.created_at,
           route: r ? `${r.origin_city} to ${r.destination_city}` : "Unknown route",
           sender: (senders ?? []).find((s) => s.id === r?.sender_id)?.full_name ?? "Sender",
-          traveller: t?.name ?? "Traveller",
+          traveler: t?.name ?? "Traveler",
           held: pay ? Number(pay.amount) : null,
           price: r?.agreed_price != null ? Number(r.agreed_price) : null,
           payout: t?.payout_account_number ? `${t.payout_method === "mobile_money" ? "Mobile money" : "Bank"} ${t.payout_provider ?? ""} ${t.payout_account_number} (${t.payout_account_name ?? ""})` : "No payout details yet",
@@ -104,7 +104,7 @@ const AdminDisputes = () => {
                   </span>
                 </div>
                 <p className="font-body text-sm text-slate mt-2">
-                  {r.sender} (sender) with {r.traveller} (traveler) · {new Date(r.created_at).toLocaleString()}
+                  {r.sender} (sender) with {r.traveler} (traveler) · {new Date(r.created_at).toLocaleString()}
                 </p>
                 <p className="font-body text-sm text-foreground mt-3 whitespace-pre-wrap bg-secondary/50 rounded-lg p-3">{r.reason}</p>
                 <p className="font-body text-xs text-muted-foreground mt-3">

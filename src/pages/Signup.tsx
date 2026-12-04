@@ -63,7 +63,7 @@ const Signup = () => {
         </div>
         <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Check your email.</h1>
         <p className="font-body text-sm text-slate mt-3 mb-8 leading-relaxed">
-          We sent a link to <strong className="text-ink">{email}</strong> from <strong className="text-ink">Eban</strong>. Tap it to confirm your email and you're in.
+          We sent a link to <strong className="text-ink">{email}</strong> from <strong className="text-ink">EBAN</strong>. Tap it to confirm your email and you're in.
           Not there after a few minutes? Check your spam folder.
         </p>
         <button
@@ -97,7 +97,7 @@ const Signup = () => {
   return (
     <AuthShell headline="One account. Send or carry.">
       <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Create your account.</h1>
-      <p className="font-body text-sm text-slate mt-2 mb-7">You can switch between sending and travelling any time.</p>
+      <p className="font-body text-sm text-slate mt-2 mb-7">You can switch between sending and traveling any time.</p>
 
       {routeOrigin && routeDestination && (
         <p className="font-body text-sm text-brass-deep bg-brass/10 border border-brass/30 rounded-lg px-3 py-2 mb-5">
@@ -114,7 +114,7 @@ const Signup = () => {
           <span className={authLabel}>Start as</span>
           <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-paper-2 border border-line">
             {roleBtn("Sender", "Sending", Send)}
-            {roleBtn("Traveller", "Travelling", Plane)}
+            {roleBtn("Traveller", "Traveling", Plane)}
           </div>
         </div>
         <div>
@@ -149,7 +149,7 @@ const Signup = () => {
       </form>
 
       <p className="font-body text-xs text-slate mt-5 leading-relaxed">
-        Eban is a marketplace: senders and travellers are responsible for what they send and carry.
+        EBAN is a marketplace: senders and travelers are responsible for what they send and carry.
       </p>
       <p className="font-body text-sm text-slate mt-4">
         Already have an account? <Link to="/login" className="inline-flex min-h-[44px] items-center font-semibold text-brass-deep hover:underline">Log in</Link>

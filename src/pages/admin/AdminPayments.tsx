@@ -14,7 +14,7 @@ interface PaymentRow {
   service_fee: number;
   status: string;
   created_at: string;
-  delivery_requests: { origin_city: string; destination_city: string } | null;
+  delivery_requests: { origin_city: string; destination_city: string; status: string } | null;
   profiles: { full_name: string | null; email: string | null } | null;
 }
 
@@ -22,13 +22,15 @@ const AdminPayments = () => {
   const [rows, setRows] = useState<PaymentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [waiting, setWaiting] = useState<{ id: string; origin_city: string; destination_city: string; status: string; matched_at: string | null; sender: string; traveller: string }[]>([]);
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [waiting, setWaiting] = useState<{ id: string; origin_city: string; destination_city: string; status: string; matched_at: string | null; sender: string; traveler: string }[]>([]);
 
   const load = useCallback(async () => {
     await supabase.rpc("expire_stale_matches");
     const { data } = await supabase
       .from("payments")
-      .select("id, request_id, amount, service_fee, status, created_at, delivery_requests(origin_city, destination_city), profiles:sender_id(full_name, email)")
+      .select("id, request_id, amount, service_fee, status, created_at, delivery_requests(origin_city, destination_city, status), profiles:sender_id(full_name, email)")
       .in("status", ["pending", "held"])
       .order("created_at", { ascending: false });
     setRows((data as unknown as PaymentRow[]) || []);
@@ -53,7 +55,7 @@ const AdminPayments = () => {
           status: r.status,
           matched_at: r.matched_at,
           sender: senders?.find((s) => s.id === r.sender_id)?.full_name ?? "Sender",
-          traveller: travs?.find((t) => t.id === r.matched_traveller_id)?.name ?? "Traveller",
+          traveler: travs?.find((t) => t.id === r.matched_traveller_id)?.name ?? "Traveler",
         }))
       );
     }
@@ -64,23 +66,29 @@ const AdminPayments = () => {
     load();
   }, [load]);
 
-  const act = async (row: PaymentRow, fn: "admin_confirm_payment" | "admin_reject_payment", okTitle: string) => {
+  const act = async (row: PaymentRow, fn: "admin_confirm_payment" | "admin_reject_payment" | "admin_refund_payment", okTitle: string) => {
+    if (fn === "admin_refund_payment" && !window.confirm(`Have you already sent ${money(row.amount)} back to the sender? This tells them their refund was sent.`)) return;
     setBusy(row.id);
-    const { error } = await supabase.rpc(fn, { p_request_id: row.request_id });
+    const args = fn === "admin_reject_payment" ? { p_request_id: row.request_id, p_reason: reason.trim() } : { p_request_id: row.request_id };
+    const { error } = await (supabase as any).rpc(fn, args);
     setBusy(null);
     if (error) return toast({ title: "Couldn't do that", description: errMsg(error), variant: "destructive" });
     toast({ title: okTitle });
+    setRejecting(null);
+    setReason("");
     load();
   };
 
-  const pending = rows.filter((r) => r.status === "pending");
-  const held = rows.filter((r) => r.status === "held");
+  const cancelled = (r: PaymentRow) => r.delivery_requests?.status === "cancelled";
+  const refunds = rows.filter(cancelled);
+  const pending = rows.filter((r) => r.status === "pending" && !cancelled(r));
+  const held = rows.filter((r) => r.status === "held" && !cancelled(r));
 
-  const Card = ({ r, actions }: { r: PaymentRow; actions?: boolean }) => (
-    <div className="p-5 rounded-xl border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  const Card = ({ r, actions, refund }: { r: PaymentRow; actions?: boolean; refund?: boolean }) => (
+    <div className="p-5 rounded-xl border border-border bg-card flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4">
       <div>
         <p className="font-display text-sm font-bold text-foreground">
-          {money(r.amount)}{Number(r.service_fee) > 0 ? ` (incl. ${money(r.service_fee)} Eban fee)` : ""} · {r.delivery_requests?.origin_city} → {r.delivery_requests?.destination_city}
+          {money(r.amount)}{Number(r.service_fee) > 0 ? ` (incl. ${money(r.service_fee)} EBAN fee)` : ""} · {r.delivery_requests?.origin_city} → {r.delivery_requests?.destination_city}
         </p>
         <p className="font-body text-sm text-slate mt-2">
           From {r.profiles?.full_name ?? "sender"} ({r.profiles?.email ?? "-"}) · reference{" "}
@@ -104,12 +112,43 @@ const AdminPayments = () => {
           </button>
           <button
             disabled={busy === r.id}
-            onClick={() => act(r, "admin_reject_payment", "Payment claim removed")}
+            onClick={() => { setRejecting(r.id); setReason(""); }}
             className="px-4 py-2 rounded-lg border border-border text-xs font-body font-semibold text-muted-foreground disabled:opacity-50"
           >
             Not received
           </button>
         </div>
+      )}
+      {actions && rejecting === r.id && (
+        <form
+          className="w-full sm:basis-full flex flex-col gap-2"
+          onSubmit={(e) => { e.preventDefault(); act(r, "admin_reject_payment", "Payment claim removed. The sender has been told why."); }}
+        >
+          <label htmlFor={`reject-${r.id}`} className="font-body text-xs font-semibold text-foreground">Why wasn't it accepted? The sender sees this.</label>
+          <textarea
+            id={`reject-${r.id}`}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            maxLength={500}
+            rows={2}
+            required
+            placeholder="e.g. No payment with this reference arrived yet, or the amount was $20 instead of $34."
+            className="w-full bg-background border border-border rounded-lg px-3 py-2 font-body text-sm"
+          />
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy === r.id || reason.trim().length < 3} className="px-4 py-2 rounded-lg bg-destructive text-white text-xs font-body font-semibold disabled:opacity-50">Send reason and remove claim</button>
+            <button type="button" onClick={() => setRejecting(null)} className="px-4 py-2 rounded-lg border border-border text-xs font-body font-semibold">Cancel</button>
+          </div>
+        </form>
+      )}
+      {refund && (
+        <button
+          disabled={busy === r.id}
+          onClick={() => act(r, "admin_refund_payment", "Marked refunded. The sender has been told.")}
+          className="px-4 py-2 rounded-lg bg-ink text-white text-xs font-body font-semibold disabled:opacity-50"
+        >
+          I've refunded it
+        </button>
       )}
     </div>
   );
@@ -126,20 +165,32 @@ const AdminPayments = () => {
 
           {loading && <p className="font-body text-sm text-muted-foreground">Loading...</p>}
 
+          {refunds.length > 0 && (
+            <>
+              <h2 className="font-display text-lg font-semibold mb-1">Refund needed ({refunds.length})</h2>
+              <p className="font-body text-xs text-muted-foreground mb-3">
+                The traveler stepped back or the request was cancelled after the sender paid. Send the money back to the sender, then mark it refunded.
+              </p>
+              <div className="grid gap-3 mb-10">
+                {refunds.map((r) => <div key={r.id}>{Card({ r, refund: true })}</div>)}
+              </div>
+            </>
+          )}
+
           <h2 className="font-display text-lg font-semibold mb-3">Waiting for you to confirm ({pending.length})</h2>
           <div className="grid gap-3 mb-10">
             {!loading && pending.length === 0 && (
               <p className="font-body text-sm text-muted-foreground bg-card p-6 rounded-2xl border border-border">Nothing to confirm.</p>
             )}
             {pending.map((r) => (
-              <Card key={r.id} r={r} actions />
+              <div key={r.id}>{Card({ r, actions: true })}</div>
             ))}
           </div>
 
           <h2 className="font-display text-lg font-semibold mb-1">Matched, not paid yet ({waiting.length})</h2>
           <p className="font-body text-xs text-muted-foreground mb-3">
             Chat stays locked until payment. Matches still unpaid after 48 hours are released automatically. Many stalled
-            matches with the same people can mean a deal moved off Eban.
+            matches with the same people can mean a deal moved off EBAN.
           </p>
           <div className="grid gap-3 mb-10">
             {!loading && waiting.length === 0 && (
@@ -151,7 +202,7 @@ const AdminPayments = () => {
                 <div key={w.id} className="p-4 rounded-xl border border-border bg-card flex items-center justify-between gap-4">
                   <div>
                     <p className="font-display text-sm font-bold text-foreground">{w.origin_city} → {w.destination_city}</p>
-                    <p className="font-body text-sm text-slate mt-2">{w.sender} with {w.traveller} · {w.status === "matched" ? "waiting for traveler" : "accepted, waiting for payment"}</p>
+                    <p className="font-body text-sm text-slate mt-2">{w.sender} with {w.traveler} · {w.status === "matched" ? "waiting for traveler" : "accepted, waiting for payment"}</p>
                   </div>
                   <span className={`font-body text-xs font-semibold px-3 py-1 rounded-full ${hrs >= 24 ? "bg-red-100 text-red-700" : "bg-secondary text-muted-foreground"}`}>
                     {hrs}h ago
@@ -165,7 +216,7 @@ const AdminPayments = () => {
           <p className="font-body text-xs text-muted-foreground mb-3">Money you are holding. After the sender confirms delivery, pay the traveler in the Payout Console.</p>
           <div className="grid gap-3">
             {held.map((r) => (
-              <Card key={r.id} r={r} />
+              <div key={r.id}>{Card({ r })}</div>
             ))}
           </div>
         </div>

@@ -37,7 +37,7 @@ const field =
 const ACTIVE = ["submitted", "matched", "accepted_by_traveller", "paid", "dropped_off", "handed_to_traveller", "in_transit"];
 const CODE_SHOWN = ["paid", "dropped_off", "handed_to_traveller", "in_transit"];
 
-/** Sender side: who receives the parcel, and the code they give the traveller. */
+/** Sender side: who receives the parcel, and the code they give the traveler. */
 export const SenderHandoverCard = ({ requestId, status }: { requestId: string; status: string }) => {
   const { h, available, reload } = useHandover(requestId);
   const [editing, setEditing] = useState(false);
@@ -81,7 +81,7 @@ export const SenderHandoverCard = ({ requestId, status }: { requestId: string; s
         <div>
           <h3 className="font-display text-xl font-medium text-foreground">Who receives it</h3>
           <p className="font-body text-sm text-muted-foreground mt-1">
-            The traveller sees these details only after your payment is confirmed.
+            The traveler sees these details only after your payment is confirmed.
           </p>
         </div>
         {canEdit && !editing && !missing && (
@@ -114,7 +114,7 @@ export const SenderHandoverCard = ({ requestId, status }: { requestId: string; s
         </form>
       ) : missing ? (
         <div className="mt-4 rounded-xl border border-gold/40 bg-gold/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="font-body text-sm text-foreground">Add who will collect the parcel so the traveller knows who to hand it to.</p>
+          <p className="font-body text-sm text-foreground">Add who will collect the parcel so the traveler knows who to hand it to.</p>
           {canEdit && (
             <button onClick={startEdit} className="min-h-11 bg-gradient-gold text-accent-foreground font-body font-semibold text-sm px-5 rounded-xl whitespace-nowrap">
               Add recipient
@@ -140,7 +140,7 @@ export const SenderHandoverCard = ({ requestId, status }: { requestId: string; s
             <p className="font-body text-xs uppercase tracking-wider text-muted-foreground">Delivery code</p>
             <p className="font-mono text-3xl font-bold tracking-[0.3em] text-foreground">{h.delivery_code}</p>
             <p className="font-body text-sm text-muted-foreground mt-1">
-              Send this code to {h.recipient_name || "the person receiving it"} now. They read it out to the traveller only once the parcel is in their hands. Never give it to the traveller yourself.
+              Send this code to {h.recipient_name || "the person receiving it"} now. They read it out to the traveler only once the parcel is in their hands. Never give it to the traveler yourself.
             </p>
             <button
               type="button"
@@ -163,7 +163,7 @@ export const SenderHandoverCard = ({ requestId, status }: { requestId: string; s
   );
 };
 
-/** Traveller side: who to hand it to (after payment). */
+/** Traveler side: who to hand it to (after payment). */
 export const TravellerRecipientCard = ({ requestId, status }: { requestId: string; status: string }) => {
   const { h, available } = useHandover(requestId);
   if (!available || !h || !["paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered"].includes(status)) return null;
@@ -186,7 +186,7 @@ export const TravellerRecipientCard = ({ requestId, status }: { requestId: strin
   );
 };
 
-/** Traveller side: enter the code the recipient reads out. Returns null if the database update isn't in yet. */
+/** Traveler side: enter the code the recipient reads out. Returns null if the database update isn't in yet. */
 export const DeliveryCodeForm = ({ requestId, onDone, fallback }: { requestId: string; onDone: () => void; fallback: React.ReactNode }) => {
   const { h, available, reload } = useHandover(requestId);
   const [code, setCode] = useState("");
@@ -205,14 +205,14 @@ export const DeliveryCodeForm = ({ requestId, onDone, fallback }: { requestId: s
     if (data === "ok") { toast({ title: "Delivered. Thank you for carrying!" }); onDone(); return; }
     setCode("");
     reload();
-    if (data === "locked") toast({ title: "Too many wrong codes", description: "Delivery confirmation is locked. Message the sender or report an issue so Eban can help.", variant: "destructive" });
+    if (data === "locked") toast({ title: "Too many wrong codes", description: "Delivery confirmation is locked. Message the sender or report an issue so EBAN can help.", variant: "destructive" });
     else toast({ title: "That code isn't right", description: "Check it with the recipient and try again.", variant: "destructive" });
   };
 
   if (locked) {
     return (
       <p className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 font-body text-sm text-destructive">
-        Too many wrong codes. Message the sender, or report an issue below so Eban can confirm the delivery.
+        Too many wrong codes. Message the sender, or report an issue below so EBAN can confirm the delivery.
       </p>
     );
   }

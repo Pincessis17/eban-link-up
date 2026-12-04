@@ -8,7 +8,7 @@ import { AdminDeleteButton } from "@/components/AdminDeleteButton";
 import { ReviewBadge, ReviewTabs, type ReviewFilter } from "@/components/ReviewStatus";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 
-/** One row on the page, from either the shared ID table (everyone) or the older traveller-only table. */
+/** One row on the page, from either the shared ID table (everyone) or the older traveler-only table. */
 type Item = {
   key: string;
   source: "id" | "legacy";
@@ -61,8 +61,8 @@ const AdminVerifications = () => {
       key: `legacy-${r.id}`,
       source: "legacy",
       id: r.id,
-      name: r.traveller_profiles?.name ?? "Traveller",
-      detail: "Traveller (older upload)",
+      name: r.traveller_profiles?.name ?? "Traveler",
+      detail: "Traveler (older upload)",
       docType: r.id_document_type ?? "ID",
       documentUrl: r.document_url,
       fileDeleted: !!r.file_deleted_at,
