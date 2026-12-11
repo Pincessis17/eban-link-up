@@ -1,0 +1,158 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ShieldCheck, ScanFace, Check, Clock, BookOpen, IdCard, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useVerification } from "@/hooks/useVerification";
+import { useLiveRefresh } from "@/lib/liveRefresh";
+import { takeNext } from "@/lib/nextPage";
+import { SenderNav } from "@/components/SenderNav";
+import { TravelerNav } from "@/components/TravelerNav";
+
+type Session = { status: string; reason: string | null; document_type: string | null; created_at: string };
+type StartState = "idle" | "starting" | "not_configured" | "too_many" | "error";
+
+/**
+ * One place to get verified. With Didit set up, the person scans their passport or national ID card
+ * and does a live face check on Didit's page, and the result comes back on its own. Until Didit is
+ * set up, it falls back to the manual upload and video pages.
+ */
+const Verify = () => {
+  const { user, profile } = useAuth();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const returned = params.get("done") === "1";
+  const v = useVerification();
+  const [session, setSession] = useState<Session | null>(null);
+  const [state, setState] = useState<StartState>("idle");
+  const [message, setMessage] = useState("");
+
+  const loadSession = useCallback(async () => {
+    if (!user) return;
+    const { data } = await (supabase as any)
+      .from("kyc_sessions")
+      .select("status, reason, document_type, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    setSession(data ?? null);
+  }, [user]);
+  useEffect(() => { loadSession(); }, [loadSession]);
+  useLiveRefresh(loadSession);
+
+  // Just back from Didit: the result usually arrives within a minute, so check every few seconds for a bit.
+  useEffect(() => {
+    if (!returned) return;
+    let n = 0;
+    const t = window.setInterval(() => { n += 1; void loadSession(); void v.reload(); if (n >= 20) window.clearInterval(t); }, 4000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returned]);
+
+  const start = async () => {
+    setState("starting");
+    setMessage("");
+    const { data, error } = await supabase.functions.invoke("kyc-start", { body: {} });
+    if (error || !data) {
+      setState("error");
+      setMessage("The check couldn't start. Please try again in a minute.");
+      return;
+    }
+    if (data.state === "ok" && data.url) { window.location.href = data.url; return; }
+    if (data.state === "verified" || data.state === "in_review") { await v.reload(); setState("idle"); return; }
+    if (data.state === "not_configured") { setState("not_configured"); return; }
+    if (data.state === "too_many") { setState("too_many"); return; }
+    setState("error");
+    setMessage(data.error ?? "The check couldn't start. Please try again in a minute.");
+  };
+
+  const Nav = profile?.role === "Traveller" ? TravelerNav : SenderNav;
+  const waiting = returned && !v.verified && !v.submitted && (!session || ["Not Started", "In Progress"].includes(session.status));
+  const declined = !v.verified && !v.submitted && session?.status === "Declined";
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Nav />
+      <main className="container mx-auto px-4 sm:px-6 py-10 max-w-xl">
+        <h1 className="font-display text-3xl text-ink">Verify your identity</h1>
+        <p className="font-body text-slate mt-2">
+          Everyone on EBAN is verified, so senders know who carries their parcel and travelers know who they're carrying for.
+        </p>
+
+        {!v.loaded ? (
+          <p className="mt-8 font-body text-sm text-slate" role="status">Loading...</p>
+        ) : v.verified ? (
+          <section className="mt-8 rounded-2xl border border-forest/30 bg-forest/10 p-6" role="status">
+            <p className="font-display text-xl text-ink flex items-center gap-2"><Check className="w-5 h-5 text-forest" aria-hidden /> You're verified</p>
+            <p className="font-body text-sm text-slate mt-2">Your document and face check have passed. You can use everything on EBAN.</p>
+            <button
+              type="button"
+              onClick={() => navigate(takeNext(profile?.role === "Traveller" ? "Traveller" : "Sender"))}
+              className="mt-4 h-11 px-5 rounded-xl bg-ink text-paper font-body text-sm font-semibold"
+            >
+              Continue
+            </button>
+          </section>
+        ) : v.submitted ? (
+          <section className="mt-8 rounded-2xl border border-line bg-paper-2 p-6" role="status">
+            <p className="font-display text-xl text-ink flex items-center gap-2"><Clock className="w-5 h-5 text-brass-deep" aria-hidden /> A person at EBAN is finishing your check</p>
+            <p className="font-body text-sm text-slate mt-2">You'll get a notification when it's done. You don't need to do anything else.</p>
+          </section>
+        ) : waiting ? (
+          <section className="mt-8 rounded-2xl border border-line bg-paper-2 p-6" role="status" aria-live="polite">
+            <p className="font-display text-xl text-ink flex items-center gap-2"><Loader2 className="w-5 h-5 text-brass-deep motion-safe:animate-spin" aria-hidden /> Checking your result</p>
+            <p className="font-body text-sm text-slate mt-2">
+              Thanks for finishing. This usually takes under a minute, and you can leave this page: you'll get a notification either way.
+            </p>
+          </section>
+        ) : (
+          <section className="mt-8 rounded-2xl border border-brass/40 bg-brass/10 p-6">
+            {declined && (
+              <div role="alert" className="mb-5 rounded-xl border border-kente/30 bg-kente/10 p-4 font-body text-sm text-ink">
+                <p className="font-semibold">Your last check didn't pass.</p>
+                <p className="mt-1 text-slate">{session?.reason ?? "Please try again in good light, with your whole passport or ID card in view."}</p>
+              </div>
+            )}
+            <p className="font-display text-xl text-ink">It takes about 2 minutes</p>
+            <ol className="mt-4 space-y-3 font-body text-sm text-ink">
+              <li className="flex gap-3"><IdCard className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Scan your passport or national ID card.</strong> Other documents, like a driver's licence, aren't accepted.</span></li>
+              <li className="flex gap-3"><ScanFace className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Do a short live face check</strong> so we know it's really you holding it.</span></li>
+              <li className="flex gap-3"><ShieldCheck className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>The result comes back automatically,</strong> usually within a minute.</span></li>
+            </ol>
+            <p className="mt-4 font-body text-xs text-slate">
+              Use the name on your EBAN profile, the same as on your document. The check is done by our verification partner, Didit.
+              EBAN keeps only the result, the document type and the country. See our <Link to="/privacy" className="underline">Privacy Policy</Link>.
+            </p>
+
+            {state === "not_configured" ? (
+              <div className="mt-5 rounded-xl border border-line bg-paper p-4 font-body text-sm text-ink">
+                <p>Automatic checks aren't switched on yet, so please do the two steps by hand for now:</p>
+                <div className="mt-3 flex flex-col sm:flex-row gap-2">
+                  <Link to="/verify-id" className="h-11 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-ink text-paper font-semibold"><BookOpen className="w-4 h-4" aria-hidden /> Upload passport or ID</Link>
+                  <Link to="/verify-identity" className="h-11 inline-flex items-center justify-center gap-2 px-4 rounded-xl border border-line font-semibold"><ScanFace className="w-4 h-4" aria-hidden /> Record face check</Link>
+                </div>
+              </div>
+            ) : state === "too_many" ? (
+              <p role="alert" className="mt-5 font-body text-sm text-kente">You've tried 3 times today. Please try again tomorrow, or contact EBAN if something isn't working.</p>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={start}
+                  disabled={state === "starting"}
+                  className="mt-5 w-full h-12 rounded-xl bg-ink text-paper font-body font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  {state === "starting" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden /> Opening...</> : declined ? "Try again" : "Start my ID check"}
+                </button>
+                {state === "error" && <p role="alert" className="mt-3 font-body text-sm text-kente">{message}</p>}
+              </>
+            )}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+};
+
+export default Verify;

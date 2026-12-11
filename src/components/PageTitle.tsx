@@ -11,6 +11,7 @@ const TITLES: [string, string][] = [
   ["/privacy", "Privacy Policy"],
   ["/profile", "Profile"],
   ["/verify-id", "Verify your ID"],
+  ["/verify", "Verify your identity"],
   ["/verify-identity", "Face check"],
   ["/call/", "Call"],
   ["/sender/new-request", "Send a parcel"],

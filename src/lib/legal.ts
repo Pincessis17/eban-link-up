@@ -9,8 +9,8 @@
  * Fill in LEGAL_DETAILS before going live: anything still in [square brackets] shows on the pages as it is.
  */
 
-export const TERMS_VERSION = "2026-11-20-2"; // fee minimum lowered to USD 3
-export const PRIVACY_VERSION = "2026-12-04"; // in-app voice calls
+export const TERMS_VERSION = "2026-12-12"; // automatic ID checks, passport or national ID only
+export const PRIVACY_VERSION = "2026-12-12"; // automatic ID checks by Didit
 
 // EBAN isn't registered as a business yet, so it is run by its founder personally.
 // When it's registered: put the business name and registered address here and change both versions above.
@@ -48,7 +48,7 @@ EBAN is a marketplace. It connects people who want to send items (**senders**) w
 
 ### 3. Identity checks
 
-Every sender and traveler uploads an ID document and records a short face video. A person at EBAN reviews them by hand. We may refuse, pause or remove an account if a check fails or something doesn't add up. An approved check means the documents looked genuine to us at the time; it is not a guarantee of anyone's honesty or behaviour.
+Every sender and traveler verifies their identity with a passport or national identity card (other documents aren't accepted) and a live face check. The check is done automatically by our verification partner, Didit, and a person at EBAN reviews any check that is unclear or that you ask us to look at again. We may refuse, pause or remove an account if a check fails or something doesn't add up. An approved check means the documents looked genuine to us at the time; it is not a guarantee of anyone's honesty or behaviour.
 
 ### 4. Sending items
 
@@ -147,7 +147,7 @@ EBAN is used by people in many countries. Wherever you live, we apply the protec
 | What | Examples | Where it comes from |
 | --- | --- | --- |
 | Account details | Name, email, phone number, country, whether you send or travel, password (stored scrambled; we can't read it) | You, at sign-up and on your profile |
-| Identity checks | Photo of your passport or national ID, ID type, a 12-second face video with a code you read out, our review decision | You |
+| Identity checks | Your passport or national ID card and a live face check, done through our verification partner Didit. EBAN keeps the result, the document type, the issuing country and the date. If automatic checks are unavailable: a photo of your document and a 12-second face video with a code you read out, and our review decision | You, through Didit |
 | Trips and requests | Routes, dates, free luggage space, item type, description, weight and value, handover place and time | You |
 | Payments | Amounts, payment reference, your screenshot or receipt of the transfer, refund and payout records | You and our records |
 | Payout details | Bank or mobile money account for travelers | You |
@@ -168,14 +168,14 @@ We don't use advertising or tracking cookies. The app stores your sign-in in you
 | Purpose | Legal basis |
 | --- | --- |
 | Running your account and matching senders with travelers | Performing our contract with you |
-| Checking identities and preventing fraud, smuggling and misuse | Our legitimate interest in a safe marketplace, and your consent for the face video |
+| Checking identities and preventing fraud, smuggling and misuse | Our legitimate interest in a safe marketplace, and your consent for the face check (which uses your facial image) |
 | Holding and releasing payments, refunds and payouts | Performing our contract; keeping financial records is a legal obligation |
 | Settling disputes using messages, photos and receipts | Our legitimate interest, and to establish or defend legal claims |
 | Sending notifications and account emails | Performing our contract. Device notifications are optional and you can turn them off at any time. We email you only about important things (identity check results, refunds, payouts and reported problems), and you can turn those emails off on your profile |
 | Keeping a record of what our admins change | Our legitimate interest in accountability and security |
 | Responding to authorities | Legal obligation, where a valid request is made |
 
-We don't sell your information and don't use it for advertising. We don't make decisions about you by automated means alone: a person reviews every ID and face check.
+We don't sell your information and don't use it for advertising. Identity checks are decided automatically by Didit, which compares your face with your document and checks the document is genuine. If a check is declined, you can try again, or contact us and a person at EBAN will review it. Unclear results always go to a person.
 
 ### 3. Who sees it
 
@@ -186,6 +186,7 @@ We don't sell your information and don't use it for advertising. We don't make d
   - Supabase: database, file storage and sign-in (data stored in Ireland, EU)
   - Vercel: hosts the website
   - Cloudflare: relays call audio when two phones can't connect directly (the audio is encrypted and passes through without being stored)
+  - Didit: checks identity documents and does the live face check. Didit stores the document images and face check under its own security and retention rules; EBAN receives only the result
   - Resend: sends account emails and important updates (Ireland, EU)
   - Google, Apple or Mozilla: deliver notifications to your phone or computer, if you turn them on (they receive the notification text and your device's token)
   - Our bank and mobile money providers: payments and payouts

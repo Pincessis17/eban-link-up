@@ -116,7 +116,12 @@ const AdminIdentity = () => {
                     {r.status === "rejected" && r.reviewer_note && <p className="font-body text-sm text-kente mt-1">Reason: {r.reviewer_note}</p>}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {r.file_deleted_at && (
+                    {r.video_path?.startsWith("didit:") && (
+                      <a href="https://business.didit.me/" target="_blank" rel="noopener noreferrer" title="Find this session in the Didit console to see the document and face check" className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border border-line bg-white font-body text-sm font-semibold text-ink hover:bg-paper-2">
+                    Open in Didit · {r.video_path.slice(6, 14)}
+                  </a>
+                    )}
+                    {r.file_deleted_at && !r.video_path?.startsWith("didit:") && (
                       <span className="font-body text-xs text-slate" title="Deleted automatically 30 days after review, as the Privacy Policy promises">
                         Video deleted after 30 days
                       </span>

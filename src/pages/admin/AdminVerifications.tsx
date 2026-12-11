@@ -163,7 +163,11 @@ const AdminVerifications = () => {
                 {it.status === "rejected" && it.note && <p className="font-body text-sm text-kente mt-1">Reason: {it.note}</p>}
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                {it.fileDeleted ? (
+                {it.documentUrl?.startsWith("didit:") ? (
+                  <a href="https://business.didit.me/" target="_blank" rel="noopener noreferrer" title="Find this session in the Didit console to see the document and face check" className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border border-line bg-white font-body text-sm font-semibold text-ink hover:bg-paper-2">
+                    Open in Didit · {it.documentUrl.slice(6, 14)}
+                  </a>
+                ) : it.fileDeleted ? (
                   <span className="font-body text-xs text-slate" title="Deleted automatically 30 days after review, as the Privacy Policy promises">
                     File deleted after 30 days
                   </span>

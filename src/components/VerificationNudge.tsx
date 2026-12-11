@@ -16,8 +16,8 @@ export const VerificationNudge = ({ why, compact = false }: { why: string; compa
   const v = useVerification();
   if (!v.loaded || v.verified) return null;
   const rows = [
-    { key: "id", label: "ID document", s: v.id, to: "/verify-id", Icon: ShieldCheck },
-    { key: "face", label: "Face check", s: v.face, to: "/verify-identity", Icon: ScanFace },
+    { key: "id", label: "Passport or ID", s: v.id, to: "/verify", Icon: ShieldCheck },
+    { key: "face", label: "Face check", s: v.face, to: "/verify", Icon: ScanFace },
   ];
   const next = rows.find((r) => r.s === "none" || r.s === "rejected");
   const allIn = !next;
@@ -52,7 +52,7 @@ export const VerificationNudge = ({ why, compact = false }: { why: string; compa
             to={next.to}
             className="inline-flex h-11 items-center justify-center rounded-xl bg-ink px-5 font-body text-sm font-semibold text-paper hover:bg-ink-2 shrink-0"
           >
-            {next.s === "rejected" ? `Redo ${next.label.toLowerCase()}` : next.key === "id" ? "Upload your ID" : "Record face check"}
+            {next.s === "rejected" ? "Try again" : "Verify now"}
           </Link>
         )}
       </div>

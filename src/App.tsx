@@ -14,6 +14,7 @@ const AdminExtraBags = lazy(() => import("./pages/admin/AdminExtraBags"));
 const AdminIdentity = lazy(() => import("./pages/admin/AdminIdentity"));
 const VerifyIdentity = lazy(() => import("./pages/VerifyIdentity"));
 const VerifyId = lazy(() => import("./pages/VerifyId"));
+const Verify = lazy(() => import("./pages/Verify"));
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -105,6 +106,7 @@ const App = () => (
               }
             />
             <Route path="/admin/identity" element={<ProtectedRoute requireRole="Admin"><AdminIdentity /></ProtectedRoute>} />
+            <Route path="/verify" element={<ProtectedRoute><Verify /></ProtectedRoute>} />
             <Route path="/verify-id" element={<ProtectedRoute><VerifyId /></ProtectedRoute>} />
             <Route path="/verify-identity" element={<ProtectedRoute><VerifyIdentity /></ProtectedRoute>} />
             <Route path="/admin/extra-bags" element={<ProtectedRoute requireRole="Admin"><AdminExtraBags /></ProtectedRoute>} />
