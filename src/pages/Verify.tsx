@@ -117,9 +117,9 @@ const Verify = () => {
             )}
             <p className="font-display text-xl text-ink">It takes about 2 minutes</p>
             <ol className="mt-4 space-y-3 font-body text-sm text-ink">
-              <li className="flex gap-3"><IdCard className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Scan your passport or national ID card.</strong> Other documents, like a driver's licence, aren't accepted.</span></li>
-              <li className="flex gap-3"><ScanFace className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Do a short live face check</strong> so we know it's really you holding it.</span></li>
-              <li className="flex gap-3"><ShieldCheck className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>The result comes back automatically,</strong> usually within a minute.</span></li>
+              <li className="flex gap-3"><IdCard className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Scan your passport or national ID card.</strong></span></li>
+              <li className="flex gap-3"><ScanFace className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Do a short live face check.</strong></span></li>
+              <li className="flex gap-3"><ShieldCheck className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Get your result,</strong> usually within a minute.</span></li>
             </ol>
             <p className="mt-4 font-body text-xs text-slate">
               Use the name on your EBAN profile, the same as on your document. The check is done by our verification partner, Didit.
