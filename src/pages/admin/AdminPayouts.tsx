@@ -1,154 +1,173 @@
 import { useEffect, useState, useCallback } from "react";
+import { Smartphone, Landmark, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { AdminNav, ADMIN_SIDEBAR_OFFSET_CLASS } from "@/components/AdminNav";
+import { CopyButton } from "@/components/CopyButton";
 import { useLiveRefresh } from "@/lib/liveRefresh";
+import { errMsg, money } from "@/lib/marketplace";
+import { paymentReference } from "@/lib/paymentConfig";
 
-interface PayoutRow {
+type Traveler = {
+  name: string | null;
+  phone: string | null;
+  payout_method: string | null;
+  payout_account_name: string | null;
+  payout_account_number: string | null;
+  payout_provider: string | null;
+};
+type Payout = {
   id: string;
-  status: string;
+  request_id: string;
   amount: number;
-}
-
-interface DeliveredRequest {
-  id: string;
-  origin_city: string;
-  destination_city: string;
-  item_value: number;
   status: string;
-  matched_traveller_id: string | null;
-  traveller_profiles: { name: string | null; payout_method: string | null; payout_account_name: string | null; payout_account_number: string | null; payout_provider: string | null } | null;
-  payouts: PayoutRow | null;
-}
-
-const payoutStatusColors: Record<string, string> = {
-  pending: "bg-accent/20 text-accent-foreground",
-  processing: "bg-blue-100 text-blue-800",
-  paid: "bg-green-100 text-green-800",
-  failed: "bg-red-100 text-red-800",
+  created_at: string;
+  traveller_profiles: Traveler | null;
+  delivery_requests: { origin_city: string; destination_city: string } | null;
 };
 
+const ago = (iso: string) => {
+  const h = Math.floor((Date.now() - new Date(iso).getTime()) / 3600000);
+  return h < 1 ? "just now" : h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
+};
+
+/**
+ * Traveler payouts. A payout is created automatically when the sender confirms receipt (or the payment
+ * auto-releases). Send the money by mobile money or bank, then tick it off: the traveler is notified.
+ */
 const AdminPayouts = () => {
-  const [rows, setRows] = useState<DeliveredRequest[]>([]);
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [rows, setRows] = useState<Payout[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase
-      .from("delivery_requests")
+    const { data } = await (supabase as any)
+      .from("payouts")
       .select(
-        "id, origin_city, destination_city, item_value, status, matched_traveller_id, traveller_profiles:matched_traveller_id(name, payout_method, payout_account_name, payout_account_number, payout_provider), payouts(id, status, amount)"
+        "id, request_id, amount, status, created_at, traveller_profiles:traveller_id(name, phone, payout_method, payout_account_name, payout_account_number, payout_provider), delivery_requests:request_id(origin_city, destination_city)",
       )
-      .in("status", ["delivered", "completed"])
-      .not("matched_traveller_id", "is", null)
-      .order("created_at", { ascending: false });
-    setRows((data as unknown as DeliveredRequest[]) || []);
+      .order("created_at", { ascending: true });
+    setRows((data as Payout[]) ?? []);
     setLoading(false);
   }, []);
   useLiveRefresh(load);
+  useEffect(() => { load(); }, [load]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const handleCreatePayout = async (row: DeliveredRequest) => {
-    const amount = parseFloat(amounts[row.id] || "0");
-    if (!amount || !row.matched_traveller_id) return;
-    setBusy(row.id);
-    const { error } = await supabase.from("payouts").insert({
-      traveller_id: row.matched_traveller_id,
-      request_id: row.id,
-      amount,
-      status: "pending",
-    });
+  const setStatus = async (p: Payout, status: "paid" | "failed" | "pending") => {
+    if (status === "paid" && !window.confirm(`Have you already sent ${money(p.amount)} to ${p.traveller_profiles?.name ?? "the traveler"}? They'll be told it's on its way.`)) return;
+    setBusy(p.id);
+    const { error } = await supabase.from("payouts").update({ status }).eq("id", p.id);
     setBusy(null);
-    if (error) {
-      toast({ title: "Error", description: "Couldn't record the payout. Try again.", variant: "destructive" });
-      return;
-    }
+    if (error) { toast({ title: "Couldn't update the payout", description: errMsg(error), variant: "destructive" }); return; }
+    toast({ title: status === "paid" ? "Marked paid. The traveler has been told." : status === "failed" ? "Marked as failed." : "Back on the to-pay list." });
     load();
   };
 
-  const handleMarkPaid = async (payoutId: string) => {
-    setBusy(payoutId);
-    const { error } = await supabase.from("payouts").update({ status: "paid" }).eq("id", payoutId);
-    setBusy(null);
-    if (error) {
-      toast({ title: "Error", description: "Couldn't update the payout. Try again.", variant: "destructive" });
-      return;
-    }
-    load();
-  };
+  const toPay = rows.filter((r) => r.status === "pending" || r.status === "processing" || r.status === "failed");
+  const paid = rows.filter((r) => r.status === "paid").reverse().slice(0, 20);
+  const totalOwed = toPay.reduce((s, r) => s + Number(r.amount || 0), 0);
 
   return (
     <div className={`min-h-screen bg-background ${ADMIN_SIDEBAR_OFFSET_CLASS}`}>
       <AdminNav />
-      <div className="container mx-auto px-6 py-10">
-        <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-8">Traveler payouts</h1>
+      <div className="container mx-auto px-4 sm:px-6 py-10 max-w-3xl">
+        <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-2">Traveler payouts</h1>
+        <p className="font-body text-sm text-muted-foreground mb-8">
+          A payout appears here when a sender confirms receipt, or when the payment releases automatically. Send the money,
+          then tap "I've paid them". You'll get a reminder if one waits more than a day.
+        </p>
 
-        {loading && <div className="font-body text-sm text-muted-foreground">Loading...</div>}
-        {!loading && rows.length === 0 && (
-          <div className="text-center py-16 bg-card rounded-2xl border border-border font-body text-sm text-muted-foreground">
-            No delivered requests awaiting payout yet.
-          </div>
-        )}
+        {loading && <p className="font-body text-sm text-muted-foreground" role="status">Loading...</p>}
 
-        <div className="grid gap-3 max-w-2xl">
-          {rows.map((r) => (
-            <div key={r.id} className="p-5 rounded-xl border border-border bg-card flex items-center justify-between gap-4">
-              <div>
-                <p className="font-display text-sm font-bold text-foreground">
-                  {r.origin_city} &rarr; {r.destination_city}
-                </p>
-                <p className="font-body text-sm text-slate mt-2">
-                  Traveler: {r.traveller_profiles?.name ?? "-"} &middot; Declared value ${r.item_value}
-                </p>
-                <p className="font-body text-xs text-foreground mt-1">
-                  {r.traveller_profiles?.payout_account_number
-                    ? `Pay to: ${r.traveller_profiles.payout_method === "mobile_money" ? "Mobile money" : "Bank"} · ${r.traveller_profiles.payout_account_name ?? ""} · ${r.traveller_profiles.payout_account_number}${r.traveller_profiles.payout_provider ? ` · ${r.traveller_profiles.payout_provider}` : ""}`
-                    : "No payout details added yet"}
-                </p>
-              </div>
-
-              {!r.payouts && (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    placeholder="Amount"
-                    value={amounts[r.id] ?? ""}
-                    onChange={(e) => setAmounts({ ...amounts, [r.id]: e.target.value })}
-                    className="w-24 bg-background border border-border rounded-lg px-3 py-2 font-body text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                  />
-                  <button
-                    onClick={() => handleCreatePayout(r)}
-                    disabled={busy === r.id}
-                    className="bg-gradient-gold text-accent-foreground font-display font-semibold px-4 py-2 rounded-lg text-xs hover:opacity-90 transition-opacity disabled:opacity-50 whitespace-nowrap"
-                  >
-                    Record payout
-                  </button>
-                </div>
-              )}
-
-              {r.payouts && (
-                <div className="flex items-center gap-3">
-                  <span className="font-display text-sm font-semibold text-foreground">${r.payouts.amount}</span>
-                  <span className={`px-3 py-1 rounded-full text-xs font-display font-semibold capitalize ${payoutStatusColors[r.payouts.status] ?? payoutStatusColors.pending}`}>
-                    {r.payouts.status}
+        <div className="flex items-baseline justify-between gap-3 mb-3">
+          <h2 className="font-display text-lg font-semibold">To pay ({toPay.length})</h2>
+          {toPay.length > 0 && <p className="font-body text-sm text-slate">Total owed: <strong className="text-ink">{money(totalOwed)}</strong></p>}
+        </div>
+        <div className="grid gap-3 mb-10">
+          {!loading && toPay.length === 0 && (
+            <p className="font-body text-sm text-muted-foreground bg-card p-6 rounded-2xl border border-border">Nobody is waiting to be paid.</p>
+          )}
+          {toPay.map((r) => {
+            const t = r.traveller_profiles;
+            const momo = t?.payout_method === "mobile_money";
+            const old = Date.now() - new Date(r.created_at).getTime() > 24 * 3600000;
+            return (
+              <div key={r.id} className={`p-5 rounded-xl border bg-card ${r.status === "failed" ? "border-destructive/40" : "border-border"}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-display text-2xl font-bold text-ink">{money(r.amount)}</span>
+                  <span className="font-body text-sm text-slate">to {t?.name ?? "Traveler"}</span>
+                  <span className={`ml-auto font-body text-xs font-semibold px-2.5 py-1 rounded-full ${old ? "bg-red-100 text-red-700" : "bg-secondary text-muted-foreground"}`}>
+                    Waiting {ago(r.created_at)}
                   </span>
-                  {r.payouts.status !== "paid" && (
+                </div>
+                <p className="font-body text-xs text-slate mt-1">
+                  {r.delivery_requests?.origin_city} → {r.delivery_requests?.destination_city} · reference{" "}
+                  <span className="font-mono font-semibold text-ink">{paymentReference(r.request_id)}</span>
+                  {r.status === "failed" && <span className="text-destructive font-semibold"> · last attempt failed</span>}
+                </p>
+
+                {t?.payout_account_number ? (
+                  <div className="mt-3 rounded-lg bg-secondary/50 p-3 font-body text-sm">
+                    <p className="flex items-center gap-2 font-semibold text-ink">
+                      {momo ? <Smartphone className="w-4 h-4" aria-hidden /> : <Landmark className="w-4 h-4" aria-hidden />}
+                      {momo ? "Mobile money" : "Bank"}{t.payout_provider ? ` · ${t.payout_provider}` : ""}
+                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs text-muted-foreground">{momo ? "Number" : "Account number"}</p>
+                        <p className="font-mono font-bold text-ink break-all">{t.payout_account_number}</p>
+                      </div>
+                      <CopyButton value={t.payout_account_number} label="account number" />
+                    </div>
+                    {t.payout_account_name && <p className="mt-1 text-xs text-slate">Name on account: <strong className="text-ink">{t.payout_account_name}</strong></p>}
+                  </div>
+                ) : (
+                  <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 font-body text-sm text-amber-900 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+                    <span>
+                      No payout details yet. The traveler adds them on their Earnings page{t?.phone ? <>. You can also reach them at <strong>{t.phone}</strong></> : ""}.
+                    </span>
+                  </p>
+                )}
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    onClick={() => setStatus(r, "paid")}
+                    disabled={busy === r.id || !t?.payout_account_number}
+                    className="min-h-11 px-5 rounded-lg bg-green-600 text-white font-body text-sm font-semibold disabled:opacity-50"
+                  >
+                    I've paid them
+                  </button>
+                  {r.status !== "failed" ? (
                     <button
-                      onClick={() => handleMarkPaid(r.payouts!.id)}
-                      disabled={busy === r.payouts.id}
-                      className="border border-border text-foreground font-display font-semibold px-3 py-2 rounded-lg text-xs hover:bg-secondary transition-colors disabled:opacity-50 whitespace-nowrap"
+                      onClick={() => setStatus(r, "failed")}
+                      disabled={busy === r.id}
+                      className="min-h-11 px-4 rounded-lg border border-border font-body text-sm font-semibold text-muted-foreground disabled:opacity-50"
                     >
-                      Mark paid
+                      Transfer failed
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => setStatus(r, "pending")}
+                      disabled={busy === r.id}
+                      className="min-h-11 px-4 rounded-lg border border-border font-body text-sm font-semibold text-muted-foreground disabled:opacity-50"
+                    >
+                      Try again
                     </button>
                   )}
                 </div>
-              )}
+              </div>
+            );
+          })}
+        </div>
+
+        <h2 className="font-display text-lg font-semibold mb-3">Paid recently</h2>
+        <div className="grid gap-2">
+          {!loading && paid.length === 0 && <p className="font-body text-sm text-muted-foreground">Nothing paid yet.</p>}
+          {paid.map((r) => (
+            <div key={r.id} className="p-4 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3 font-body text-sm">
+              <span><strong className="text-ink">{money(r.amount)}</strong> to {r.traveller_profiles?.name ?? "Traveler"} · {r.delivery_requests?.origin_city} → {r.delivery_requests?.destination_city}</span>
+              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">Paid</span>
             </div>
           ))}
         </div>

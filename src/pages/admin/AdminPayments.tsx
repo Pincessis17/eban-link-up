@@ -81,12 +81,27 @@ const AdminPayments = () => {
 
   const cancelled = (r: PaymentRow) => r.delivery_requests?.status === "cancelled";
   const refunds = rows.filter(cancelled);
-  const pending = rows.filter((r) => r.status === "pending" && !cancelled(r));
+  // Oldest first: whoever has waited longest gets checked first.
+  const pending = rows.filter((r) => r.status === "pending" && !cancelled(r)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const waited = (iso: string) => {
+    const h = Math.floor((Date.now() - new Date(iso).getTime()) / 3600000);
+    return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ${h % 24}h ago`;
+  };
   const held = rows.filter((r) => r.status === "held" && !cancelled(r));
 
   const Card = ({ r, actions, refund }: { r: PaymentRow; actions?: boolean; refund?: boolean }) => (
     <div className="p-5 rounded-xl border border-border bg-card flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4">
       <div>
+        {actions && (
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <span className="font-display text-2xl font-bold text-foreground">{money(r.amount)}</span>
+            <span className="font-body text-xs text-slate">expected · look for reference</span>
+            <span className="font-mono text-sm font-bold text-foreground bg-secondary rounded px-2 py-0.5">{paymentReference(r.request_id)}</span>
+            <span className={`font-body text-xs font-semibold px-2.5 py-1 rounded-full ${Date.now() - new Date(r.created_at).getTime() > 6 * 3600000 ? "bg-red-100 text-red-700" : "bg-secondary text-muted-foreground"}`}>
+              Reported {waited(r.created_at)}
+            </span>
+          </div>
+        )}
         <p className="font-display text-sm font-bold text-foreground">
           {money(r.amount)}{Number(r.service_fee) > 0 ? ` (incl. ${money(r.service_fee)} EBAN fee)` : ""} · {r.delivery_requests?.origin_city} → {r.delivery_requests?.destination_city}
         </p>

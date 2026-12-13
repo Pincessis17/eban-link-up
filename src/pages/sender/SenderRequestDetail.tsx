@@ -58,6 +58,7 @@ const ConfirmAction = ({
   </AlertDialog>
 );
 import { PAYMENT_METHODS, paymentReference } from "@/lib/paymentConfig";
+import { PayInstructions } from "@/components/PayInstructions";
 import { calcServiceFee, usePlatformFee } from "@/lib/fees";
 import { REQUEST_STEPS, stepIndex, SENDER_DELETABLE, IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
@@ -767,7 +768,7 @@ const SenderRequestDetail = () => {
         )}
       </div>
       <Dialog open={payOpen} onOpenChange={setPayOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display">Pay {money(total)}</DialogTitle>
             <DialogDescription>Send the money to EBAN, then tell us you've sent it. EBAN holds it until you confirm delivery.</DialogDescription>
@@ -786,35 +787,13 @@ const SenderRequestDetail = () => {
                 {serviceFee > 0 && price != null && serviceFee > Math.round(Number(price) * feeSettings.percent) / 100 && ` Small parcels have a ${money(feeSettings.minimum)} minimum.`}
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-secondary/40 p-4">
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">Use this reference</p>
-              <p className="font-mono text-lg font-bold text-foreground">{request ? paymentReference(request.id) : ""}</p>
-            </div>
-            {PAYMENT_METHODS.filter((m) => m.details.length > 0).length === 0 ? (
-              <p className="rounded-xl border border-destructive/30 bg-destructive/10 text-destructive p-4 text-xs">
-                EBAN's payment details haven't been added yet. Please message the EBAN team before sending anything.
-              </p>
-            ) : (
-              PAYMENT_METHODS.filter((m) => m.details.length > 0).map((m) => (
-                <div key={m.label} className="rounded-xl border border-border p-4">
-                  <p className="font-semibold text-foreground">{m.label}</p>
-                  {m.details.map((d) => (
-                    <p key={d} className="text-muted-foreground">{d}</p>
-                  ))}
-                </div>
-              ))
-            )}
-            <ol className="list-decimal pl-5 text-xs text-muted-foreground space-y-1">
-              <li>Send exactly {money(total)} and put the reference in the note.</li>
-              <li>Attach a screenshot or receipt of the transfer below.</li>
-              <li>EBAN checks it against the money received, usually within a few hours.</li>
-            </ol>
+            {request && <PayInstructions total={total} reference={paymentReference(request.id)} />}
             {request && PAYMENT_METHODS.some((m) => m.details.length > 0) && (
               <EvidencePicker
                 requestId={request.id}
                 kind="payment_proof"
                 title="Proof of payment"
-                hint="A screenshot of the mobile money or bank confirmation showing the amount, date and reference. Only you and the EBAN team can see it."
+                hint="A screenshot of the mobile money or bank confirmation showing the amount, date and reference. Only you and the EBAN team can see it. EBAN checks it against the money received and you'll get a notification when it's confirmed."
                 buttonLabel={acting ? "Saving..." : "Send proof and confirm I've paid"}
                 withNote
                 onUploaded={reportPayment}
