@@ -1,3 +1,4 @@
+import { FN } from "@/lib/functionNames";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ShieldCheck, ScanFace, Check, Clock, BookOpen, IdCard, Loader2 } from "lucide-react";
@@ -53,7 +54,7 @@ const Verify = () => {
   const start = async () => {
     setState("starting");
     setMessage("");
-    const { data, error } = await supabase.functions.invoke("kyc-start", { body: {} });
+    const { data, error } = await supabase.functions.invoke(FN.kycStart, { body: {} });
     if (error || !data) {
       setState("error");
       setMessage("The check couldn't start. Please try again in a minute.");

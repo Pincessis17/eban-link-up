@@ -1,3 +1,4 @@
+import { FN } from "@/lib/functionNames";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Mic, MicOff, MessageCircle, Phone, PhoneOff, ShieldCheck, Signal } from "lucide-react";
@@ -32,7 +33,7 @@ let iceCache: { at: number; servers: RTCIceServer[] } | null = null;
 const iceServers = async (): Promise<RTCIceServer[]> => {
   if (iceCache && Date.now() - iceCache.at < 60 * 60 * 1000) return iceCache.servers;
   try {
-    const { data, error } = await supabase.functions.invoke("turn-credentials", { body: {} });
+    const { data, error } = await supabase.functions.invoke(FN.turnCredentials, { body: {} });
     if (error) throw error;
     const servers = (data?.iceServers ?? []) as RTCIceServer[];
     if (servers.length) {
