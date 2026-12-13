@@ -64,7 +64,7 @@ const VerifyIdentity = () => {
     setError(null);
     try {
       // Video only: nobody has to speak, they just need to be clearly visible.
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 640 } }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
       streamRef.current = stream;
       setPhase("ready");
       requestAnimationFrame(() => {
@@ -194,47 +194,47 @@ const VerifyIdentity = () => {
             )}
 
             {phase !== "idle" && (
-              <div className="text-center">
-                <div className="relative mx-auto w-[280px] h-[280px] max-w-full">
+              <div className="text-center -m-6 px-4 pt-6 pb-7 rounded-2xl bg-ink text-paper">
+                <div className="relative mx-auto aspect-square w-full max-w-[380px]">
                   {/* Ring of ticks: fills up as the 12 seconds pass, spins while sending, full when done. */}
                   <svg viewBox="0 0 280 280" className="absolute inset-0 w-full h-full" aria-hidden>
                     {phase === "sending" ? (
-                      <circle cx="140" cy="140" r="132" fill="none" stroke="hsl(var(--gold))" strokeWidth="4" strokeLinecap="round" strokeDasharray="130 700" className="origin-center motion-safe:animate-spin" style={{ animationDuration: "1s" }} />
+                      <circle cx="140" cy="140" r="134" fill="none" stroke="hsl(var(--gold))" strokeWidth="4" strokeLinecap="round" strokeDasharray="130 700" className="origin-center motion-safe:animate-spin" style={{ animationDuration: "1s" }} />
                     ) : (
                       Array.from({ length: TICKS }, (_, i) => {
                         const ang = (i / TICKS) * 2 * Math.PI - Math.PI / 2;
                         const on = phase === "done" || (ringOn && i < lit);
-                        return <line key={i} x1={140 + Math.cos(ang) * 123} y1={140 + Math.sin(ang) * 123} x2={140 + Math.cos(ang) * 136} y2={140 + Math.sin(ang) * 136} stroke={on ? "hsl(var(--gold))" : "hsl(var(--border))"} strokeWidth="3.5" strokeLinecap="round" className="transition-colors duration-150" />;
+                        return <line key={i} x1={140 + Math.cos(ang) * 129} y1={140 + Math.sin(ang) * 129} x2={140 + Math.cos(ang) * 139} y2={140 + Math.sin(ang) * 139} stroke={on ? "hsl(var(--gold))" : "rgba(255,255,255,0.22)"} strokeWidth="2.6" strokeLinecap="round" className="transition-colors duration-150" />;
                       })
                     )}
                   </svg>
-                  <div className="absolute inset-[30px] rounded-full overflow-hidden bg-ink">
+                  <div className="absolute inset-[7%] rounded-full overflow-hidden bg-black">
                     {phase === "done" ? (
                       <div className="w-full h-full flex items-center justify-center">
-                        <div className="w-24 h-24 rounded-3xl bg-[#161B26] border border-[#2B3242] flex items-center justify-center motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:fade-in motion-safe:duration-500">
-                          <ShieldCheck className="w-14 h-14 text-[#4DA3FF]" strokeWidth={1.75} aria-hidden />
+                        <div className="w-28 h-28 rounded-[28px] bg-[#161B26] border border-[#2B3242] flex items-center justify-center motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:fade-in motion-safe:duration-500">
+                          <ShieldCheck className="w-16 h-16 text-[#4DA3FF]" strokeWidth={1.75} aria-hidden />
                         </div>
                       </div>
                     ) : (
-                      <video ref={liveRef} muted playsInline className="w-full h-full object-cover" style={{ transform: "scaleX(-1)" }} />
+                      <video ref={liveRef} muted playsInline className="w-full h-full object-cover" style={{ transform: "scaleX(-1) scale(1.45)", transformOrigin: "50% 42%" }} />
                     )}
                   </div>
                   {phase === "recording" && (
-                    <span className="absolute top-2 right-1 inline-flex items-center gap-1.5 rounded-full bg-ink text-paper font-body text-xs px-2.5 py-1">
+                    <span className="absolute top-1 right-1 inline-flex items-center gap-1.5 rounded-full bg-white/15 text-paper font-body text-xs px-2.5 py-1">
                       <span className="w-2 h-2 rounded-full bg-red-500 motion-safe:animate-pulse" aria-hidden /> {elapsed}s
                     </span>
                   )}
                 </div>
 
                 <div role="status" aria-live="polite" className="mt-5 min-h-[56px]">
-                  <p className="font-body text-base font-semibold text-foreground">
+                  <p className="font-body text-lg font-semibold text-paper">
                     {phase === "ready" && "Fit your face inside the circle"}
                     {phase === "recording" && step.title}
                     {phase === "sending" && "Sending your face check…"}
                     {phase === "failed" && "Your video didn't send"}
                     {phase === "done" && "Face check sent"}
                   </p>
-                  <p className="font-body text-sm text-muted-foreground mt-1">
+                  <p className="font-body text-sm text-paper/70 mt-1">
                     {phase === "ready" && "Good light, face clearly visible. Press start when you're ready."}
                     {phase === "recording" && step.sub}
                     {phase === "sending" && "Keep this page open"}
@@ -247,12 +247,12 @@ const VerifyIdentity = () => {
                 )}
                 {phase === "failed" && (
                   <div className="flex justify-center gap-3 mt-4">
-                    <button onClick={recordAgain} className="inline-flex items-center gap-1.5 border border-border text-xs font-body font-semibold px-5 py-3 rounded-xl text-muted-foreground"><RotateCcw className="w-3.5 h-3.5" aria-hidden /> Record again</button>
+                    <button onClick={recordAgain} className="inline-flex items-center gap-1.5 border border-white/25 text-xs font-body font-semibold px-5 py-3 rounded-xl text-paper/80"><RotateCcw className="w-3.5 h-3.5" aria-hidden /> Record again</button>
                     <button ref={nextRef} onClick={send} className="bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl">Try sending again</button>
                   </div>
                 )}
                 {phase === "done" && (
-                  <Link to="/profile" className="inline-block mt-3 text-xs font-semibold text-gold-dark hover:underline">Back to your profile</Link>
+                  <Link to="/profile" className="inline-block mt-3 text-xs font-semibold text-gold hover:underline">Back to your profile</Link>
                 )}
               </div>
             )}
