@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Video, CheckCircle2, Clock, XCircle, RotateCcw } from "lucide-react";
+import { Video, CheckCircle2, Clock, XCircle, RotateCcw, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -11,22 +11,22 @@ import { AdminNav } from "@/components/AdminNav";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 
 const SECONDS = 12;
-const MIME_CHOICES = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
+const TICKS = 72;
+const MIME_CHOICES = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
 const pickMime = () => (typeof MediaRecorder === "undefined" ? "" : MIME_CHOICES.find((m) => MediaRecorder.isTypeSupported(m)) ?? "");
-const randomCode = () => Array.from({ length: 4 }, () => Math.floor(Math.random() * 10)).join("");
 
 type Check = { id: string; status: string; reviewer_note: string | null; created_at: string };
+type Phase = "idle" | "ready" | "recording" | "sending" | "failed" | "done";
 
 const VerifyIdentity = () => {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const [latest, setLatest] = useState<Check | null>(null);
   const [consent, setConsent] = useState(false);
-  const [phase, setPhase] = useState<"idle" | "ready" | "recording" | "review" | "uploading" | "done">("idle");
-  const [elapsed, setElapsed] = useState(0);
-  const [code] = useState(randomCode);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [elapsedMs, setElapsedMs] = useState(0);
+  // Which way to turn first is random, so an old recording can't be reused. The reviewer sees which way was asked.
   const [turnLeftFirst] = useState(() => Math.random() < 0.5);
-  const [clipUrl, setClipUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const liveRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -36,9 +36,8 @@ const VerifyIdentity = () => {
   const timerRef = useRef<number | null>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
 
-  // The button that was pressed disappears at each step, so put keyboard and screen reader focus on the next one.
   useEffect(() => {
-    if (phase === "ready" || phase === "review") nextRef.current?.focus();
+    if (phase === "ready" || phase === "failed") nextRef.current?.focus();
   }, [phase]);
 
   const loadLatest = useCallback(async () => {
@@ -64,12 +63,8 @@ const VerifyIdentity = () => {
   const openCamera = async () => {
     setError(null);
     try {
-      let stream: MediaStream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: true });
-      } catch {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
-      }
+      // Video only: nobody has to speak, they just need to be clearly visible.
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 640 } }, audio: false });
       streamRef.current = stream;
       setPhase("ready");
       requestAnimationFrame(() => {
@@ -83,6 +78,30 @@ const VerifyIdentity = () => {
     }
   };
 
+  // Sends the recording as soon as it ends: no review screen, no submit button.
+  const send = async () => {
+    if (!user || !blobRef.current) return;
+    setPhase("sending");
+    setError(null);
+    const blob = blobRef.current;
+    const ext = blob.type.includes("mp4") ? "mp4" : "webm";
+    const path = `${user.id}/${Date.now()}.${ext}`;
+    const { error: upErr } = await supabase.storage.from("kyc-videos").upload(path, blob, { contentType: blob.type, upsert: false });
+    if (upErr) {
+      setError(`Your video didn't send. Check your internet and try again. (${errMsg(upErr)})`);
+      return setPhase("failed");
+    }
+    const { error } = await (supabase as any).rpc("submit_identity_video", { p_path: path, p_mime: blob.type, p_seconds: SECONDS, p_challenge: turnLeftFirst ? "left-first" : "right-first" });
+    if (error) {
+      setError(errMsg(error));
+      return setPhase("failed");
+    }
+    blobRef.current = null;
+    setPhase("done");
+    toast({ title: "Face check sent", description: "EBAN will review it, usually within a day. You'll get a notification when it's done." });
+    window.setTimeout(() => navigate("/profile", { replace: true }), 3000);
+  };
+
   const startRecording = () => {
     if (!streamRef.current) return;
     chunksRef.current = [];
@@ -90,59 +109,40 @@ const VerifyIdentity = () => {
     const rec = new MediaRecorder(streamRef.current, mime ? { mimeType: mime, videoBitsPerSecond: 1_000_000 } : { videoBitsPerSecond: 1_000_000 });
     rec.ondataavailable = (e) => e.data.size > 0 && chunksRef.current.push(e.data);
     rec.onstop = () => {
-      const blob = new Blob(chunksRef.current, { type: rec.mimeType || mime || "video/webm" });
-      blobRef.current = blob;
-      setClipUrl(URL.createObjectURL(blob));
+      blobRef.current = new Blob(chunksRef.current, { type: rec.mimeType || mime || "video/webm" });
       stopStream();
-      setPhase("review");
+      send();
     };
     recRef.current = rec;
     rec.start(500);
-    setElapsed(0);
+    setElapsedMs(0);
     setPhase("recording");
     const started = Date.now();
     timerRef.current = window.setInterval(() => {
-      const s = Math.floor((Date.now() - started) / 1000);
-      setElapsed(s);
-      if (s >= SECONDS) {
+      const ms = Date.now() - started;
+      setElapsedMs(Math.min(ms, SECONDS * 1000));
+      if (ms >= SECONDS * 1000) {
         if (timerRef.current) window.clearInterval(timerRef.current);
         rec.state !== "inactive" && rec.stop();
       }
-    }, 250);
+    }, 100);
   };
 
-  const retake = () => {
-    if (clipUrl) URL.revokeObjectURL(clipUrl);
-    setClipUrl(null);
+  const recordAgain = () => {
     blobRef.current = null;
+    setError(null);
     setPhase("idle");
   };
 
-  const submit = async () => {
-    if (!user || !blobRef.current) return;
-    setPhase("uploading");
-    const blob = blobRef.current;
-    const ext = blob.type.includes("mp4") ? "mp4" : "webm";
-    const path = `${user.id}/${Date.now()}.${ext}`;
-    const { error: upErr } = await supabase.storage.from("kyc-videos").upload(path, blob, { contentType: blob.type, upsert: false });
-    if (upErr) {
-      setPhase("review");
-      return toast({ title: "Upload failed", description: errMsg(upErr), variant: "destructive" });
-    }
-    const { error } = await (supabase as any).rpc("submit_identity_video", { p_path: path, p_mime: blob.type, p_seconds: Math.min(elapsed, SECONDS), p_challenge: code });
-    if (error) {
-      setPhase("review");
-      return toast({ title: "Couldn't submit", description: errMsg(error), variant: "destructive" });
-    }
-    setPhase("done");
-    if (clipUrl) URL.revokeObjectURL(clipUrl);
-    toast({ title: "Video submitted", description: "Our team will review it, usually within a day. You'll get a notification when it's done." });
-    // Back to the profile, where both checks show their up-to-date status.
-    navigate("/profile", { replace: true });
-  };
-
-  // Name and numbers first, while they are looking straight at the camera; then the head turns.
-  const step = elapsed < 6 ? `Look at the camera and say your full name and the numbers ${code.split("").join(" ")}` : elapsed < 9 ? `Slowly turn your head ${turnLeftFirst ? "left" : "right"}` : `Now turn ${turnLeftFirst ? "right" : "left"}`;
+  const elapsed = Math.floor(elapsedMs / 1000);
+  const first = turnLeftFirst ? "left" : "right";
+  const second = turnLeftFirst ? "right" : "left";
+  const step = elapsed < 4 ? { title: "Look straight at the camera", sub: "Keep your whole face inside the circle" }
+    : elapsed < 7 ? { title: `Slowly turn your head ${first}`, sub: "Keep your face in the circle" }
+    : elapsed < 10 ? { title: `Now turn ${second}`, sub: "Almost done" }
+    : { title: "Look straight again", sub: "Hold still" };
+  const lit = Math.floor((elapsedMs / (SECONDS * 1000)) * TICKS);
+  const ringOn = phase === "recording" || phase === "done";
 
   const Nav = profile?.role === "Admin" ? AdminNav : profile?.role === "Traveller" ? TravelerNav : SenderNav;
   const canStart = !latest || latest.status === "rejected";
@@ -155,7 +155,7 @@ const VerifyIdentity = () => {
           <Video className="w-7 h-7 text-gold-dark" /> Face check
         </h1>
         <p className="font-body text-sm text-muted-foreground mt-2">
-          A short video so the EBAN team can confirm you are a real person. Senders and travelers both do this. A member of the team reviews every video by hand.
+          A 12-second video so the EBAN team can confirm you are a real person. You don't need to say anything. Senders and travelers both do this. A member of the team reviews every video by hand.
         </p>
 
         {latest && (
@@ -174,14 +174,14 @@ const VerifyIdentity = () => {
           </div>
         )}
 
-        {canStart && phase !== "done" && (
+        {(canStart || phase === "done") && (
           <div className="mt-6 bg-card rounded-2xl border border-border/80 p-6">
             {phase === "idle" && (
               <>
                 <ol className="font-body text-sm text-foreground list-decimal pl-5 space-y-1.5 mb-5">
                   <li>Find good light and take off glasses or a hat.</li>
-                  <li>Look at the camera and say your full name and the 4 numbers we show you.</li>
-                  <li>Then slowly turn your head left and right.</li>
+                  <li>Fit your face inside the circle and look at the camera.</li>
+                  <li>Turn your head slowly when we tell you. It takes 12 seconds and sends by itself.</li>
                 </ol>
                 <label className="flex items-start gap-3 font-body text-xs text-muted-foreground mb-5 cursor-pointer">
                   <input id="kyc-consent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />
@@ -193,54 +193,73 @@ const VerifyIdentity = () => {
               </>
             )}
 
-            {(phase === "ready" || phase === "recording") && (
-              <>
-                <div className="relative mx-auto w-full max-w-sm aspect-[3/4] rounded-2xl overflow-hidden bg-black">
-                  <video ref={liveRef} muted playsInline className="w-full h-full object-cover" style={{ transform: "scaleX(-1)" }} />
-                  <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse 46% 38% at 50% 46%, transparent 98%, rgba(0,0,0,.55) 100%)" }} />
-                  <div className="absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 w-[72%] h-[60%] rounded-[50%] border-4 border-white/80 pointer-events-none" />
+            {phase !== "idle" && (
+              <div className="text-center">
+                <div className="relative mx-auto w-[280px] h-[280px] max-w-full">
+                  {/* Ring of ticks: fills up as the 12 seconds pass, spins while sending, full when done. */}
+                  <svg viewBox="0 0 280 280" className="absolute inset-0 w-full h-full" aria-hidden>
+                    {phase === "sending" ? (
+                      <circle cx="140" cy="140" r="132" fill="none" stroke="hsl(var(--gold))" strokeWidth="4" strokeLinecap="round" strokeDasharray="130 700" className="origin-center motion-safe:animate-spin" style={{ animationDuration: "1s" }} />
+                    ) : (
+                      Array.from({ length: TICKS }, (_, i) => {
+                        const ang = (i / TICKS) * 2 * Math.PI - Math.PI / 2;
+                        const on = phase === "done" || (ringOn && i < lit);
+                        return <line key={i} x1={140 + Math.cos(ang) * 123} y1={140 + Math.sin(ang) * 123} x2={140 + Math.cos(ang) * 136} y2={140 + Math.sin(ang) * 136} stroke={on ? "hsl(var(--gold))" : "hsl(var(--border))"} strokeWidth="3.5" strokeLinecap="round" className="transition-colors duration-150" />;
+                      })
+                    )}
+                  </svg>
+                  <div className="absolute inset-[30px] rounded-full overflow-hidden bg-ink">
+                    {phase === "done" ? (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <div className="w-24 h-24 rounded-3xl bg-[#161B26] border border-[#2B3242] flex items-center justify-center motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:fade-in motion-safe:duration-500">
+                          <ShieldCheck className="w-14 h-14 text-[#4DA3FF]" strokeWidth={1.75} aria-hidden />
+                        </div>
+                      </div>
+                    ) : (
+                      <video ref={liveRef} muted playsInline className="w-full h-full object-cover" style={{ transform: "scaleX(-1)" }} />
+                    )}
+                  </div>
                   {phase === "recording" && (
-                    <div role="status" aria-live="assertive" className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-center font-body text-sm py-3 px-3">{step}</div>
+                    <span className="absolute top-2 right-1 inline-flex items-center gap-1.5 rounded-full bg-ink text-paper font-body text-xs px-2.5 py-1">
+                      <span className="w-2 h-2 rounded-full bg-red-500 motion-safe:animate-pulse" aria-hidden /> {elapsed}s
+                    </span>
                   )}
                 </div>
-                {phase === "recording" ? (
-                  <div className="mt-4">
-                    <div className="h-2 rounded-full bg-secondary overflow-hidden" aria-hidden><div className="h-full bg-gradient-gold motion-safe:transition-all" style={{ width: `${Math.min(100, (elapsed / SECONDS) * 100)}%` }} /></div>
-                    <p className="font-body text-xs text-muted-foreground mt-2 text-center">Recording {elapsed}s of {SECONDS}s</p>
-                  </div>
-                ) : (
-                  <div className="mt-4 text-center">
-                    <p className="font-body text-xs text-muted-foreground mb-3">Fit your face inside the oval, then start. Say your full name and these numbers first: <strong className="text-foreground tracking-widest">{code.split("").join(" ")}</strong></p>
-                    <button ref={nextRef} onClick={startRecording} className="bg-destructive text-destructive-foreground font-body font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-xl">Start recording</button>
+
+                <div role="status" aria-live="polite" className="mt-5 min-h-[56px]">
+                  <p className="font-body text-base font-semibold text-foreground">
+                    {phase === "ready" && "Fit your face inside the circle"}
+                    {phase === "recording" && step.title}
+                    {phase === "sending" && "Sending your face check…"}
+                    {phase === "failed" && "Your video didn't send"}
+                    {phase === "done" && "Face check sent"}
+                  </p>
+                  <p className="font-body text-sm text-muted-foreground mt-1">
+                    {phase === "ready" && "Good light, face clearly visible. Press start when you're ready."}
+                    {phase === "recording" && step.sub}
+                    {phase === "sending" && "Keep this page open"}
+                    {phase === "done" && "EBAN will review it and let you know, usually within a day."}
+                  </p>
+                </div>
+
+                {phase === "ready" && (
+                  <button ref={nextRef} onClick={startRecording} className="mt-4 w-full max-w-xs bg-gradient-gold text-accent-foreground font-body font-bold text-sm px-6 py-3.5 rounded-xl">Start recording</button>
+                )}
+                {phase === "failed" && (
+                  <div className="flex justify-center gap-3 mt-4">
+                    <button onClick={recordAgain} className="inline-flex items-center gap-1.5 border border-border text-xs font-body font-semibold px-5 py-3 rounded-xl text-muted-foreground"><RotateCcw className="w-3.5 h-3.5" aria-hidden /> Record again</button>
+                    <button ref={nextRef} onClick={send} className="bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl">Try sending again</button>
                   </div>
                 )}
-              </>
-            )}
-
-            {(phase === "review" || phase === "uploading") && clipUrl && (
-              <>
-                <video src={clipUrl} controls playsInline className="mx-auto w-full max-w-sm rounded-2xl bg-black" style={{ aspectRatio: "3 / 4" }} />
-                <p className="font-body text-xs text-muted-foreground mt-3 text-center">Check that your face is clear and you can hear yourself.</p>
-                <div className="flex justify-center gap-3 mt-4">
-                  <button disabled={phase === "uploading"} onClick={retake} className="inline-flex items-center gap-1.5 border border-border text-xs font-body font-semibold px-5 py-3 rounded-xl text-muted-foreground disabled:opacity-50"><RotateCcw className="w-3.5 h-3.5" /> Retake</button>
-                  <button ref={nextRef} disabled={phase === "uploading"} onClick={submit} className="bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl disabled:opacity-50">
-                    {phase === "uploading" ? "Uploading..." : "Submit for review"}
-                  </button>
-                </div>
-              </>
+                {phase === "done" && (
+                  <Link to="/profile" className="inline-block mt-3 text-xs font-semibold text-gold-dark hover:underline">Back to your profile</Link>
+                )}
+              </div>
             )}
             {error && <p role="alert" className="font-body text-sm text-destructive mt-4">{error}</p>}
           </div>
         )}
 
-        {phase === "done" && (
-          <div className="mt-6 bg-card rounded-2xl border border-border/80 p-6 text-center font-body text-sm">
-            <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
-            <p className="font-semibold text-foreground">Video submitted</p>
-            <p className="text-muted-foreground text-xs mt-1">The EBAN team will review it, usually within a day.</p>
-            <Link to="/profile" className="inline-block mt-4 text-xs font-semibold text-gold-dark hover:underline">Back to your profile</Link>
-          </div>
-        )}
       </div>
     </div>
   );

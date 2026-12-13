@@ -111,7 +111,9 @@ const AdminIdentity = () => {
                     </div>
                     <p className="font-body text-sm text-slate mt-1">{[r.role, r.email, new Date(r.created_at).toLocaleString()].filter(Boolean).join(" · ")}</p>
                     <p className="font-body text-sm text-ink mt-2">
-                      Asked to say: <strong className="tracking-widest">{r.challenge_code ? r.challenge_code.split("").join(" ") : "-"}</strong>
+                      {r.challenge_code === "left-first" || r.challenge_code === "right-first"
+                        ? <>Asked to turn: <strong>{r.challenge_code === "left-first" ? "left, then right" : "right, then left"}</strong></>
+                        : <>Asked to say: <strong className="tracking-widest">{r.challenge_code ? r.challenge_code.split("").join(" ") : "-"}</strong></>}
                     </p>
                     {r.status === "rejected" && r.reviewer_note && <p className="font-body text-sm text-kente mt-1">Reason: {r.reviewer_note}</p>}
                   </div>
