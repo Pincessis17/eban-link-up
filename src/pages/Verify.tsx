@@ -1,7 +1,7 @@
 import { FN } from "@/lib/functionNames";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ShieldCheck, ScanFace, Check, Clock, BookOpen, IdCard, Loader2 } from "lucide-react";
+import { ShieldCheck, ScanFace, Check, Clock, BookOpen, IdCard, Loader2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useVerification } from "@/hooks/useVerification";
@@ -27,6 +27,16 @@ const Verify = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [state, setState] = useState<StartState>("idle");
   const [message, setMessage] = useState("");
+  // The check runs inside this page (a panel over EBAN), so people never leave the site.
+  const [checkUrl, setCheckUrl] = useState<string | null>(null);
+
+  // When the check finishes, Didit sends the panel back to /verify?done=1. If that page loaded inside the
+  // panel, move the whole window there instead, so the result shows on the full page.
+  useEffect(() => {
+    try {
+      if (returned && window.top && window.top !== window.self) window.top.location.href = "/verify?done=1";
+    } catch { /* ignore */ }
+  }, [returned]);
 
   const loadSession = useCallback(async () => {
     if (!user) return;
@@ -60,7 +70,7 @@ const Verify = () => {
       setMessage("The check couldn't start. Please try again in a minute.");
       return;
     }
-    if (data.state === "ok" && data.url) { window.location.href = data.url; return; }
+    if (data.state === "ok" && data.url) { setCheckUrl(data.url); setState("idle"); return; }
     if (data.state === "verified" || data.state === "in_review") { await v.reload(); setState("idle"); return; }
     if (data.state === "not_configured") { setState("not_configured"); return; }
     if (data.state === "too_many") { setState("too_many"); return; }
@@ -152,6 +162,32 @@ const Verify = () => {
           </section>
         )}
       </main>
+
+      {checkUrl && (
+        <div role="dialog" aria-modal="true" aria-label="Verify your identity" className="fixed inset-0 z-[150] bg-paper flex flex-col">
+          <div className="flex items-center justify-between gap-3 px-4 h-14 border-b border-line bg-paper" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+            <p className="font-display text-lg text-ink">Verify your identity</p>
+            <button
+              type="button"
+              onClick={() => { setCheckUrl(null); void loadSession(); void v.reload(); }}
+              aria-label="Close the identity check"
+              className="h-11 w-11 -mr-2 flex items-center justify-center rounded-full text-ink hover:bg-paper-2"
+            >
+              <X className="w-5 h-5" aria-hidden />
+            </button>
+          </div>
+          <iframe
+            src={checkUrl}
+            title="Identity check"
+            allow="camera; microphone; fullscreen; autoplay; encrypted-media; clipboard-write"
+            className="flex-1 w-full border-0 bg-paper"
+          />
+          <p className="px-4 py-2 text-center font-body text-xs text-slate border-t border-line" style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}>
+            Camera not working here?{" "}
+            <a href={checkUrl} className="underline font-semibold text-ink">Open the check full screen</a>
+          </p>
+        </div>
+      )}
     </div>
   );
 };
