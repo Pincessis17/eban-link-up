@@ -127,18 +127,18 @@ const Verify = () => {
             )}
             <p className="font-display text-xl text-ink">It takes about 2 minutes</p>
             <ol className="mt-4 space-y-3 font-body text-sm text-ink">
-              <li className="flex gap-3"><IdCard className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Scan your passport or national ID card.</strong></span></li>
-              <li className="flex gap-3"><ScanFace className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Do a short live face check.</strong></span></li>
-              <li className="flex gap-3"><ShieldCheck className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Get your result,</strong> usually within a minute.</span></li>
+              <li className="flex gap-3"><IdCard className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Take a photo of your passport or national ID card.</strong></span></li>
+              <li className="flex gap-3"><ScanFace className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Do a short face check.</strong> No talking, just your face on camera.</span></li>
+              <li className="flex gap-3"><ShieldCheck className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>EBAN confirms it</strong> and sends you a notification.</span></li>
             </ol>
             <p className="mt-4 font-body text-xs text-slate">
-              Use the name on your EBAN profile, the same as on your document. The check is done by our verification partner, Didit.
-              EBAN keeps only the result, the document type and the country. See our <Link to="/privacy" className="underline">Privacy Policy</Link>.
+              Use the name on your EBAN profile, the same as on your document. Your documents are used only to confirm who you are.
+              See our <Link to="/privacy" className="underline">Privacy Policy</Link>.
             </p>
 
             {state === "not_configured" ? (
               <div className="mt-5 rounded-xl border border-line bg-paper p-4 font-body text-sm text-ink">
-                <p>Automatic checks aren't switched on yet, so please do the two steps by hand for now:</p>
+                <p>Do these two steps. A person at EBAN checks them, usually within a day.</p>
                 <div className="mt-3 flex flex-col sm:flex-row gap-2">
                   <Link to="/verify-id" className="h-11 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-ink text-paper font-semibold"><BookOpen className="w-4 h-4" aria-hidden /> Upload passport or ID</Link>
                   <Link to="/verify-identity" className="h-11 inline-flex items-center justify-center gap-2 px-4 rounded-xl border border-line font-semibold"><ScanFace className="w-4 h-4" aria-hidden /> Record face check</Link>
