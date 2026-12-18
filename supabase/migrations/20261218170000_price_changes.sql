@@ -22,8 +22,12 @@ alter table public.price_changes enable row level security;
 drop policy if exists price_changes_read on public.price_changes;
 create policy price_changes_read on public.price_changes for select to authenticated using (
   public.is_admin()
-  or exists (select 1 from public.delivery_requests r where r.id = request_id
-             and (r.sender_id = auth.uid() or public.traveller_user(r.matched_traveller_id) = auth.uid()))
+  or exists (
+    select 1 from public.delivery_requests r
+    where r.id = price_changes.request_id
+      and (r.sender_id = auth.uid()
+           or exists (select 1 from public.traveller_profiles tp where tp.id = r.matched_traveller_id and tp.user_id = auth.uid()))
+  )
 );
 revoke insert, update, delete on public.price_changes from anon, authenticated;
 grant select on public.price_changes to authenticated;
