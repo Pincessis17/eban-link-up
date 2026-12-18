@@ -14,6 +14,7 @@ import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { ReportNotReceivedButton } from "@/components/ReportNotReceivedButton";
 import { ExtraBagCard } from "@/components/ExtraBagCard";
+import { PriceChangeCard } from "@/components/PriceChangeCard";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -598,6 +599,7 @@ const SenderRequestDetail = () => {
           </div>
         )}
 
+        {hasTraveler && <PriceChangeCard requestId={request.id} role="sender" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />}
         {hasTraveler && <ExtraBagCard requestId={request.id} role="sender" requestStatus={request.status} />}
 
         {/* Package Specifications Container */}

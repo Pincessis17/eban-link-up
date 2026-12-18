@@ -7,6 +7,7 @@ import { TravelerNav } from "@/components/TravelerNav";
 import { SignaturePad } from "@/components/SignaturePad";
 import { ProfileLink } from "@/components/ProfileLink";
 import { ExtraBagCard } from "@/components/ExtraBagCard";
+import { PriceChangeCard } from "@/components/PriceChangeCard";
 import { RequestMessages } from "@/components/RequestMessages";
 import { CallButton } from "@/components/CallButton";
 import { CantTakeParcel } from "@/components/CantTakeParcel";
@@ -463,6 +464,7 @@ const TravelerRequestDetail = () => {
 
         {(match.status === "accepted" || match.status === "pending") && (
           <div className="mt-6 space-y-6">
+            <PriceChangeCard requestId={request.id} role="traveller" requestStatus={request.status} price={request.agreed_price ?? request.offered_price} otherName={counterparty?.first_name} onChanged={load} />
             {match.status === "accepted" && <EvidenceGallery requestId={request.id} refreshKey={photoKinds.join(",")} />}
             {match.status === "accepted" && <ExtraBagCard requestId={request.id} role="traveller" requestStatus={request.status} />}
             <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} />
