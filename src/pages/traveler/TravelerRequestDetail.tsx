@@ -6,7 +6,6 @@ import { toast } from "@/hooks/use-toast";
 import { TravelerNav } from "@/components/TravelerNav";
 import { SignaturePad } from "@/components/SignaturePad";
 import { ProfileLink } from "@/components/ProfileLink";
-import { ExtraBagCard } from "@/components/ExtraBagCard";
 import { PriceChangeCard } from "@/components/PriceChangeCard";
 import { RequestMessages } from "@/components/RequestMessages";
 import { CallButton } from "@/components/CallButton";
@@ -17,6 +16,7 @@ import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
+import { calcServiceFee, usePlatformFee } from "@/lib/fees";
 import { TravellerRecipientCard, DeliveryCodeForm } from "@/components/HandoverCard";
 
 interface DeliveryRequest {
@@ -73,6 +73,7 @@ const inputClasses =
   "w-full bg-background border border-border rounded-lg px-4 py-3 font-body text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow";
 
 const TravelerRequestDetail = () => {
+  const fee = usePlatformFee();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -270,6 +271,11 @@ const TravelerRequestDetail = () => {
             <div className="bg-secondary rounded-lg p-3 col-span-2">
               <p className="font-body text-xs text-muted-foreground">You earn</p>
               <p className="font-display text-sm font-semibold text-foreground">{money(request.agreed_price ?? request.offered_price)}</p>
+              {(request.agreed_price ?? request.offered_price) != null && (
+                <p className="font-body text-xs text-muted-foreground mt-1">
+                  The sender pays {money(Number(request.agreed_price ?? request.offered_price) + calcServiceFee(request.agreed_price ?? request.offered_price, fee))}, including EBAN's fee.
+                </p>
+              )}
             </div>
             <div className="bg-secondary rounded-lg p-3 col-span-2">
               <p className="font-body text-xs text-muted-foreground">Needed by</p>
@@ -466,7 +472,6 @@ const TravelerRequestDetail = () => {
           <div className="mt-6 space-y-6">
             <PriceChangeCard requestId={request.id} role="traveller" requestStatus={request.status} price={request.agreed_price ?? request.offered_price} otherName={counterparty?.first_name} onChanged={load} />
             {match.status === "accepted" && <EvidenceGallery requestId={request.id} refreshKey={photoKinds.join(",")} />}
-            {match.status === "accepted" && <ExtraBagCard requestId={request.id} role="traveller" requestStatus={request.status} />}
             <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} />
             {request.status === "completed" && (
               <RateCounterparty

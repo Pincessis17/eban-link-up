@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
 import { Link } from "react-router-dom";
-import { Plane, Plus, Calendar, Weight, ShieldCheck, ArrowRight, Sparkles } from "lucide-react";
+import { Plane, Plus, Calendar, Weight, Pencil, ChevronRight, Package } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTravellerProfile } from "@/hooks/useTravellerProfile";
 import { VerificationNudge } from "@/components/VerificationNudge";
@@ -9,6 +9,30 @@ import { TravelerNav } from "@/components/TravelerNav";
 import { DeleteButton } from "@/components/AdminDeleteButton";
 import { errMsg, money } from "@/lib/marketplace";
 import { useLiveTick } from "@/lib/liveRefresh";
+import { allInRate, calcServiceFee, usePlatformFee } from "@/lib/fees";
+
+/** A parcel booked on one of the traveler's trips. */
+interface Booking {
+  id: string;
+  trip_id: string;
+  item_type: string | null;
+  weight_kg: number;
+  agreed_price: number | null;
+  status: string;
+  link: string;
+}
+
+const BOOKED = ["matched", "accepted_by_traveller", "paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered", "disputed"];
+const bookingLabel: Record<string, string> = {
+  matched: "Waiting for you to accept",
+  accepted_by_traveller: "Waiting for the sender to pay",
+  paid: "Paid, ready to collect",
+  dropped_off: "Paid, ready to collect",
+  handed_to_traveller: "With you",
+  in_transit: "In transit",
+  delivered: "Delivered",
+  disputed: "Problem reported",
+};
 
 interface Trip {
   id: string;
@@ -34,6 +58,8 @@ const TravelerHome = () => {
   const { travellerProfile, loading: profileLoading } = useTravellerProfile();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const fee = usePlatformFee();
 
   const live = useLiveTick();
   useEffect(() => {
@@ -50,6 +76,31 @@ const TravelerHome = () => {
         .order("departure_date", { ascending: true });
 
       setTrips(tripRows || []);
+
+      // Parcels booked on these trips, each linked to its page.
+      const ids = (tripRows || []).map((t) => t.id);
+      if (ids.length) {
+        const { data: reqs } = await supabase
+          .from("delivery_requests")
+          .select("id, trip_id, item_type, weight_kg, agreed_price, status")
+          .in("trip_id", ids)
+          .in("status", BOOKED)
+          .order("created_at", { ascending: true });
+        const reqIds = (reqs || []).map((r) => r.id);
+        const { data: ms } = reqIds.length
+          ? await supabase.from("matches").select("id, request_id, status, created_at").eq("traveller_id", travellerProfile.id).in("request_id", reqIds)
+          : { data: [] as { id: string; request_id: string; status: string; created_at: string }[] };
+        setBookings(
+          (reqs || []).map((r) => {
+            const m = (ms || [])
+              .filter((x) => x.request_id === r.id)
+              .sort((a, b) => Number(b.status === "accepted") - Number(a.status === "accepted") || b.created_at.localeCompare(a.created_at))[0];
+            return { ...(r as Omit<Booking, "link">), link: m ? `/traveler/requests/${m.id}` : "/traveler/requests" };
+          }),
+        );
+      } else {
+        setBookings([]);
+      }
       setLoading(false);
     };
 
@@ -112,6 +163,7 @@ const TravelerHome = () => {
           {trips.map((trip) => {
             const usedKg = trip.capacity_kg - trip.available_kg;
             const fillPct = Math.round((usedKg / (trip.capacity_kg || 1)) * 100);
+            const tripBookings = bookings.filter((b) => b.trip_id === trip.id);
 
             return (
               <div
@@ -124,9 +176,15 @@ const TravelerHome = () => {
                       <Calendar className="w-3.5 h-3.5 text-gold-dark" />
                       {new Date(trip.departure_date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
                     </div>
-                    <span className="px-3 py-1 rounded-full text-xs font-body font-semibold bg-secondary text-secondary-foreground">
-                      {tripStatusLabel[trip.status] ?? trip.status.replace(/_/g, " ")}
-                    </span>
+                    {tripBookings.length > 0 ? (
+                      <span className="px-3 py-1 rounded-full text-xs font-body font-bold bg-ink text-gold">
+                        Booked{tripBookings.length > 1 ? ` · ${tripBookings.length}` : ""}
+                      </span>
+                    ) : (
+                      <span className="px-3 py-1 rounded-full text-xs font-body font-semibold bg-secondary text-secondary-foreground">
+                        {tripStatusLabel[trip.status] ?? trip.status.replace(/_/g, " ")}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-3">
@@ -150,14 +208,40 @@ const TravelerHome = () => {
                     </div>
                     <p className="font-body text-xs text-muted-foreground mt-2">
                       Your price: <strong className="text-foreground">{trip.price_per_kg != null ? `${money(trip.price_per_kg)} / kg` : "not set"}</strong>
+                      {trip.price_per_kg != null && (
+                        <> · Senders see <strong className="text-foreground">{money(allInRate(trip.price_per_kg, fee))} / kg</strong></>
+                      )}
                     </p>
                     <div className="w-full h-2 bg-border/60 rounded-full overflow-hidden">
                       <div className="h-full bg-gradient-gold rounded-full transition-all duration-500" style={{ width: `${100 - fillPct}%` }} />
                     </div>
                   </div>
+
+                  {tripBookings.length > 0 && (
+                    <div className="space-y-2 max-w-md">
+                      {tripBookings.map((b) => {
+                        const price = Number(b.agreed_price ?? 0);
+                        return (
+                          <Link key={b.id} to={b.link} className="flex items-center gap-3 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 min-h-[56px] hover:bg-gold/20 transition-colors">
+                            <Package className="w-5 h-5 text-gold-dark shrink-0" aria-hidden />
+                            <span className="flex-1 min-w-0 font-body text-sm">
+                              <span className="block font-semibold text-foreground capitalize truncate">{b.item_type ?? "Parcel"} · {b.weight_kg} kg</span>
+                              <span className="block text-xs text-muted-foreground">
+                                {bookingLabel[b.status] ?? b.status} · you get {money(price)}, sender pays {money(price + calcServiceFee(price, fee))}
+                              </span>
+                            </span>
+                            <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden />
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
-                <div className="flex md:flex-col items-center md:items-end">
+                <div className="flex md:flex-col items-center md:items-end gap-2">
+                  <Link to={`/traveler/trips/${trip.id}/edit`} className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-lg border border-border font-body text-xs font-semibold text-foreground hover:bg-secondary transition-colors">
+                    <Pencil className="w-3.5 h-3.5" aria-hidden /> Edit trip
+                  </Link>
                   <DeleteButton
                     label="Delete trip"
                     title="Delete this trip?"

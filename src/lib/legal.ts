@@ -9,7 +9,7 @@
  * Fill in LEGAL_DETAILS before going live: anything still in [square brackets] shows on the pages as it is.
  */
 
-export const TERMS_VERSION = "2026-12-12"; // automatic ID checks, passport or national ID only
+export const TERMS_VERSION = "2026-12-19"; // extra bags removed
 export const PRIVACY_VERSION = "2026-12-12"; // automatic ID checks by Didit
 
 // EBAN isn't registered as a business yet, so it is run by its founder personally.
@@ -94,44 +94,40 @@ Travelers can also list items they won't carry, and can decline any request. EBA
 - If the sender doesn't confirm or report a problem within **72 hours** of the traveler marking the item delivered, the payment is released to the traveler automatically.
 - Travelers must keep their payout details correct. We are not responsible for payments sent to details you gave us.
 
-### 8. Extra bags
-
-A traveler may offer to buy an extra bag allowance for a request. EBAN reviews the price first. If the sender accepts and pays, EBAN advances money to the traveler to buy the bag and settles the rest after delivery, as shown in the app.
-
-### 9. Cancellations and refunds
+### 8. Cancellations and refunds
 
 - A sender can cancel at no cost before paying.
 - A booking that isn't paid within **48 hours** of being made is cancelled automatically.
 - After payment, cancellation goes through EBAN. If the traveler hasn't collected the item, we refund the sender in full.
 - If a traveler cancels after payment, the sender is refunded in full.
 
-### 10. Problems and disputes
+### 9. Problems and disputes
 
 If an item doesn't arrive, arrives damaged, or something else goes wrong, report it in the app before the 72-hour release. The payment then stays held while EBAN reviews the messages, photos and receipts on the request. EBAN may release the payment to the traveler, refund the sender, or return the request to "delivered". Our decision on where the held payment goes is final within EBAN, but it doesn't stop you from taking the matter up with the other person or the courts.
 
-### 11. Behaviour
+### 10. Behaviour
 
 Be honest and respectful. Don't use EBAN to harass anyone, to arrange deals outside the platform to avoid fees, or to share other people's personal details. Keep messages about the delivery. Ratings must be truthful.
 
-### 12. Our responsibility
+### 11. Our responsibility
 
 - EBAN doesn't own or carry items and isn't responsible for their loss, damage, delay or seizure, or for anything a sender or traveler does or fails to do. Our responsibility for a request is limited to the payment we hold for it.
 - We aim to keep the service running but don't promise it will always be available or error-free.
 - Nothing in these terms limits liability that the law doesn't allow us to limit, such as for fraud, or for death or personal injury caused by our negligence.
 
-### 13. Suspending or closing accounts
+### 12. Suspending or closing accounts
 
 You can close your account at any time by contacting us. We may pause or close an account that breaks these terms, fails identity checks, or puts others at risk. Requests already paid for are settled first.
 
-### 14. Changes
+### 13. Changes
 
 We may update these terms. We will tell you in the app or by email before important changes take effect, and ask you to agree to the new version.
 
-### 15. Law and disputes
+### 14. Law and disputes
 
 These terms are governed by the laws of Mauritius. Disputes go to the courts of Mauritius, but if you are a consumer you also keep any right to bring a claim in the country where you live.
 
-### 16. Contact
+### 15. Contact
 
 **{entity}**, {address} · {support}
 `);

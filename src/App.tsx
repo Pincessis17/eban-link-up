@@ -10,7 +10,6 @@ const Profile = lazy(() => import("./pages/Profile"));
 const AdminDisputes = lazy(() => import("./pages/admin/AdminDisputes"));
 const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
 const AdminSecurity = lazy(() => import("./pages/admin/AdminSecurity"));
-const AdminExtraBags = lazy(() => import("./pages/admin/AdminExtraBags"));
 const AdminIdentity = lazy(() => import("./pages/admin/AdminIdentity"));
 const VerifyIdentity = lazy(() => import("./pages/VerifyIdentity"));
 const VerifyId = lazy(() => import("./pages/VerifyId"));
@@ -111,7 +110,6 @@ const App = () => (
             <Route path="/verify" element={<ProtectedRoute><Verify /></ProtectedRoute>} />
             <Route path="/verify-id" element={<ProtectedRoute><VerifyId /></ProtectedRoute>} />
             <Route path="/verify-identity" element={<ProtectedRoute><VerifyIdentity /></ProtectedRoute>} />
-            <Route path="/admin/extra-bags" element={<ProtectedRoute requireRole="Admin"><AdminExtraBags /></ProtectedRoute>} />
             <Route path="/admin/disputes" element={<ProtectedRoute requireRole="Admin"><AdminDisputes /></ProtectedRoute>} />
             <Route path="/admin/audit" element={<ProtectedRoute requireRole="Admin"><AdminAudit /></ProtectedRoute>} />
             <Route path="/admin/security" element={<ProtectedRoute requireRole="Admin" skipAdminGate><AdminSecurity /></ProtectedRoute>} />
@@ -128,6 +126,14 @@ const App = () => (
             />
             <Route
               path="/traveler/new-trip"
+              element={
+                <ProtectedRoute requireRole="Traveller">
+                  <TravelerNewTrip />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/traveler/trips/:id/edit"
               element={
                 <ProtectedRoute requireRole="Traveller">
                   <TravelerNewTrip />
