@@ -69,9 +69,6 @@ const stepKey = (status: string) => {
   return status;
 };
 
-const inputClasses =
-  "w-full bg-background border border-border rounded-lg px-4 py-3 font-body text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow";
-
 const TravelerRequestDetail = () => {
   const fee = usePlatformFee();
   const { id } = useParams<{ id: string }>();
@@ -81,9 +78,6 @@ const TravelerRequestDetail = () => {
   const [handoff, setHandoff] = useState<HandoffPreference | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [handoffType, setHandoffType] = useState<"airport" | "custom">("airport");
-  const [customTime, setCustomTime] = useState("");
-  const [customLocation, setCustomLocation] = useState("");
   const [showSignature, setShowSignature] = useState(false);
   const [counterparty, setCounterparty] = useState<Counterparty | null>(null);
   const [photoKinds, setPhotoKinds] = useState<string[]>([]);
@@ -155,9 +149,10 @@ const TravelerRequestDetail = () => {
     setBusy(true);
     const { error } = await supabase.from("handoff_preferences").insert({
       request_id: request.id,
-      type: handoffType,
-      scheduled_time: handoffType === "custom" && customTime ? customTime : null,
-      location: handoffType === "custom" ? customLocation : "Airport",
+      // Where and when are agreed in the chat; this only records that the traveler confirmed it.
+      type: "custom",
+      scheduled_time: null,
+      location: "Agreed in the chat",
     });
     setBusy(false);
     if (error) {
@@ -306,41 +301,10 @@ const TravelerRequestDetail = () => {
 
           {match.status === "accepted" && !handoff && (
             <form onSubmit={handleHandoffSubmit} className="space-y-4">
-              <p className="font-display text-sm font-semibold text-foreground">Where will you collect the parcel?</p>
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setHandoffType("airport")}
-                  className={`w-full text-left p-4 rounded-lg border transition-colors ${
-                    handoffType === "airport" ? "border-gold bg-accent/10" : "border-border"
-                  }`}
-                >
-                  <p className="font-display text-sm font-semibold text-foreground">Airport handoff (standard)</p>
-                  <p className="font-body text-sm text-slate mt-2">Sender brings the package to the airport before your flight.</p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHandoffType("custom")}
-                  className={`w-full text-left p-4 rounded-lg border transition-colors ${
-                    handoffType === "custom" ? "border-gold bg-accent/10" : "border-border"
-                  }`}
-                >
-                  <p className="font-display text-sm font-semibold text-foreground">Custom location</p>
-                  <p className="font-body text-sm text-slate mt-2">Agree on a convenient time and place with the sender.</p>
-                </button>
-              </div>
-              {handoffType === "custom" && (
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="ho-time" className="font-display text-xs font-semibold text-foreground mb-1 block">Time</label>
-                    <input id="ho-time" type="datetime-local" required className={inputClasses} value={customTime} onChange={(e) => setCustomTime(e.target.value)} />
-                  </div>
-                  <div>
-                    <label htmlFor="ho-place" className="font-display text-xs font-semibold text-foreground mb-1 block">Location</label>
-                    <input id="ho-place" type="text" required className={inputClasses} placeholder="e.g. Arrival hall, Terminal 2" value={customLocation} onChange={(e) => setCustomLocation(e.target.value)} />
-                  </div>
-                </div>
-              )}
+              <p className="font-display text-sm font-semibold text-foreground">Agree the handover in the chat</p>
+              <p className="font-body text-sm text-slate">
+                Use the messages below to agree where and when you'll collect the parcel. Once you've agreed, confirm the handover.
+              </p>
               <button type="submit" disabled={busy} className="w-full bg-gradient-gold text-accent-foreground font-display font-semibold py-3 rounded-lg text-sm hover:opacity-90 transition-opacity disabled:opacity-50">
                 Confirm handoff
               </button>
@@ -364,7 +328,7 @@ const TravelerRequestDetail = () => {
               </div>
 
               <div className="bg-secondary rounded-lg p-3 mb-6 font-body text-sm text-foreground">
-                {handoff.type === "airport" ? "Airport handoff (standard)" : `${handoff.location} · ${handoff.scheduled_time ? new Date(handoff.scheduled_time).toLocaleString() : ""}`}
+                {handoff.type === "airport" ? "Airport handoff (standard)" : handoff.location === "Agreed in the chat" ? "Handover agreed in the chat" : `${handoff.location} · ${handoff.scheduled_time ? new Date(handoff.scheduled_time).toLocaleString() : ""}`}
               </div>
 
               <TravellerRecipientCard requestId={request.id} status={request.status} />
