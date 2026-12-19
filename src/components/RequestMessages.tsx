@@ -49,7 +49,7 @@ const readSeen = (requestId: string) => {
  * Sits in the corner as a button, opens into a small panel and folds away again,
  * so it never makes the page longer.
  */
-export const RequestMessages = ({ requestId, status, otherName }: { requestId: string; status: string; otherName?: string }) => {
+export const RequestMessages = ({ requestId, status, otherName, raised = false }: { requestId: string; status: string; otherName?: string; raised?: boolean }) => {
   const { user } = useAuth();
   const chatOpen = CHAT_OPEN_STATUSES.includes(status);
   const callsOpen = CALL_OPEN_STATUSES.includes(status);
@@ -67,6 +67,12 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
   const bubbleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const wasExpanded = useRef(expanded);
+  // Anything on the page can open the chat ("Open the chat" buttons on the journey steps).
+  useEffect(() => {
+    const open = () => setExpanded(true);
+    window.addEventListener("eban:open-chat", open);
+    return () => window.removeEventListener("eban:open-chat", open);
+  }, []);
   const availabilityNotified = useRef<string | null>(null);
 
   const load = useCallback(async () => {
@@ -183,7 +189,8 @@ export const RequestMessages = ({ requestId, status, otherName }: { requestId: s
   };
 
   // On phones, sit above the bottom tab bar instead of covering it.
-  const wrap = "fixed right-4 bottom-[76px] lg:bottom-4 z-40 flex flex-col items-end gap-3";
+  // On journey step pages it sits higher still, above the Back to map / Next step bar.
+  const wrap = `fixed right-4 ${raised ? "bottom-[148px] lg:bottom-[88px]" : "bottom-[76px] lg:bottom-4"} z-40 flex flex-col items-end gap-3`;
   const wrapStyle = { paddingRight: "env(safe-area-inset-right, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" };
 
   const bubble = (

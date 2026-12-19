@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
-import { Plane, ArrowLeft, ShieldCheck, Edit3, Star } from "lucide-react";
+import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ShieldCheck, Edit3, Star, Users, MessageCircle, Wallet, PackageCheck, Plane, Gift } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { SenderNav } from "@/components/SenderNav";
@@ -14,7 +14,6 @@ import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { ReportNotReceivedButton } from "@/components/ReportNotReceivedButton";
 import { PriceChangeCard } from "@/components/PriceChangeCard";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,6 +25,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { PAYMENT_METHODS, paymentReference } from "@/lib/paymentConfig";
+import { calcServiceFee, usePlatformFee } from "@/lib/fees";
+import { SENDER_DELETABLE, IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
+import { useLiveRefresh } from "@/lib/liveRefresh";
+import { SenderHandoverCard } from "@/components/HandoverCard";
+import { VerificationNudge } from "@/components/VerificationNudge";
+import { useVerification } from "@/hooks/useVerification";
+import { JourneyMap, StepPage, StepUnlocked, useJustDone, journeyStates, PriceSplit, PayMethodCard, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
 
 /** Asks once before an action that can't be undone (releasing payment, cancelling). */
 const ConfirmAction = ({
@@ -57,15 +64,6 @@ const ConfirmAction = ({
     </AlertDialogContent>
   </AlertDialog>
 );
-import { PAYMENT_METHODS, paymentReference } from "@/lib/paymentConfig";
-import { PayInstructions } from "@/components/PayInstructions";
-import { calcServiceFee, usePlatformFee } from "@/lib/fees";
-import { REQUEST_STEPS, stepIndex, SENDER_DELETABLE, IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
-import { useLiveRefresh } from "@/lib/liveRefresh";
-import { SenderHandoverCard } from "@/components/HandoverCard";
-import { VerificationNudge } from "@/components/VerificationNudge";
-import { useVerification } from "@/hooks/useVerification";
-
 
 const WITHDRAW_REASONS: Record<string, string> = {
   not_as_described: "the parcel wasn't what was described",
@@ -109,11 +107,10 @@ interface Counterparty {
 // Same list as the request form, so a saved type (e.g. "Food (packaged)") still shows as selected.
 const ITEM_TYPES = ["Documents", "Clothing", "Gifts", "Food (packaged)", "Electronics", "Cosmetics", "Other"];
 const URGENCY_LEVELS = ["standard", "priority", "urgent"] as const;
-const HANDLING_FLAGS = ["fragile", "high_value"] as const;
 
-const inputClasses = "bg-secondary/60 rounded-xl p-4 border border-border/60 font-body";
 const fieldClasses =
   "w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/20 transition-all";
+const btnLine = "w-full min-h-[52px] rounded-2xl border border-border bg-card font-body font-bold text-[15px] text-ink hover:bg-secondary disabled:opacity-50";
 
 type EditForm = {
   originCountry: string;
@@ -145,8 +142,14 @@ const toEditForm = (r: DeliveryRequest): EditForm => ({
   flags: r.special_handling_flags ?? [],
 });
 
+const ACCEPTED = ["accepted_by_traveller", "paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered", "completed"];
+const PAID_PLUS = ["paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered", "completed"];
+const COLLECTED = ["handed_to_traveller", "in_transit", "delivered", "completed"];
+const DELIVERED = ["delivered", "completed"];
+
 const SenderRequestDetail = () => {
   const { id } = useParams<{ id: string }>();
+  const [params, setParams] = useSearchParams();
   const [request, setRequest] = useState<DeliveryRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -156,7 +159,6 @@ const SenderRequestDetail = () => {
   const [counterparty, setCounterparty] = useState<Counterparty | null>(null);
   const [payment, setPayment] = useState<{ status: string; amount: number; service_fee: number } | null>(null);
   const feeSettings = usePlatformFee();
-  const [payOpen, setPayOpen] = useState(false);
   const [rejection, setRejection] = useState<{ reason: string; created_at: string } | null>(null);
   const [withdrawal, setWithdrawal] = useState<{ reason: string; note: string | null; was_paid: boolean; created_at: string } | null>(null);
   const verification = useVerification();
@@ -193,12 +195,6 @@ const SenderRequestDetail = () => {
     if (!request) return;
     setForm(toEditForm(request));
     setEditing(true);
-  };
-
-  const toggleFlag = (flag: string) => {
-    setForm((f) =>
-      f ? { ...f, flags: f.flags.includes(flag) ? f.flags.filter((x) => x !== flag) : [...f.flags, flag] } : f
-    );
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -248,10 +244,8 @@ const SenderRequestDetail = () => {
     load();
   };
 
-  const reportPayment = async () => {
-    await run(() => supabase.rpc("report_payment_sent", { p_request_id: request!.id }), "Thanks! EBAN will confirm your payment shortly.");
-    setPayOpen(false);
-  };
+  const reportPayment = () =>
+    run(() => supabase.rpc("report_payment_sent", { p_request_id: request!.id }), "Thanks! EBAN will confirm your payment shortly.");
   const confirmReceipt = () =>
     run(() => supabase.rpc("confirm_receipt", { p_request_id: request!.id }), "Thanks! The traveler has been paid.");
   const cancelRequest = () =>
@@ -264,6 +258,42 @@ const SenderRequestDetail = () => {
     if (!data || data.length === 0) return "Nothing was deleted. You may not have permission.";
     navigate("/sender/requests");
     return null;
+  };
+
+  // ----- The journey -----
+  const s = request?.status ?? "";
+  const tName = counterparty?.first_name ?? "the traveler";
+  const TName = counterparty?.first_name ?? "Your traveler";
+  const price = request ? request.agreed_price ?? request.offered_price : null;
+  const serviceFee = price != null ? calcServiceFee(price, feeSettings) : 0;
+  const total = price != null ? Number(price) + serviceFee : null;
+  const feeNote = `${feeSettings.percent}%, at least ${money(feeSettings.minimum)}`;
+
+  const steps: JourneyStep[] = [
+    {
+      key: "book",
+      title: "Book a traveler",
+      sub: s === "submitted" ? "Pick a trip" : s === "matched" ? `Waiting for ${tName}` : counterparty ? `${counterparty.first_name} accepted` : "Pick a trip",
+      done: ACCEPTED.includes(s),
+      icon: Users,
+    },
+    { key: "agree", title: `Agree with ${TName}`, sub: `Price: ${money(total)}`, done: !!payment || PAID_PLUS.includes(s), soft: true, icon: MessageCircle },
+    { key: "pay", title: "Pay for your parcel", sub: payment?.status === "pending" ? "EBAN is checking it" : "EBAN holds the money", done: PAID_PLUS.includes(s), icon: Wallet },
+    { key: "handover", title: "Hand over the parcel", sub: "Meet where you agreed", done: COLLECTED.includes(s), icon: PackageCheck },
+    { key: "flight", title: "In flight", sub: "Follow it to the door", done: DELIVERED.includes(s), icon: Plane },
+    { key: "arrived", title: "It arrived", sub: "Confirm and you're done", done: s === "completed", icon: Gift, finish: true },
+  ];
+  const { states } = journeyStates(steps);
+  const stepParam = params.get("step");
+  const openIdx = stepParam ? Math.max(0, steps.findIndex((x) => x.key === stepParam)) : -1;
+  const viewing = openIdx >= 0 && states[openIdx] !== "locked" ? openIdx : -1;
+  const [justDone, clearJustDone] = useJustDone(viewing >= 0 ? steps[viewing].key : null, viewing >= 0 ? steps[viewing].done : false);
+
+  const goTo = (i: number | null) => {
+    clearJustDone();
+    setEditing(false);
+    setParams(i == null ? {} : { step: steps[i].key });
+    window.scrollTo(0, 0);
   };
 
   if (loading) {
@@ -295,346 +325,176 @@ const SenderRequestDetail = () => {
   const isCancelled = request.status === "cancelled";
   const isDisputed = request.status === "disputed";
   const canEdit = request.status === "submitted";
-  const currentIdx = stepIndex(request.status);
-  const price = request.agreed_price ?? request.offered_price;
-  const serviceFee = price != null ? calcServiceFee(price, feeSettings) : 0;
-  const total = price != null ? Number(price) + serviceFee : null;
   const hasTraveler = !!request.matched_traveller_id && !isCancelled && request.status !== "submitted";
   const payBy = request.matched_at
     ? new Date(new Date(request.matched_at).getTime() + 48 * 3600 * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
     : null;
   const canPay = verification.submitted || verification.verified;
 
-  return (
-    <div className="min-h-screen bg-background">
-      <SenderNav />
+  const chat = hasTraveler ? <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} raised={viewing >= 0} /> : null;
 
-      <div className="container mx-auto px-6 py-10 max-w-3xl">
-        <Link to="/sender/requests" className="inline-flex items-center gap-1.5 font-body text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors mb-6">
-          <ArrowLeft className="w-4 h-4" /> Back to My Requests
-        </Link>
+  const confirmButton = (label: string, className: string) => (
+    <ConfirmAction
+      title="Has the recipient got the parcel?"
+      body={`Only confirm once the person receiving it has the parcel and has checked it. ${TName} is paid straight away and this can't be undone.`}
+      confirmLabel="Yes, it arrived"
+      keepLabel="Not yet"
+      onConfirm={confirmReceipt}
+      trigger={
+        <button type="button" disabled={acting} className={className}>
+          {acting ? "Confirming..." : label}
+        </button>
+      }
+    />
+  );
 
-        {/* Flight-Style Route Card */}
-        <div className="bg-charcoal text-white rounded-2xl p-5 sm:p-8 mb-8 border border-gold/20 shadow-2xl relative overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-white/10 mb-6">
-            <div>
-              <span className="font-body text-[10px] uppercase tracking-widest text-gold-light">Tracking Reference</span>
-              <p className="font-mono text-sm font-bold text-white uppercase">{request.id.slice(0, 13)}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {canEdit && !editing && (
-                <button
-                  onClick={startEditing}
-                  className="inline-flex items-center gap-1.5 min-h-11 bg-gold/10 hover:bg-gold/20 text-gold-light border border-gold/30 px-4 rounded-xl font-body text-xs font-semibold transition-all"
-                >
-                  <Edit3 className="w-3.5 h-3.5" aria-hidden /> Edit request
-                </button>
-              )}
+  const travelerCard = hasTraveler && counterparty && counterparty.counterparty_role === "traveller" && (
+    <div className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between gap-4 font-body">
+      <div>
+        <p className="text-xs text-muted-foreground">Your traveler</p>
+        <p className="font-display text-lg text-ink">{counterparty.first_name}</p>
+        <ProfileLink requestId={request.id} name={counterparty.first_name} />
+        <div className="mt-2"><CallButton requestId={request.id} status={request.status} name={counterparty.first_name} /></div>
+      </div>
+      <div className="text-right text-xs text-muted-foreground">
+        <p className="flex items-center justify-end gap-1">
+          <Star className="w-3.5 h-3.5 text-gold" /> {Number(counterparty.rating ?? 0).toFixed(1)} · {counterparty.total_deliveries ?? 0} deliveries
+        </p>
+        <p className="flex items-center justify-end gap-1 mt-1">
+          <ShieldCheck className={`w-3.5 h-3.5 ${counterparty.verified ? "text-emerald-600" : "text-amber-500"}`} />
+          {counterparty.verified ? "ID verified" : "ID not verified"}
+        </p>
+      </div>
+    </div>
+  );
+
+  const split = <PriceSplit view="sender" price={price} fee={serviceFee} feeNote={feeNote} travelerName={counterparty?.first_name} />;
+  const reportIssue = IN_FLIGHT.includes(request.status) && (
+    <div className="text-center pt-2"><ReportIssueButton requestId={request.id} onDone={load} /></div>
+  );
+
+  // ----- The map -----
+  if (viewing < 0) {
+    const banner = isCancelled ? (
+      <div className="rounded-2xl bg-[#1C222E] border border-[#3A4150] p-4 font-body text-sm">
+        <p className="font-semibold">This request was cancelled</p>
+        <p className="text-[#B9B2A4] mt-1">
+          {withdrawal ? <>Your traveler stepped back: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}. {withdrawal.was_paid ? "EBAN will send your payment back." : ""} </> : null}
+          Post a new request if you still want to send it.
+        </p>
+        <Link to="/sender/new-request" className="inline-flex items-center mt-3 min-h-11 px-5 rounded-xl bg-gold text-ink font-bold">Post a new request</Link>
+      </div>
+    ) : isDisputed ? (
+      <div className="rounded-2xl bg-[#3A1512] border border-[#B3261E] p-4 font-body text-sm">Dispute open. EBAN keeps holding your payment while the team reviews what happened.</div>
+    ) : withdrawal && request.status === "submitted" ? (
+      <div className="rounded-2xl bg-[#3A2A0C] border border-gold p-4 font-body text-sm">
+        Your traveler stepped back: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}.{" "}
+        {withdrawal.was_paid ? "EBAN will send your payment back." : "Your request is back on the board."}
+      </div>
+    ) : null;
+    return (
+      <div className="min-h-screen bg-ink">
+        <SenderNav />
+        <JourneyMap
+          backTo="/sender/requests"
+          backLabel="Back to your requests"
+          title={request.item_type}
+          subtitle={`${request.weight_kg} kg · ${request.origin_city} → ${request.destination_city}${counterparty ? ` · with ${counterparty.first_name}` : ""}`}
+          banner={banner}
+          steps={steps}
+          onOpen={(i) => goTo(i)}
+          footer={
+            <>
               {["matched", "accepted_by_traveller"].includes(request.status) && (
                 <ConfirmAction
                   title="Cancel this request?"
-                  body={`${counterparty?.first_name ?? "The traveler"} will no longer carry it, and the space on their trip goes back to them.${payment ? " You've reported a payment, so message the EBAN team about it." : " You haven't paid anything yet."}`}
+                  body={`${TName} will no longer carry it, and the space on their trip goes back to them.${payment ? " You've reported a payment, so message the EBAN team about it." : " You haven't paid anything yet."}`}
                   confirmLabel="Cancel request"
                   keepLabel="Keep request"
                   onConfirm={cancelRequest}
                   trigger={
-                    <button
-                      disabled={acting}
-                      className="inline-flex items-center gap-1.5 min-h-11 border border-white/20 text-white/80 hover:bg-white/10 px-4 rounded-xl font-body text-xs font-semibold transition-all disabled:opacity-50"
-                    >
+                    <button disabled={acting} className="min-h-11 px-4 rounded-xl border border-[#3A4150] text-[#B9B2A4] font-body text-sm font-semibold hover:bg-white/5 disabled:opacity-50">
                       Cancel request
                     </button>
                   }
                 />
               )}
-              {SENDER_DELETABLE.includes(request.status) && (
-                <DeleteButton
-                  label="Delete"
-                  title="Delete this request?"
-                  description="This request will be permanently removed. Space reserved on a traveler's trip goes back to them. This can't be undone."
-                  onConfirm={deleteRequest}
-                />
-              )}
-            </div>
-          </div>
+              {IN_FLIGHT.includes(request.status) && <div className="[&_button]:text-[#B9B2A4]"><ReportIssueButton requestId={request.id} onDone={load} /></div>}
+            </>
+          }
+        />
+        {chat}
+      </div>
+    );
+  }
 
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <span className="font-mono text-3xl font-bold text-white">{request.origin_city.slice(0, 3).toUpperCase()}</span>
-              <p className="font-body text-xs text-gray-300">{request.origin_city}</p>
-              <p className="font-body text-[10px] text-gray-400 uppercase">{request.origin_country}</p>
-            </div>
+  // ----- One step -----
+  const step = steps[viewing];
+  const next = viewing + 1 < steps.length ? viewing + 1 : null;
+  const nextOpen = next != null && states[next] !== "locked";
+  const common = {
+    index: viewing,
+    total: steps.length,
+    onMap: () => goTo(null),
+    onNext: next != null ? () => goTo(next) : undefined,
+    nextOpen,
+  };
 
-            <div className="flex-1 flex flex-col items-center px-4">
-              <div className="w-full flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-gold" />
-                <div className="h-px bg-gold/40 flex-1 relative flex items-center justify-center">
-                  <Plane className="w-5 h-5 text-gold absolute -top-2.5" />
-                </div>
-                <span className="w-2 h-2 rounded-full bg-gold" />
-              </div>
-              <span className="font-body text-[10px] uppercase tracking-widest text-gold-light mt-2 font-medium">P2P Delivery Route</span>
-            </div>
-
-            <div className="text-right">
-              <span className="font-mono text-3xl font-bold text-white">{request.destination_city.slice(0, 3).toUpperCase()}</span>
-              <p className="font-body text-xs text-gray-300">{request.destination_city}</p>
-              <p className="font-body text-[10px] text-gray-400 uppercase">{request.destination_country}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Status Tracker Line */}
-        {!isCancelled && !isDisputed && (
-          <div className="bg-card rounded-2xl border border-border/80 p-8 mb-8">
-            <h3 className="font-display text-xl font-medium text-foreground mb-6">Delivery progress</h3>
-            <div className="flex items-center justify-between relative overflow-x-auto pb-4">
-              {REQUEST_STEPS.map((step, idx) => {
-                const done = idx <= currentIdx;
-                const isCurrent = idx === currentIdx;
-                return (
-                  <div key={step.key} className="flex-1 text-center min-w-[70px]">
-                    <div
-                      className={`w-7 h-7 rounded-full mx-auto mb-2 flex items-center justify-center font-body text-xs font-semibold transition-all ${
-                        done
-                          ? "bg-gradient-gold text-accent-foreground"
-                          : "bg-muted text-muted-foreground border border-border"
-                      } ${isCurrent ? "ring-4 ring-gold/20 scale-110" : ""}`}
-                    >
-                      {done ? "✓" : idx + 1}
-                    </div>
-                    <p className={`font-body text-[11px] leading-tight ${done ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
-                      {step.label}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Status banners */}
-        {withdrawal && ["submitted", "cancelled"].includes(request.status) && (
-          <div role="status" className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-6 mb-8">
-            <h4 className="font-display text-lg font-semibold text-foreground">Your traveler stepped back</h4>
-            <p className="font-body text-sm text-slate mt-2">
-              Reason: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}
-              {withdrawal.note ? <> · "{withdrawal.note}"</> : null}.{" "}
-              {withdrawal.was_paid
-                ? "EBAN will send your payment back. You'll get a notification when the refund is sent."
-                : "Your request is back on the board, so other travelers can take it."}
-            </p>
-          </div>
-        )}
-
-        {request.status === "submitted" && (
-          <div className="bg-gold/10 border border-gold/30 rounded-2xl p-6 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h4 className="font-display text-lg font-semibold text-foreground">Your request is on the open board</h4>
-              <p className="font-body text-sm text-slate mt-2">Travelers on your route can claim it. You can also pick a traveler yourself.</p>
-            </div>
-            <Link to="/sender/trips" className="bg-earth text-gold-light font-body font-semibold text-xs py-3 px-6 rounded-xl hover:opacity-90 whitespace-nowrap">
-              Browse trips
-            </Link>
-          </div>
-        )}
-
-        {request.status === "matched" && (
-          <div className="bg-blue-500/10 border border-blue-500/30 rounded-2xl p-6 mb-8">
-            <h4 className="font-display text-lg font-semibold text-foreground">Waiting for {counterparty?.first_name ?? "the traveler"} to accept</h4>
-            <p className="font-body text-sm text-slate mt-2">Nothing to do yet. Once they accept, you'll be asked to pay here. EBAN holds the money until the parcel arrives.</p>
-          </div>
-        )}
-
-        {request.status === "accepted_by_traveller" && payment?.status === "pending" && (
-          <div className="bg-gold/10 border border-gold/30 rounded-2xl p-6 mb-8">
-            <h4 className="font-display text-lg font-semibold text-foreground">Payment reported. Waiting for EBAN to confirm it arrived.</h4>
-            <p className="font-body text-sm text-slate mt-2">
-              Reference <span className="font-mono font-semibold text-foreground">{paymentReference(request.id)}</span> · {money(payment.amount)}. Once confirmed, the traveler can collect your item.
-            </p>
-          </div>
-        )}
-
-        {request.status === "accepted_by_traveller" && !payment && rejection && (
-          <div role="alert" className="bg-destructive/10 border border-destructive/30 rounded-2xl p-6 mb-4">
-            <h4 className="font-display text-lg font-semibold text-destructive">We couldn't confirm your last payment</h4>
-            <p className="font-body text-sm text-foreground mt-2">{rejection.reason}</p>
-            <p className="font-body text-sm text-slate mt-2">Check the amount and reference, then pay or send your proof again below.</p>
-          </div>
-        )}
-
-        {request.status === "accepted_by_traveller" && !payment && (
-          <div className="bg-blue-500/10 border border-blue-500/30 rounded-2xl p-6 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h4 className="font-display text-lg font-semibold text-foreground">
-                {counterparty?.first_name ?? "The traveler"} accepted. Pay to lock it in.
-              </h4>
-              <p className="font-body text-sm text-slate mt-2">
-                EBAN holds your payment and only releases it to the traveler after you confirm you received the item. Chat and the handover contact unlock once payment is confirmed.
-              </p>
-              <p className="font-body text-sm text-foreground mt-2">
-                {payBy ? <>Pay by <strong>{payBy}</strong>, or the match is released.</> : "Unpaid matches are released after 48 hours."}
-              </p>
-            </div>
-            <button
-              onClick={() => setPayOpen(true)}
-              className="min-h-11 bg-gradient-gold text-accent-foreground font-body font-semibold text-sm px-6 rounded-xl hover:opacity-90 whitespace-nowrap"
-            >
-              {`Pay ${money(total)}`}
-            </button>
-          </div>
-        )}
-
-        {["paid", "dropped_off", "handed_to_traveller", "in_transit"].includes(request.status) && (
-          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-6 mb-8">
-            <h4 className="font-display text-lg font-semibold text-emerald-700">{money(payment?.amount ?? price)} is held by EBAN</h4>
-            <p className="font-body text-sm text-slate mt-2">
-              It stays safe until you confirm receipt. Agree the handover with the traveler in Messages below.
-            </p>
-            {["handed_to_traveller", "in_transit"].includes(request.status) && (
-              <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
-                <p className="font-body text-sm text-slate flex-1">Has the recipient already got it? You can confirm now and pay the traveler.</p>
-                <ConfirmAction
-                  title="Has the recipient got the parcel?"
-                  body={`Only confirm once the person receiving it has the parcel and has checked it. ${counterparty?.first_name ?? "The traveler"} is paid straight away and this can't be undone.`}
-                  confirmLabel="Yes, it arrived"
-                  keepLabel="Not yet"
-                  onConfirm={confirmReceipt}
-                  trigger={
-                    <button
-                      disabled={acting}
-                      className="min-h-11 border border-emerald-600 text-emerald-700 font-body font-semibold text-xs px-5 rounded-xl hover:bg-emerald-600/10 disabled:opacity-50 whitespace-nowrap"
-                    >
-                      {acting ? "Confirming..." : "Confirm receipt"}
-                    </button>
-                  }
-                />
-              </div>
-            )}
-          </div>
-        )}
-
-        {!isCancelled && <SenderHandoverCard requestId={request.id} status={request.status} />}
-
-        {request.status === "delivered" && (
-          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-6 mb-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-            <div>
-              <h4 className="font-display text-lg font-semibold text-emerald-700">The traveler says it's delivered</h4>
-              <p className="font-body text-sm text-slate mt-2">
-                Check the item. Confirming releases {money(price)} to the traveler. If it hasn't arrived, tell us and EBAN keeps holding your payment while we look into it.
-              </p>
-              {autoReleaseDate(request.delivered_at) && (
-                <p className="font-body text-xs text-slate mt-2">
-                  If you do nothing, the payment is released automatically on <strong className="text-ink">{autoReleaseDate(request.delivered_at)}</strong>.
-                </p>
-              )}
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
-              <ReportNotReceivedButton requestId={request.id} onDone={load} />
-              <ConfirmAction
-                title="Has the recipient got the parcel?"
-                body={`Only confirm once the person receiving it has the parcel and has checked it. ${counterparty?.first_name ?? "The traveler"} is paid straight away and this can't be undone.`}
-                confirmLabel="Yes, it arrived"
-                keepLabel="Not yet"
-                onConfirm={confirmReceipt}
-                trigger={
-                  <button
-                    disabled={acting}
-                    className="min-h-11 bg-emerald-600 text-white font-body font-bold text-xs uppercase tracking-wider px-6 rounded-xl hover:bg-emerald-700 transition-all shadow-sm disabled:opacity-50 whitespace-nowrap"
-                  >
-                    {acting ? "Confirming..." : "It arrived: pay the traveler"}
-                  </button>
-                }
-              />
-            </div>
-          </div>
-        )}
-
-        {isDisputed && (
-          <div className="bg-destructive/10 border border-destructive/30 rounded-2xl p-6 mb-8">
-            <h4 className="font-display text-lg font-semibold text-destructive">Dispute open</h4>
-            <p className="font-body text-sm text-slate mt-2">EBAN keeps holding your payment while the team reviews what happened. Use Messages below to add anything that helps.</p>
-          </div>
-        )}
-
-        {isCancelled && (
-          <div className="bg-secondary/60 border border-border rounded-2xl p-6 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h4 className="font-display text-lg font-semibold text-foreground">This request was cancelled</h4>
-              <p className="font-body text-sm text-slate mt-2">No traveler will carry it. Post a new request if you still want to send it.</p>
-            </div>
-            <Link to="/sender/new-request" className="min-h-11 inline-flex items-center bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 rounded-xl hover:opacity-90 whitespace-nowrap">
-              Post a new request
-            </Link>
-          </div>
-        )}
-
-        {request.status === "completed" && (
-          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-6 mb-8">
-            <h4 className="font-display text-lg font-semibold text-emerald-700">Delivered and done</h4>
-            <p className="font-body text-sm text-slate mt-2">
-              {counterparty?.first_name ?? "The traveler"} has been paid.{counterparty && counterparty.my_rating == null ? " Leave a rating below to help other senders." : ""}
-            </p>
-          </div>
-        )}
-
-        {hasTraveler && counterparty && counterparty.counterparty_role === "traveller" && (
-          <div className="bg-card rounded-2xl border border-border/80 p-5 mb-8 flex items-center justify-between gap-4">
-            <div>
-              <p className="font-body text-[10px] uppercase font-semibold text-muted-foreground">Your traveler</p>
-              <p className="font-display text-lg font-semibold text-foreground">{counterparty.first_name}</p>
-              <ProfileLink requestId={request.id} name={counterparty.first_name} />
-              <div className="mt-3"><CallButton requestId={request.id} status={request.status} name={counterparty.first_name} /></div>
-            </div>
-            <div className="text-right font-body text-xs text-muted-foreground">
-              <p className="flex items-center justify-end gap-1">
-                <Star className="w-3.5 h-3.5 text-gold" /> {Number(counterparty.rating ?? 0).toFixed(1)} &middot; {counterparty.total_deliveries ?? 0} deliveries
-              </p>
-              <p className="flex items-center justify-end gap-1 mt-1">
-                <ShieldCheck className={`w-3.5 h-3.5 ${counterparty.verified ? "text-emerald-600" : "text-amber-500"}`} />
-                {counterparty.verified ? "ID verified" : "ID not verified"}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {hasTraveler && <PriceChangeCard requestId={request.id} role="sender" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />}
-
-        {/* Package Specifications Container */}
-        <div className="bg-card rounded-2xl border border-border/80 p-8">
+  let page: React.ReactNode;
+  switch (step.key) {
+    case "book":
+      page = (
+        <StepPage
+          {...common}
+          title="Book a traveler"
+          intro={
+            request.status === "submitted" ? (
+              <>Your request is on the open board. Travelers on your route can claim it, or pick one yourself.</>
+            ) : request.status === "matched" ? (
+              <>Waiting for {tName} to accept. Nothing to do yet: we'll tell you the moment they do.</>
+            ) : (
+              <>{TName} accepted your parcel.</>
+            )
+          }
+          primary={
+            request.status === "submitted" ? (
+              <Link to="/sender/trips" className="flex-1 min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink inline-flex items-center justify-center">
+                Browse trips
+              </Link>
+            ) : undefined
+          }
+        >
+          {travelerCard}
           {editing && form ? (
-            <form onSubmit={handleSave} className="space-y-5">
-              <h3 className="font-display text-2xl font-normal text-foreground">Edit Package Details</h3>
-
-              <div className="grid sm:grid-cols-2 gap-4">
+            <form onSubmit={handleSave} className="space-y-4 rounded-2xl border border-border bg-card p-4">
+              <p className="font-display text-xl text-ink">Edit your parcel</p>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="ed-originCountry" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Origin Country</label>
-                  <input id="ed-originCountry" required className={fieldClasses} value={form.originCountry} onChange={(e) => setForm({ ...form, originCountry: e.target.value })} />
-                </div>
-                <div>
-                  <label htmlFor="ed-originCity" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Origin City</label>
+                  <label htmlFor="ed-originCity" className="font-body text-xs font-semibold text-ink mb-1 block">From (city)</label>
                   <input id="ed-originCity" required className={fieldClasses} value={form.originCity} onChange={(e) => setForm({ ...form, originCity: e.target.value })} />
                 </div>
                 <div>
-                  <label htmlFor="ed-destinationCountry" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Destination Country</label>
-                  <input id="ed-destinationCountry" required className={fieldClasses} value={form.destinationCountry} onChange={(e) => setForm({ ...form, destinationCountry: e.target.value })} />
+                  <label htmlFor="ed-originCountry" className="font-body text-xs font-semibold text-ink mb-1 block">Country</label>
+                  <input id="ed-originCountry" required className={fieldClasses} value={form.originCountry} onChange={(e) => setForm({ ...form, originCountry: e.target.value })} />
                 </div>
                 <div>
-                  <label htmlFor="ed-destinationCity" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Destination City</label>
+                  <label htmlFor="ed-destinationCity" className="font-body text-xs font-semibold text-ink mb-1 block">To (city)</label>
                   <input id="ed-destinationCity" required className={fieldClasses} value={form.destinationCity} onChange={(e) => setForm({ ...form, destinationCity: e.target.value })} />
                 </div>
+                <div>
+                  <label htmlFor="ed-destinationCountry" className="font-body text-xs font-semibold text-ink mb-1 block">Country</label>
+                  <input id="ed-destinationCountry" required className={fieldClasses} value={form.destinationCountry} onChange={(e) => setForm({ ...form, destinationCountry: e.target.value })} />
+                </div>
               </div>
-
               <div>
-                <label className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Item Type</label>
+                <p className="font-body text-xs font-semibold text-ink mb-1">Item type</p>
                 <div className="flex flex-wrap gap-2">
                   {ITEM_TYPES.map((type) => (
                     <button
                       key={type}
                       type="button"
-                      className={`px-3.5 py-1.5 rounded-xl font-body text-xs font-semibold border transition-all ${
-                        form.itemType === type ? "bg-gradient-gold text-accent-foreground border-transparent" : "bg-card border-border text-muted-foreground hover:border-gold/50"
-                      }`}
+                      aria-pressed={form.itemType === type}
+                      className={`min-h-9 px-3.5 rounded-xl font-body text-xs font-semibold border ${form.itemType === type ? "bg-gold text-ink border-transparent" : "bg-card border-border text-muted-foreground"}`}
                       onClick={() => setForm({ ...form, itemType: type })}
                     >
                       {type}
@@ -642,170 +502,219 @@ const SenderRequestDetail = () => {
                   ))}
                 </div>
               </div>
-
               <div>
-                <label htmlFor="ed-desc" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Item Description</label>
-                <textarea id="ed-desc"
-                  required
-                  rows={3}
-                  className={`${fieldClasses} resize-none`}
-                  value={form.itemDescription}
-                  onChange={(e) => setForm({ ...form, itemDescription: e.target.value })}
-                />
+                <label htmlFor="ed-desc" className="font-body text-xs font-semibold text-ink mb-1 block">What's inside</label>
+                <textarea id="ed-desc" required rows={3} className={`${fieldClasses} resize-none`} value={form.itemDescription} onChange={(e) => setForm({ ...form, itemDescription: e.target.value })} />
               </div>
-
-              <div className="grid sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="ed-kg" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Weight (kg)</label>
+                  <label htmlFor="ed-kg" className="font-body text-xs font-semibold text-ink mb-1 block">Weight (kg)</label>
                   <input id="ed-kg" type="number" step="0.1" min="0" required className={fieldClasses} value={form.weightKg} onChange={(e) => setForm({ ...form, weightKg: e.target.value })} />
                 </div>
                 <div>
-                  <label htmlFor="ed-val" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Declared Value (USD $)</label>
+                  <label htmlFor="ed-val" className="font-body text-xs font-semibold text-ink mb-1 block">Value (USD)</label>
                   <input id="ed-val" type="number" step="1" min="0" required className={fieldClasses} value={form.itemValue} onChange={(e) => setForm({ ...form, itemValue: e.target.value })} />
                 </div>
               </div>
-
               <div>
-                <label htmlFor="ed-offer" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Price you offer the traveler (USD $)</label>
-                <input id="ed-offer" type="number" step="0.5" min="0" className={fieldClasses} placeholder="Leave empty to accept the traveler's price per kg. EBAN's service fee is added when you pay." value={form.offeredPrice} onChange={(e) => setForm({ ...form, offeredPrice: e.target.value })} />
+                <label htmlFor="ed-offer" className="font-body text-xs font-semibold text-ink mb-1 block">Price you offer the traveler (USD)</label>
+                <input id="ed-offer" type="number" step="0.5" min="0" className={fieldClasses} placeholder="Empty: use the traveler's price per kg" value={form.offeredPrice} onChange={(e) => setForm({ ...form, offeredPrice: e.target.value })} />
+                <p className="font-body text-xs text-muted-foreground mt-1">EBAN's fee is added when you pay.</p>
               </div>
-
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setEditing(false)}
-                  disabled={saving}
-                  className="flex-1 border border-border text-foreground font-body font-semibold py-3.5 rounded-xl text-xs uppercase tracking-wider hover:bg-secondary transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex-1 bg-gradient-gold text-accent-foreground font-body font-semibold py-3.5 rounded-xl text-xs hover:opacity-90 transition-all"
-                >
-                  {saving ? "Saving Changes..." : "Save Changes"}
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setEditing(false)} disabled={saving} className={btnLine}>Cancel</button>
+                <button type="submit" disabled={saving} className="w-full min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink disabled:opacity-50">
+                  {saving ? "Saving..." : "Save changes"}
                 </button>
               </div>
             </form>
           ) : (
-            <div>
-              <h3 className="font-display text-2xl font-normal text-foreground mb-6">Item details</h3>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-                <div className={inputClasses}>
-                  <span className="font-body text-[10px] uppercase font-semibold text-muted-foreground block mb-1">Category</span>
-                  <span className="font-body text-sm font-semibold text-foreground">{request.item_type}</span>
-                </div>
-                <div className={inputClasses}>
-                  <span className="font-body text-[10px] uppercase font-semibold text-muted-foreground block mb-1">Weight</span>
-                  <span className="font-body text-sm font-semibold text-foreground">{request.weight_kg} kg</span>
-                </div>
-                <div className={inputClasses}>
-                  <span className="font-body text-[10px] uppercase font-semibold text-muted-foreground block mb-1">Declared Value</span>
-                  <span className="font-body text-sm font-semibold text-foreground">${request.item_value} USD</span>
-                </div>
-                <div className={inputClasses}>
-                  <span className="font-body text-[10px] uppercase font-semibold text-muted-foreground block mb-1">Needed by</span>
-                  <span className="font-body text-sm font-semibold text-foreground">
-                    {request.preferred_date ? new Date(request.preferred_date).toLocaleDateString() : "Flexible"}
-                  </span>
-                </div>
+            <div className="rounded-2xl border border-border bg-card p-4 font-body">
+              <div className="grid grid-cols-2 gap-3">
+                <div><p className="text-xs text-muted-foreground">Item</p><p className="text-sm font-semibold text-ink">{request.item_type}</p></div>
+                <div><p className="text-xs text-muted-foreground">Weight</p><p className="text-sm font-semibold text-ink">{request.weight_kg} kg</p></div>
+                <div><p className="text-xs text-muted-foreground">Declared value</p><p className="text-sm font-semibold text-ink">${request.item_value}</p></div>
+                <div><p className="text-xs text-muted-foreground">Needed by</p><p className="text-sm font-semibold text-ink">{request.preferred_date ? new Date(request.preferred_date).toLocaleDateString() : "Flexible"}</p></div>
               </div>
-
               {request.item_description && (
-                <div className="mb-6 bg-secondary/30 p-4 rounded-xl border border-border/60">
-                  <span className="font-body text-xs font-semibold uppercase text-muted-foreground block mb-1">Item Description</span>
-                  <p className="font-body text-sm text-foreground leading-relaxed">{request.item_description}</p>
+                <div className="mt-3 pt-3 border-t border-border">
+                  <p className="text-xs text-muted-foreground mb-1">What's inside</p>
+                  <p className="text-sm text-ink">{request.item_description}</p>
                 </div>
               )}
-
-              {request.special_handling_flags?.length > 0 && (
-                <div className="mb-6">
-                  <span className="font-body text-xs font-semibold uppercase text-muted-foreground block mb-2">Special Handling Instructions</span>
-                  <div className="flex flex-wrap gap-2">
-                    {request.special_handling_flags.map((flag) => (
-                      <span key={flag} className="px-3 py-1 rounded-xl text-xs font-body font-semibold bg-earth text-gold-light border border-gold/30 capitalize">
-                        + {flag.replace("_", " ")}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="bg-gold/10 border border-gold/20 text-gold-dark rounded-xl p-4 font-body text-xs flex items-center gap-3">
-                <ShieldCheck className="w-5 h-5 text-gold shrink-0" />
-                <span>EBAN is a marketplace: you and the traveler are responsible for the item and its handover. EBAN holds your payment and only pays the traveler when you confirm it arrived, or automatically 72 hours after delivery unless you report a problem.</span>
-              </div>
               {price != null && (
-                <p className="font-body text-xs text-muted-foreground mt-4">
-                  Total: <strong className="text-foreground">{money(total)}</strong>, including EBAN's service fee
-                  {request.agreed_price == null && " (based on your offer; the traveler confirms when they claim it)"}
+                <p className="text-xs text-muted-foreground mt-3">
+                  Total {money(total)} with EBAN's fee{request.agreed_price == null && " (based on your offer; the traveler confirms when they claim it)"}.
                 </p>
               )}
-            </div>
-          )}
-        </div>
-
-        {hasTraveler && (
-          <div className="mt-8 space-y-6">
-            <EvidenceGallery requestId={request.id} refreshKey={request.status} />
-            <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} />
-            {request.status === "completed" && (
-              <RateCounterparty
-                requestId={request.id}
-                existingRating={counterparty?.my_rating ?? null}
-                who={counterparty?.first_name ?? "the traveler"}
-                onDone={load}
-              />
-            )}
-            {IN_FLIGHT.includes(request.status) && (
-              <div className="text-center">
-                <ReportIssueButton requestId={request.id} onDone={load} />
+              <div className="flex flex-wrap gap-2 mt-3">
+                {canEdit && (
+                  <button type="button" onClick={startEditing} className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-xl border border-border font-semibold text-sm text-ink hover:bg-secondary">
+                    <Edit3 className="w-4 h-4" aria-hidden /> Edit
+                  </button>
+                )}
+                {SENDER_DELETABLE.includes(request.status) && (
+                  <DeleteButton
+                    label="Delete"
+                    title="Delete this request?"
+                    description="This request will be permanently removed. Space reserved on a traveler's trip goes back to them. This can't be undone."
+                    onConfirm={deleteRequest}
+                  />
+                )}
               </div>
-            )}
-          </div>
-        )}
-      </div>
-      <Dialog open={payOpen} onOpenChange={setPayOpen}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="font-display">Pay {money(total)}</DialogTitle>
-            <DialogDescription>Send the money to EBAN, then tell us you've sent it. EBAN holds it until you confirm delivery.</DialogDescription>
-          </DialogHeader>
-          {!canPay ? (
-            <div className="space-y-3 font-body text-sm">
-              <p className="text-foreground">Before you pay, finish your ID and face check. It protects you and the traveler.</p>
-              <VerificationNudge compact why="so you can pay and hand over your parcel" />
             </div>
-          ) : (
-          <div className="space-y-4 font-body text-sm">
-            <div className="rounded-xl border border-border p-4">
-              <div className="flex justify-between font-semibold"><span>Total to send</span><span>{money(total)}</span></div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Price includes EBAN's service fee.
-                {serviceFee > 0 && price != null && serviceFee > Math.round(Number(price) * feeSettings.percent) / 100 && ` Small parcels have a ${money(feeSettings.minimum)} minimum.`}
-              </p>
-            </div>
-            {request && <PayInstructions total={total} reference={paymentReference(request.id)} />}
-            {request && PAYMENT_METHODS.some((m) => m.details.length > 0) && (
-              <EvidencePicker
-                requestId={request.id}
-                kind="payment_proof"
-                title="Proof of payment"
-                hint="A screenshot of the mobile money or bank confirmation showing the amount, date and reference. Only you and the EBAN team can see it. EBAN checks it against the money received and you'll get a notification when it's confirmed."
-                buttonLabel={acting ? "Saving..." : "Send proof and confirm I've paid"}
-                withNote
-                onUploaded={reportPayment}
-              />
-            )}
-          </div>
           )}
-        </DialogContent>
-      </Dialog>
+        </StepPage>
+      );
+      break;
+    case "agree":
+      page = (
+        <StepPage {...common} title={`Agree with ${TName}`} intro={<>Talk about the parcel. If {tName} changes the price, you'll see it here to accept before you pay.</>}>
+          {split}
+          <PriceChangeCard requestId={request.id} role="sender" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />
+          {travelerCard}
+          <OpenChatButton name={counterparty?.first_name} />
+        </StepPage>
+      );
+      break;
+    case "pay": {
+      const reported = payment?.status === "pending" && !step.done;
+      const methodsReady = PAYMENT_METHODS.some((m) => m.details.length > 0);
+      page = (
+        <StepPage
+          {...common}
+          title="Pay for your parcel"
+          intro={
+            step.done ? (
+              <>Payment confirmed. EBAN is holding {money(payment?.amount ?? total)} and only pays {tName} after you confirm it arrived.</>
+            ) : reported ? (
+              <>Thanks! EBAN is checking your payment. You'll get a notification when it's confirmed.</>
+            ) : (
+              <>EBAN holds your money and only pays {tName} after you confirm it arrived.</>
+            )
+          }
+        >
+          {reported && (
+            <Note tone="gold" title="Payment reported">
+              Reference <span className="font-mono font-semibold text-ink">{paymentReference(request.id)}</span> · {money(payment!.amount)}. Once confirmed, {tName} can collect your parcel.
+            </Note>
+          )}
+          {!step.done && !payment && rejection && (
+            <Note tone="red" title="We couldn't confirm your last payment">
+              {rejection.reason} Check the amount and reference, then pay or send your proof again.
+            </Note>
+          )}
+          {!step.done && !payment && (
+            <>
+              {payBy && <p className="font-body text-sm text-ink">Pay by <strong>{payBy}</strong>, or the booking is released.</p>}
+              {!canPay ? (
+                <div className="space-y-3 font-body text-sm">
+                  <p className="text-ink">Before you pay, finish your ID and face check. It protects you and the traveler.</p>
+                  <VerificationNudge compact why="so you can pay and hand over your parcel" />
+                </div>
+              ) : (
+                <>
+                  <PayMethodCard total={total} price={price} fee={serviceFee} travelerName={counterparty?.first_name} reference={paymentReference(request.id)} />
+                  {methodsReady && (
+                    <EvidencePicker
+                      requestId={request.id}
+                      kind="payment_proof"
+                      title="Add your receipt"
+                      hint="A screenshot of the payment showing the amount, date and reference. Only you and the EBAN team can see it."
+                      buttonLabel={acting ? "Saving..." : "I've paid: send my receipt"}
+                      withNote
+                      onUploaded={reportPayment}
+                    />
+                  )}
+                </>
+              )}
+            </>
+          )}
+          {step.done && split}
+        </StepPage>
+      );
+      break;
+    }
+    case "handover":
+      page = (
+        <StepPage
+          {...common}
+          title="Hand over the parcel"
+          intro={step.done ? <>{TName} has your parcel.</> : <>EBAN has your payment. Meet {tName} where you agreed in the chat.</>}
+        >
+          {!step.done && (
+            <Note title="What happens at the handover">
+              {TName} checks inside the parcel and takes a photo. You'll see the photo here when they confirm they have it.
+            </Note>
+          )}
+          <SenderHandoverCard requestId={request.id} status={request.status} />
+          <EvidenceGallery requestId={request.id} refreshKey={request.status} />
+          <div className="flex flex-wrap gap-3">
+            <OpenChatButton name={counterparty?.first_name} />
+            <CallButton requestId={request.id} status={request.status} name={counterparty?.first_name} />
+          </div>
+          {reportIssue}
+        </StepPage>
+      );
+      break;
+    case "flight":
+      page = (
+        <StepPage
+          {...common}
+          title={request.status === "in_transit" ? "Your parcel is flying" : "In flight"}
+          intro={
+            step.done ? <>{TName} says it's delivered.</> : request.status === "in_transit" ? <>{TName} is on the way. Give the recipient the code below: they share it only when they have the parcel.</> : <>{TName} has your parcel and will tell you when they set off.</>
+          }
+        >
+          <SenderHandoverCard requestId={request.id} status={request.status} />
+          <EvidenceGallery requestId={request.id} refreshKey={request.status} />
+          {["handed_to_traveller", "in_transit"].includes(request.status) && (
+            <Note title="Has the recipient already got it?">
+              You can confirm now and pay {tName}.
+              <div className="mt-3">{confirmButton("Confirm it arrived", btnLine)}</div>
+            </Note>
+          )}
+          {reportIssue}
+        </StepPage>
+      );
+      break;
+    default:
+      page = (
+        <StepPage {...common} title="It arrived" intro={step.done ? <>Delivered and done. {TName} has been paid.</> : <>{TName} says it's delivered. Check with the recipient, then confirm.</>}>
+          {request.status === "delivered" && (
+            <>
+              <Note tone="green" title={`Confirming pays ${tName} ${money(price)}`}>
+                If it hasn't arrived, tell us and EBAN keeps holding your payment while we look into it.
+                {autoReleaseDate(request.delivered_at) && <> If you do nothing, the payment is released automatically on <strong className="text-ink">{autoReleaseDate(request.delivered_at)}</strong>.</>}
+              </Note>
+              {confirmButton("It arrived: pay the traveler", "w-full min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink disabled:opacity-50")}
+              <ReportNotReceivedButton requestId={request.id} onDone={load} />
+            </>
+          )}
+          <EvidenceGallery requestId={request.id} refreshKey={request.status} />
+          {request.status === "completed" && (
+            <RateCounterparty requestId={request.id} existingRating={counterparty?.my_rating ?? null} who={counterparty?.first_name ?? "the traveler"} onDone={load} />
+          )}
+          {reportIssue}
+        </StepPage>
+      );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <SenderNav />
+      {page}
+      {chat}
+      {justDone && (
+        <StepUnlocked
+          title={`${step.title}: done`}
+          nextTitle={next != null ? steps[next].title : undefined}
+          onNext={next != null ? () => goTo(next) : undefined}
+          onMap={() => goTo(null)}
+        />
+      )}
     </div>
   );
 };
 
 export default SenderRequestDetail;
-

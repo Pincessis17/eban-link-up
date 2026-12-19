@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
+import { MessageCircle, Package, Wallet, MapPin, PackageCheck, Plane, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -18,6 +19,7 @@ import { IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { calcServiceFee, usePlatformFee } from "@/lib/fees";
 import { TravellerRecipientCard, DeliveryCodeForm } from "@/components/HandoverCard";
+import { JourneyMap, StepPage, StepUnlocked, useJustDone, journeyStates, PriceSplit, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
 
 interface DeliveryRequest {
   id: string;
@@ -55,24 +57,26 @@ interface HandoffPreference {
   location: string | null;
 }
 
-const STATUS_STEPS = ["accepted_by_traveller", "paid", "handed_to_traveller", "in_transit", "delivered"];
-const STATUS_LABELS: Record<string, string> = {
-  accepted_by_traveller: "Accepted",
-  paid: "Paid",
-  handed_to_traveller: "Collected",
-  in_transit: "In transit",
-  delivered: "Delivered",
-};
-const stepKey = (status: string) => {
-  if (status === "dropped_off") return "paid";
-  if (status === "completed") return "delivered";
-  return status;
-};
+interface Payout {
+  id: string;
+  amount: number;
+  status: string;
+  received_confirmed_at: string | null;
+  not_received_at: string | null;
+}
+
+const PAID_PLUS = ["paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered", "completed"];
+const COLLECTED = ["handed_to_traveller", "in_transit", "delivered", "completed"];
+const DELIVERED = ["delivered", "completed"];
+
+const btnGold = "w-full min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink hover:brightness-105 disabled:opacity-50";
+const btnLine = "w-full min-h-[52px] rounded-2xl border border-border bg-card font-body font-bold text-[15px] text-ink hover:bg-secondary disabled:opacity-50";
 
 const TravelerRequestDetail = () => {
   const fee = usePlatformFee();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const { user } = useAuth();
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [handoff, setHandoff] = useState<HandoffPreference | null>(null);
@@ -81,6 +85,7 @@ const TravelerRequestDetail = () => {
   const [showSignature, setShowSignature] = useState(false);
   const [counterparty, setCounterparty] = useState<Counterparty | null>(null);
   const [photoKinds, setPhotoKinds] = useState<string[]>([]);
+  const [payout, setPayout] = useState<Payout | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -92,21 +97,17 @@ const TravelerRequestDetail = () => {
     setMatch(matchData as unknown as MatchDetail);
 
     if (matchData?.delivery_requests) {
-      const { data: handoffData } = await supabase
-        .from("handoff_preferences")
-        .select("*")
-        .eq("request_id", (matchData.delivery_requests as unknown as DeliveryRequest).id)
-        .maybeSingle();
+      const reqId = (matchData.delivery_requests as unknown as DeliveryRequest).id;
+      const [{ data: handoffData }, { data: cp }, { data: ev }, { data: po }] = await Promise.all([
+        supabase.from("handoff_preferences").select("*").eq("request_id", reqId).maybeSingle(),
+        supabase.rpc("get_request_counterparty", { p_request_id: reqId }),
+        (supabase as any).from("request_evidence").select("kind").eq("request_id", reqId),
+        (supabase as any).from("payouts").select("id, amount, status, received_confirmed_at, not_received_at").eq("request_id", reqId).maybeSingle(),
+      ]);
       setHandoff(handoffData);
-      const { data: cp } = await supabase.rpc("get_request_counterparty", {
-        p_request_id: (matchData.delivery_requests as unknown as DeliveryRequest).id,
-      });
       setCounterparty(cp?.[0] ?? null);
-      const { data: ev } = await (supabase as any)
-        .from("request_evidence")
-        .select("kind")
-        .eq("request_id", (matchData.delivery_requests as unknown as DeliveryRequest).id);
       setPhotoKinds(((ev ?? []) as { kind: string }[]).map((e) => e.kind));
+      setPayout((po as Payout | null) ?? null);
     }
     setLoading(false);
   }, [id]);
@@ -143,8 +144,7 @@ const TravelerRequestDetail = () => {
     navigate("/traveler/requests");
   };
 
-  const handleHandoffSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const confirmHandoff = async () => {
     if (!request) return;
     setBusy(true);
     const { error } = await supabase.from("handoff_preferences").insert({
@@ -194,6 +194,50 @@ const TravelerRequestDetail = () => {
     });
   };
 
+  const answerPayout = async (received: boolean) => {
+    if (!payout) return;
+    setBusy(true);
+    const { error } = await (supabase as any).rpc("confirm_payout_received", { p_payout_id: payout.id, p_received: received });
+    setBusy(false);
+    if (error) {
+      toast({ title: "Couldn't save that", description: errMsg(error), variant: "destructive" });
+      return;
+    }
+    toast({ title: received ? "Great, all done!" : "Thanks. EBAN will check the transfer and get back to you." });
+    load();
+  };
+
+  // ----- The journey -----
+  const stepParam = params.get("step");
+  const name = counterparty?.first_name ?? "the sender";
+  const Name = counterparty?.first_name ?? "The sender";
+  const price = request ? request.agreed_price ?? request.offered_price : null;
+  const serviceFee = price != null ? calcServiceFee(price, fee) : 0;
+  const feeNote = `${fee.percent}%, at least ${money(fee.minimum)}`;
+  const accepted = match?.status === "accepted";
+  const s = request?.status ?? "";
+
+  const steps: JourneyStep[] = [
+    { key: "chat", title: `Chat with ${Name}`, sub: accepted ? `Price agreed: ${money(price)}` : "Agree a price", done: accepted, soft: true, icon: MessageCircle },
+    { key: "accept", title: "Accept the parcel", sub: "Check what's inside", done: accepted, icon: Package },
+    { key: "pay", title: `${Name} pays`, sub: "EBAN holds the money", done: PAID_PLUS.includes(s), icon: Wallet },
+    { key: "handover", title: "Agree the handover", sub: handoff ? "Agreed in the chat" : "Where and when, in chat", done: !!handoff, icon: MapPin },
+    { key: "collect", title: "Collect the parcel", sub: "Check it, take a photo", done: COLLECTED.includes(s), icon: PackageCheck },
+    { key: "deliver", title: "Deliver it", sub: "Photo and delivery code", done: DELIVERED.includes(s), icon: Plane },
+    { key: "paid", title: `Get paid ${money(price)}`, sub: payout?.received_confirmed_at ? "Received" : "The finish line", done: !!payout?.received_confirmed_at, icon: Trophy, finish: true },
+  ];
+  const { states } = journeyStates(steps);
+  const openIdx = stepParam ? Math.max(0, steps.findIndex((x) => x.key === stepParam)) : -1;
+  const viewing = openIdx >= 0 && states[openIdx] !== "locked" ? openIdx : -1;
+  const [justDone, clearJustDone] = useJustDone(viewing >= 0 ? steps[viewing].key : null, viewing >= 0 ? steps[viewing].done : false);
+
+  const goTo = (i: number | null) => {
+    clearJustDone();
+    setShowSignature(false);
+    setParams(i == null ? {} : { step: steps[i].key });
+    window.scrollTo(0, 0);
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background">
@@ -217,242 +261,319 @@ const TravelerRequestDetail = () => {
     );
   }
 
+  if (match.status === "rejected") {
+    return (
+      <div className="min-h-screen bg-background">
+        <TravelerNav />
+        <div className="text-center py-16 px-6 font-body text-muted-foreground">
+          <p>You declined this request.</p>
+          <Link to="/traveler/requests" className="inline-flex items-center justify-center min-h-[44px] mt-4 px-5 rounded-lg border border-border text-foreground font-display text-sm font-semibold hover:bg-secondary transition-colors">
+            Back to your bookings
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const chat = <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} raised={viewing >= 0} />;
+
+  const parcelFacts = (
+    <div className="rounded-2xl border border-border bg-card p-4 font-body">
+      <div className="grid grid-cols-2 gap-3">
+        <div><p className="text-xs text-muted-foreground">Item</p><p className="text-sm font-semibold text-ink capitalize">{request.item_type}</p></div>
+        <div><p className="text-xs text-muted-foreground">Weight</p><p className="text-sm font-semibold text-ink">{request.weight_kg} kg</p></div>
+        <div><p className="text-xs text-muted-foreground">Declared value</p><p className="text-sm font-semibold text-ink">${request.item_value}</p></div>
+        <div><p className="text-xs text-muted-foreground">Needed by</p><p className="text-sm font-semibold text-ink">{request.preferred_date ? new Date(request.preferred_date).toLocaleDateString() : "Flexible"}</p></div>
+      </div>
+      {request.item_description && (
+        <div className="mt-3 pt-3 border-t border-border">
+          <p className="text-xs text-muted-foreground mb-1">What {name} says is inside</p>
+          <p className="text-sm text-ink whitespace-pre-line">{request.item_description}</p>
+        </div>
+      )}
+      {request.special_handling_flags?.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mt-3">
+          {request.special_handling_flags.map((f) => (
+            <span key={f} className="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-earth text-gold-light capitalize">{f.replace(/_/g, " ")}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  const split = <PriceSplit view="traveler" price={price} fee={serviceFee} feeNote={feeNote} senderName={counterparty?.first_name} />;
+  const reportIssue = IN_FLIGHT.includes(request.status) && (
+    <div className="text-center pt-2"><ReportIssueButton requestId={request.id} onDone={load} /></div>
+  );
+
+  // ----- The map -----
+  if (viewing < 0) {
+    const banner =
+      request.status === "disputed" ? (
+        <div className="rounded-2xl bg-[#3A1512] border border-[#B3261E] p-4 font-body text-sm">A dispute is open. The payment stays held while EBAN reviews it.</div>
+      ) : request.status === "cancelled" ? (
+        <div className="rounded-2xl bg-[#1C222E] border border-[#3A4150] p-4 font-body text-sm">This request was cancelled. Nothing more to do here.</div>
+      ) : null;
+    return (
+      <div className="min-h-screen bg-ink">
+        <TravelerNav />
+        <JourneyMap
+          backTo="/traveler/requests"
+          backLabel="Back to your bookings"
+          title={request.item_type}
+          subtitle={`${request.weight_kg} kg · ${request.origin_city} → ${request.destination_city} · with ${Name}`}
+          people={
+            counterparty && (
+              <div className="flex flex-wrap items-center gap-3 [&_a]:text-gold [&_button]:text-gold">
+                <ProfileLink requestId={request.id} name={counterparty.first_name} />
+                <CallButton requestId={request.id} status={request.status} name={counterparty.first_name} />
+              </div>
+            )
+          }
+          banner={banner}
+          steps={steps}
+          onOpen={(i) => goTo(i)}
+          footer={IN_FLIGHT.includes(request.status) && <div className="[&_button]:text-[#B9B2A4]"><ReportIssueButton requestId={request.id} onDone={load} /></div>}
+        />
+        {chat}
+      </div>
+    );
+  }
+
+  // ----- One step -----
+  const step = steps[viewing];
+  const next = viewing + 1 < steps.length ? viewing + 1 : null;
+  const nextOpen = next != null && states[next] !== "locked";
+  const common = {
+    index: viewing,
+    total: steps.length,
+    onMap: () => goTo(null),
+    onNext: next != null ? () => goTo(next) : undefined,
+    nextOpen,
+  };
+
+  let page: React.ReactNode;
+  switch (step.key) {
+    case "chat":
+      page = (
+        <StepPage {...common} title={`Chat with ${Name}`} intro={<>Ask about the parcel and agree a price. If you change the price, {name} accepts it before paying.</>}>
+          {parcelFacts}
+          {split}
+          <PriceChangeCard requestId={request.id} role="traveller" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />
+          <OpenChatButton name={counterparty?.first_name} />
+        </StepPage>
+      );
+      break;
+    case "accept":
+      page = (
+        <StepPage
+          {...common}
+          title="Accept the parcel"
+          intro={accepted ? <>You accepted. Next, {name} pays EBAN.</> : <>Only accept what you're happy to carry. You'll see it and check it before you take it.</>}
+          primary={
+            !accepted ? (
+              <button type="button" onClick={handleAccept} disabled={busy} className="flex-1 min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink disabled:opacity-50">
+                Accept parcel
+              </button>
+            ) : undefined
+          }
+        >
+          {parcelFacts}
+          {split}
+          {!accepted && (
+            <button type="button" onClick={handleDecline} disabled={busy} className={btnLine}>
+              Decline
+            </button>
+          )}
+          <Note>EBAN is a marketplace: you and the sender are responsible for the item and its handover. You only carry what you've seen and agree to carry.</Note>
+        </StepPage>
+      );
+      break;
+    case "pay":
+      page = (
+        <StepPage
+          {...common}
+          title={`${Name} pays`}
+          intro={step.done ? <>{Name} has paid. EBAN is holding the money until the parcel arrives.</> : <>Waiting for {name} to pay EBAN. Don't take the parcel until this step is done.</>}
+        >
+          {split}
+          {!step.done && <PriceChangeCard requestId={request.id} role="traveller" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />}
+          {!step.done && <Note tone="gold" title="Nothing to do here yet">We'll send you a notification the moment EBAN confirms the payment. This step opens the next one by itself.</Note>}
+          {!step.done && request.status === "accepted_by_traveller" && <CantTakeParcel requestId={request.id} paid={false} senderName={counterparty?.first_name} />}
+          <OpenChatButton name={counterparty?.first_name} />
+        </StepPage>
+      );
+      break;
+    case "handover":
+      page = (
+        <StepPage
+          {...common}
+          title="Agree the handover"
+          intro={handoff ? <>Done: you and {name} agreed where and when in the chat.</> : <>Use the chat to agree where and when you'll collect the parcel. Then confirm it here.</>}
+          primary={
+            !handoff ? (
+              <button type="button" onClick={confirmHandoff} disabled={busy} className="flex-1 min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink disabled:opacity-50">
+                Confirm handoff
+              </button>
+            ) : undefined
+          }
+        >
+          <OpenChatButton name={counterparty?.first_name} />
+          <CallButton requestId={request.id} status={request.status} name={counterparty?.first_name} />
+          {!handoff && <Note>Pick somewhere public and busy. Agree a time that leaves you enough room before your flight.</Note>}
+        </StepPage>
+      );
+      break;
+    case "collect": {
+      const canCollect = ["paid", "dropped_off"].includes(request.status);
+      page = (
+        <StepPage
+          {...common}
+          title="Collect the parcel"
+          intro={step.done ? <>You have the parcel. Next, deliver it.</> : <>Check inside, take a photo, then sign to confirm you have it.</>}
+        >
+          {canCollect && (
+            <Note tone="gold" title="Before you take it">
+              <ul className="list-disc pl-5 space-y-1">
+                <li>Ask {name} to open it, and look inside yourself.</li>
+                <li>Check it matches what's described and the weight you agreed.</li>
+                <li>Don't take anything sealed that you can't check.</li>
+              </ul>
+            </Note>
+          )}
+          {canCollect && !photoKinds.includes("handover_photo") && (
+            <EvidencePicker
+              requestId={request.id}
+              kind="handover_photo"
+              title="1. Photo of the parcel"
+              hint="Once you've checked it, take a clear photo showing its condition. The sender and EBAN get a copy, which protects you both."
+              buttonLabel="Save photo"
+              onUploaded={load}
+            />
+          )}
+          {canCollect && photoKinds.includes("handover_photo") && !showSignature && (
+            <button type="button" onClick={() => setShowSignature(true)} disabled={busy} className={btnGold}>
+              2. Sign to confirm you have it
+            </button>
+          )}
+          {canCollect && photoKinds.includes("handover_photo") && showSignature && (
+            <SignaturePad onCapture={handleSignatureCapture} onCancel={() => setShowSignature(false)} />
+          )}
+          <EvidenceGallery requestId={request.id} refreshKey={photoKinds.join(",")} />
+          {canCollect && <CantTakeParcel requestId={request.id} paid senderName={counterparty?.first_name} />}
+          <CallButton requestId={request.id} status={request.status} name={counterparty?.first_name} />
+          {reportIssue}
+        </StepPage>
+      );
+      break;
+    }
+    case "deliver":
+      page = (
+        <StepPage
+          {...common}
+          title="Deliver it"
+          intro={
+            step.done ? <>Delivered. Well done!</> : request.status === "handed_to_traveller" ? <>When you set off on your trip, tell {name} you're on your way.</> : <>Hand the parcel to the recipient, take a photo, then enter the 4-digit code they give you.</>
+          }
+          primary={
+            request.status === "handed_to_traveller" ? (
+              <button type="button" onClick={() => advanceStatus("in_transit")} disabled={busy} className="flex-1 min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink disabled:opacity-50">
+                I'm on my way
+              </button>
+            ) : undefined
+          }
+        >
+          <TravellerRecipientCard requestId={request.id} status={request.status} />
+          {request.status === "in_transit" &&
+            (!photoKinds.includes("delivery_photo") ? (
+              <EvidencePicker
+                requestId={request.id}
+                kind="delivery_photo"
+                title="Photo at delivery"
+                hint="Take a photo of the parcel as you hand it to the recipient. It's your proof of delivery."
+                buttonLabel="Save photo"
+                onUploaded={load}
+              />
+            ) : (
+              <DeliveryCodeForm
+                requestId={request.id}
+                onDone={load}
+                fallback={
+                  <button onClick={() => advanceStatus("delivered")} disabled={busy} className={btnGold}>
+                    Mark as delivered
+                  </button>
+                }
+              />
+            ))}
+          <EvidenceGallery requestId={request.id} refreshKey={photoKinds.join(",")} />
+          {reportIssue}
+        </StepPage>
+      );
+      break;
+    default: {
+      // Get paid
+      const amount = money(payout?.amount ?? price);
+      page = (
+        <StepPage {...common} title={`Get paid ${money(price)}`} intro={<>The finish line. EBAN sends your money once {name} confirms the parcel arrived.</>}>
+          {request.status === "delivered" && (
+            <Note tone="gold" title={`Waiting for ${name} to confirm`}>
+              Then {money(price)} is released to you.
+              {autoReleaseDate(request.delivered_at) && <> If they don't respond, it's released automatically on {autoReleaseDate(request.delivered_at)}.</>}
+            </Note>
+          )}
+          {request.status === "completed" && (!payout || ["pending", "processing"].includes(payout.status)) && (
+            <Note tone="gold" title={`EBAN is sending you ${amount}`}>
+              {Name} confirmed it arrived. EBAN sends it to your payout details, usually within 2 working days.{" "}
+              <Link to="/traveler/earnings" className="underline text-ink">Check your payout details</Link>
+            </Note>
+          )}
+          {payout?.status === "paid" && !payout.received_confirmed_at && !payout.not_received_at && (
+            <div className="rounded-3xl bg-ink text-[#FAF6EE] p-5 font-body">
+              <p className="text-xs font-bold tracking-[.08em] text-gold">EBAN SENT YOUR MONEY</p>
+              <p className="font-display text-2xl mt-2">Did the {amount} reach you?</p>
+              <p className="text-sm text-[#B9B2A4] mt-1">Check your mobile money or bank, then tell us.</p>
+              <div className="flex gap-3 mt-5">
+                <button type="button" onClick={() => answerPayout(true)} disabled={busy} className="flex-1 min-h-[52px] rounded-2xl bg-gold text-ink font-bold disabled:opacity-50">
+                  Yes, I got it
+                </button>
+                <button type="button" onClick={() => answerPayout(false)} disabled={busy} className="flex-1 min-h-[52px] rounded-2xl border border-[#3A4150] font-bold disabled:opacity-50">
+                  Not yet
+                </button>
+              </div>
+            </div>
+          )}
+          {payout?.status === "paid" && payout.not_received_at && !payout.received_confirmed_at && (
+            <Note tone="gold" title="EBAN is checking the transfer">
+              You told us the money hasn't arrived. We'll check and message you. If it turns up, tell us here.
+              <button type="button" onClick={() => answerPayout(true)} disabled={busy} className={`${btnGold} mt-3`}>
+                It's arrived now
+              </button>
+            </Note>
+          )}
+          {payout?.status === "failed" && <Note tone="red" title="The transfer didn't go through">EBAN will fix it and try again. Check your payout details are right.</Note>}
+          {payout?.received_confirmed_at && <Note tone="green" title="All done">You got {amount}. Thank you for carrying!</Note>}
+          {request.status === "completed" && (
+            <RateCounterparty requestId={request.id} existingRating={counterparty?.my_rating ?? null} who={counterparty?.first_name ?? "the sender"} onDone={load} />
+          )}
+          {reportIssue}
+        </StepPage>
+      );
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <TravelerNav />
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-xl">
-        <div className="bg-card rounded-2xl border border-border p-5 sm:p-8">
-          <p className="font-body text-xs text-muted-foreground mb-1">Request</p>
-          <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-4">
-            {request.origin_city}, {request.origin_country} &rarr; {request.destination_city}, {request.destination_country}
-          </h1>
-
-          {counterparty && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <ProfileLink requestId={request.id} name={counterparty.first_name} />
-              <CallButton requestId={request.id} status={request.status} name={counterparty.first_name} />
-            </div>
-          )}
-
-          {request.item_description && (
-            <div className="mb-4">
-              <p className="font-body text-xs text-muted-foreground mb-1">What the sender says is inside</p>
-              <p className="font-body text-sm text-foreground whitespace-pre-line">{request.item_description}</p>
-            </div>
-          )}
-          {request.special_handling_flags?.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mb-4">
-              {request.special_handling_flags.map((f) => (
-                <span key={f} className="px-2.5 py-0.5 rounded-lg text-[11px] font-body font-semibold bg-earth text-gold-light capitalize">
-                  {f.replace(/_/g, " ")}
-                </span>
-              ))}
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="bg-secondary rounded-lg p-3">
-              <p className="font-body text-xs text-muted-foreground">Item</p>
-              <p className="font-display text-sm font-semibold text-foreground capitalize">{request.item_type}</p>
-            </div>
-            <div className="bg-secondary rounded-lg p-3">
-              <p className="font-body text-xs text-muted-foreground">Weight</p>
-              <p className="font-display text-sm font-semibold text-foreground">{request.weight_kg}kg</p>
-            </div>
-            <div className="bg-secondary rounded-lg p-3">
-              <p className="font-body text-xs text-muted-foreground">Declared value</p>
-              <p className="font-display text-sm font-semibold text-foreground">${request.item_value}</p>
-            </div>
-            <div className="bg-secondary rounded-lg p-3 col-span-2">
-              <p className="font-body text-xs text-muted-foreground">You earn</p>
-              <p className="font-display text-sm font-semibold text-foreground">{money(request.agreed_price ?? request.offered_price)}</p>
-              {(request.agreed_price ?? request.offered_price) != null && (
-                <p className="font-body text-xs text-muted-foreground mt-1">
-                  The sender pays {money(Number(request.agreed_price ?? request.offered_price) + calcServiceFee(request.agreed_price ?? request.offered_price, fee))}, including EBAN's fee.
-                </p>
-              )}
-            </div>
-            <div className="bg-secondary rounded-lg p-3 col-span-2">
-              <p className="font-body text-xs text-muted-foreground">Needed by</p>
-              <p className="font-display text-sm font-semibold text-foreground">
-                {request.preferred_date ? new Date(request.preferred_date).toLocaleDateString() : "Flexible"}
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-accent/10 text-accent-foreground rounded-lg p-3 mb-6 font-body text-xs">
-            EBAN is a marketplace: you and the sender are responsible for the item and its handover. You only carry what you've seen and agree to carry. Use Messages to agree the handover.
-          </div>
-
-          {match.status === "pending" && (
-            <div className="flex gap-3">
-              <button onClick={handleAccept} disabled={busy} className="flex-1 bg-gradient-gold text-accent-foreground font-display font-semibold py-3 rounded-lg text-sm hover:opacity-90 transition-opacity disabled:opacity-50">
-                Accept
-              </button>
-              <button onClick={handleDecline} disabled={busy} className="flex-1 border border-border text-foreground font-display font-bold py-3 rounded-lg text-sm hover:bg-secondary transition-colors disabled:opacity-50">
-                Decline
-              </button>
-            </div>
-          )}
-
-          {match.status === "rejected" && (
-            <p className="font-body text-sm text-muted-foreground text-center py-4">You declined this request.</p>
-          )}
-
-          {match.status === "accepted" && !handoff && (
-            <form onSubmit={handleHandoffSubmit} className="space-y-4">
-              <p className="font-display text-sm font-semibold text-foreground">Agree the handover in the chat</p>
-              <p className="font-body text-sm text-slate">
-                Use the messages below to agree where and when you'll collect the parcel. Once you've agreed, confirm the handover.
-              </p>
-              <button type="submit" disabled={busy} className="w-full bg-gradient-gold text-accent-foreground font-display font-semibold py-3 rounded-lg text-sm hover:opacity-90 transition-opacity disabled:opacity-50">
-                Confirm handoff
-              </button>
-            </form>
-          )}
-
-          {match.status === "accepted" && handoff && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                {STATUS_STEPS.map((step) => {
-                  const currentIdx = STATUS_STEPS.indexOf(stepKey(request.status));
-                  const stepIdx = STATUS_STEPS.indexOf(step);
-                  const done = stepIdx <= currentIdx;
-                  return (
-                    <div key={step} className="flex-1 text-center">
-                      <div className={`w-3 h-3 rounded-full mx-auto mb-2 ${done ? "bg-gold" : "border border-border"}`} />
-                      <p className={`font-body text-[11px] ${done ? "text-foreground" : "text-muted-foreground"}`}>{STATUS_LABELS[step]}</p>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="bg-secondary rounded-lg p-3 mb-6 font-body text-sm text-foreground">
-                {handoff.type === "airport" ? "Airport handoff (standard)" : handoff.location === "Agreed in the chat" ? "Handover agreed in the chat" : `${handoff.location} · ${handoff.scheduled_time ? new Date(handoff.scheduled_time).toLocaleString() : ""}`}
-              </div>
-
-              <TravellerRecipientCard requestId={request.id} status={request.status} />
-
-              {request.status === "accepted_by_traveller" && (
-                <p className="font-body text-sm text-muted-foreground text-center py-4">
-                  Waiting for the sender to pay. EBAN holds the money until delivery. Don't take the parcel until the tracker above shows "Paid".
-                </p>
-              )}
-              {["paid", "dropped_off"].includes(request.status) && (
-                <div className="rounded-xl border border-gold/30 bg-gold/5 p-4 mb-4 font-body text-sm text-foreground">
-                  <p className="font-display text-sm font-semibold mb-2">Before you take the parcel</p>
-                  <ul className="list-disc pl-5 space-y-1 text-slate">
-                    <li>Ask the sender to open it, and look inside yourself.</li>
-                    <li>Check it matches what's described above and the weight you agreed.</li>
-                    <li>Don't take anything sealed that you can't check, or anything you're not comfortable carrying.</li>
-                  </ul>
-                  <p className="mt-2 text-slate">
-                    If something isn't right, don't take it. Tap "Can't take this parcel" below.
-                  </p>
-                </div>
-              )}
-              {["paid", "dropped_off"].includes(request.status) && !photoKinds.includes("handover_photo") && (
-                <EvidencePicker
-                  requestId={request.id}
-                  kind="handover_photo"
-                  title="Step 1: photo of the parcel"
-                  hint="Once you've checked it, take a clear photo of the parcel showing its condition. The sender and EBAN get a copy, which protects you both."
-                  buttonLabel="Save photo"
-                  onUploaded={load}
-                />
-              )}
-              {["paid", "dropped_off"].includes(request.status) && photoKinds.includes("handover_photo") && !showSignature && (
-                <button onClick={() => setShowSignature(true)} disabled={busy} className="w-full border border-border text-foreground font-display font-bold py-3 rounded-lg text-sm hover:bg-secondary transition-colors disabled:opacity-50">
-                  Step 2: sign to confirm you have it
-                </button>
-              )}
-              {["paid", "dropped_off"].includes(request.status) && photoKinds.includes("handover_photo") && showSignature && (
-                <SignaturePad onCapture={handleSignatureCapture} onCancel={() => setShowSignature(false)} />
-              )}
-              {["accepted_by_traveller", "paid", "dropped_off"].includes(request.status) && (
-                <CantTakeParcel requestId={request.id} paid={request.status !== "accepted_by_traveller"} senderName={counterparty?.first_name} />
-              )}
-              {request.status === "handed_to_traveller" && (
-                <p className="font-body text-sm text-muted-foreground text-center mb-3">
-                  You have the parcel. When you set off on your trip, let the sender know.
-                </p>
-              )}
-              {request.status === "handed_to_traveller" && (
-                <button onClick={() => advanceStatus("in_transit")} disabled={busy} className="w-full border border-border text-foreground font-display font-bold py-3 rounded-lg text-sm hover:bg-secondary transition-colors disabled:opacity-50">
-                  I'm on my way: mark in transit
-                </button>
-              )}
-              {request.status === "in_transit" && (
-                <div className="space-y-3">
-                  <p className="font-body text-sm text-muted-foreground text-center">
-                    Once you land, hand the parcel to the recipient, take a photo, then enter the 4-digit code they give you.
-                  </p>
-                  {!photoKinds.includes("delivery_photo") ? (
-                    <EvidencePicker
-                      requestId={request.id}
-                      kind="delivery_photo"
-                      title="Photo at delivery"
-                      hint="Take a photo of the parcel as you hand it to the recipient. It is your proof of delivery."
-                      buttonLabel="Save photo"
-                      onUploaded={load}
-                    />
-                  ) : (
-                    <DeliveryCodeForm
-                      requestId={request.id}
-                      onDone={load}
-                      fallback={
-                        <button
-                          onClick={() => advanceStatus("delivered")}
-                          disabled={busy}
-                          className="w-full bg-gradient-gold text-accent-foreground font-display font-semibold py-3 rounded-lg text-sm hover:opacity-90 transition-opacity disabled:opacity-50"
-                        >
-                          Mark as delivered
-                        </button>
-                      }
-                    />
-                  )}
-                </div>
-              )}
-              {request.status === "delivered" && (
-                <p className="font-body text-sm text-muted-foreground text-center py-4">
-                  Delivered. Waiting for the sender to confirm receipt, then {money(request.agreed_price ?? request.offered_price)} is released to you.
-                  {autoReleaseDate(request.delivered_at) && <> If they don't respond, it is released automatically on {autoReleaseDate(request.delivered_at)}.</>}
-                </p>
-              )}
-              {request.status === "completed" && (
-                <p className="font-body text-sm text-green-700 text-center py-4">
-                  Confirmed by the sender. {money(request.agreed_price ?? request.offered_price)} is on its way to you. Thank you for carrying!
-                  <Link to="/traveler/earnings" className="block mt-2 underline text-foreground">Check your payout details</Link>
-                </p>
-              )}
-              {request.status === "disputed" && (
-                <p className="font-body text-sm text-destructive text-center py-4">A dispute is open. The payment stays in escrow while EBAN reviews it.</p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {(match.status === "accepted" || match.status === "pending") && (
-          <div className="mt-6 space-y-6">
-            <PriceChangeCard requestId={request.id} role="traveller" requestStatus={request.status} price={request.agreed_price ?? request.offered_price} otherName={counterparty?.first_name} onChanged={load} />
-            {match.status === "accepted" && <EvidenceGallery requestId={request.id} refreshKey={photoKinds.join(",")} />}
-            <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} />
-            {request.status === "completed" && (
-              <RateCounterparty
-                requestId={request.id}
-                existingRating={counterparty?.my_rating ?? null}
-                who={counterparty?.first_name ?? "the sender"}
-                onDone={load}
-              />
-            )}
-            {IN_FLIGHT.includes(request.status) && (
-              <div className="text-center">
-                <ReportIssueButton requestId={request.id} onDone={load} />
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      {page}
+      {chat}
+      {justDone && (
+        <StepUnlocked
+          title={`${step.title}: done`}
+          nextTitle={next != null ? steps[next].title : undefined}
+          onNext={next != null ? () => goTo(next) : undefined}
+          onMap={() => goTo(null)}
+        />
+      )}
     </div>
   );
 };
