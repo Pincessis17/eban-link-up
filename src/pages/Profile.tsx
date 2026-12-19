@@ -172,7 +172,7 @@ const Profile = () => {
                 <h2 className="font-display text-xl text-ink">Verification</h2>
                 <p className="font-body text-sm text-slate mt-1 mb-5">Every sender and traveler does both checks. A person on our team reviews them.</p>
                 {[
-                  { key: "id", label: "ID document", desc: "Your passport or national ID card, scanned automatically.", Icon: ShieldCheck, status: idStatus, to: "/verify" },
+                  { key: "id", label: "ID document", desc: "A photo of your passport or national ID card.", Icon: ShieldCheck, status: idStatus, to: "/verify" },
                   { key: "face", label: "Face check", desc: "A quick live check that it's really you.", Icon: ScanFace, status: faceStatus, to: "/verify" },
                 ].map((row) => {
                   const st = row.status ?? "loading";

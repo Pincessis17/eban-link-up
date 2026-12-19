@@ -20,6 +20,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { CallProvider } from "@/components/CallProvider";
 import { PageTitle } from "@/components/PageTitle";
+import { ScrollToTop } from "@/components/ScrollToTop";
 const CallLink = lazy(() => import("./pages/CallLink"));
 import Index from "./pages/Index.tsx";
 import NotFound from "./pages/NotFound.tsx";
@@ -63,6 +64,7 @@ const App = () => (
           <CallProvider>
           <TestSiteBanner />
           <PageTitle />
+          <ScrollToTop />
           <LegalGate>
           <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center font-body text-sm text-muted-foreground" role="status">Loading...</div>}>
           <Routes>
