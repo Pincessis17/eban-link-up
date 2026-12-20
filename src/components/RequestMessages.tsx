@@ -243,15 +243,15 @@ export const RequestMessages = ({
 
   const panelBody = (
     <>
-      <p className="font-body text-[11px] text-muted-foreground mb-3">
+      <p className="journey-extra font-body text-[11px] text-muted-foreground mb-3">
         Ask questions and agree on the handover here. {callsOpen ? "You can also call free with the phone button." : "Free calls open here once the payment is confirmed."}
       </p>
-      <p className="font-body text-[11px] text-foreground bg-gold/10 border border-gold/30 rounded-lg px-3 py-2 mb-3 flex items-start gap-2">
+      <p className="journey-extra font-body text-[11px] text-foreground bg-gold/10 border border-gold/30 rounded-lg px-3 py-2 mb-3 flex items-start gap-2">
         <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-gold-dark" />
         It is safer to pay through EBAN. EBAN holds your money until the parcel arrives, and EBAN steps in if something goes wrong.
       </p>
       {contact && (
-        <p className="font-body text-xs text-foreground bg-secondary/60 rounded-xl px-3 py-2 mb-3 flex items-center gap-2">
+        <p className="journey-extra font-body text-xs text-foreground bg-secondary/60 rounded-xl px-3 py-2 mb-3 flex items-center gap-2">
           <Phone className="w-3.5 h-3.5 text-gold-dark shrink-0" />
           <span>
             Handover contact: <strong>{contact.first_name}</strong>
@@ -260,7 +260,7 @@ export const RequestMessages = ({
         </p>
       )}
 
-      <div className={`${variant === "page" ? "flex-1 min-h-[160px]" : "h-64 max-h-[45vh]"} overflow-y-auto space-y-2 mb-3 pr-1`} role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
+      <div className={`${variant === "page" ? "flex-1 min-h-0" : "h-64 max-h-[45vh]"} overflow-y-auto space-y-2 mb-3 pr-1`} role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
         {timeline.length === 0 && (
           <p className="font-body text-sm text-muted-foreground text-center py-6">No messages yet. Say hello.</p>
         )}

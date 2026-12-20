@@ -177,7 +177,7 @@ export const StepPage = ({
 }) => (
   <div className="bg-background min-h-[calc(100vh-64px)]">
     <div className="h-1.5" style={STRIPE} />
-    <div className={fill ? "mx-auto max-w-xl px-5 pt-3 flex flex-col h-[calc(100dvh-64px-60px-77px)] lg:h-[calc(100dvh-64px-77px)]" : "mx-auto max-w-xl px-5 pt-4 pb-40 lg:pb-28"}>
+    <div className={fill ? "journey-fill mx-auto max-w-xl px-5 pt-3 flex flex-col h-[calc(100dvh-64px)] pb-[calc(60px+env(safe-area-inset-bottom))] lg:pb-0" : "mx-auto max-w-xl px-5 pt-4 pb-40 lg:pb-28"}>
       <div className="flex items-center justify-between">
         <button type="button" onClick={onMap} className="-ml-2 inline-flex items-center gap-1 min-h-11 px-2 rounded-lg font-body text-[15px] font-semibold text-ink hover:bg-secondary">
           <ChevronLeft className="w-5 h-5" aria-hidden /> Map
@@ -189,11 +189,31 @@ export const StepPage = ({
         </div>
       </div>
       <p className={`${fill ? "mt-2" : "mt-5"} font-body text-[13px] font-bold tracking-[.1em] text-gold-dark`}>STEP {index + 1} OF {total}</p>
-      <h1 className={`font-display ${fill ? "text-2xl" : "text-[30px]"} leading-tight text-ink mt-1`}>{title}</h1>
+      <div className="flex items-center justify-between gap-3 mt-1">
+        <h1 className={`font-display ${fill ? "text-2xl" : "text-[30px]"} leading-tight text-ink`}>{title}</h1>
+        {fill && onNext && (
+          <button
+            type="button"
+            onClick={onNext}
+            disabled={!nextOpen}
+            className="shrink-0 min-h-11 px-4 rounded-xl bg-gold font-body font-bold text-sm text-ink disabled:bg-secondary disabled:text-muted-foreground inline-flex items-center gap-1.5"
+          >
+            {!nextOpen && <Lock className="w-3.5 h-3.5" aria-hidden />}
+            {nextLabel}
+          </button>
+        )}
+      </div>
       {intro && !fill && <div className="font-body text-[15px] text-slate mt-2">{intro}</div>}
       {fill ? <div className="mt-3 pb-3 flex-1 min-h-0 flex flex-col gap-3">{children}</div> : <div className="mt-6 space-y-5">{children}</div>}
     </div>
-    <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] lg:bottom-0 z-30 bg-background/95 backdrop-blur border-t border-border">
+    {fill && (
+      <style>{`
+        body:has(.journey-chat input:focus) nav[aria-label="Main"]{display:none}
+        body:has(.journey-chat input:focus) .journey-fill{padding-bottom:0}
+        body:has(.journey-chat input:focus) .journey-extra{display:none}
+      `}</style>
+    )}
+    {!fill && <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] lg:bottom-0 z-30 bg-background/95 backdrop-blur border-t border-border">
       <div className="mx-auto max-w-xl px-5 py-3 flex gap-3">
         <button type="button" onClick={onMap} className="flex-1 min-h-[52px] rounded-2xl border border-border bg-card font-body font-bold text-[15px] text-ink hover:bg-secondary">
           Back to map
@@ -210,7 +230,7 @@ export const StepPage = ({
           </button>
         ))}
       </div>
-    </div>
+    </div>}
   </div>
 );
 

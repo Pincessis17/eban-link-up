@@ -361,13 +361,13 @@ const TravelerRequestDetail = () => {
     case "chat":
       page = (
         <StepPage {...common} fill title={`Chat with ${Name}`}>
-          <div className="shrink-0 [&>section]:mb-0">
+          <div className="journey-extra shrink-0 [&>section]:mb-0">
             <PriceChangeCard requestId={request.id} role="traveller" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />
           </div>
-          <p className="shrink-0 font-body text-sm text-slate">
+          <p className="journey-extra shrink-0 font-body text-sm text-slate">
             You get {money(price)} + EBAN's fee {money(serviceFee)} = <strong className="text-ink">{Name} pays {money(price != null ? Number(price) + serviceFee : null)}</strong>
           </p>
-          <div className="flex-1 min-h-0">
+          <div className="journey-chat flex-1 min-h-0">
             <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} variant="page" />
           </div>
         </StepPage>
