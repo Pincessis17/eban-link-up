@@ -139,11 +139,13 @@ export const RequestMessages = ({
     }
 
     availabilityNotified.current = key;
+    // Already looking at the chat: no need to announce it (the toast would cover the header).
+    if (variant === "page") return;
     toast({
       title: "Chat is available",
       description: `You can now message ${otherName ?? "the other person"} about this delivery.`,
     });
-  }, [chatOpen, otherName, requestId, user]);
+  }, [chatOpen, otherName, requestId, user, variant]);
 
   useEffect(() => {
     load();
@@ -170,8 +172,8 @@ export const RequestMessages = ({
   }, [isOpen, lastTime, requestId]);
 
   useEffect(() => {
-    if (isOpen) endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [messages.length, isOpen]);
+    if (expanded) endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [messages.length, expanded]);
 
   // Keyboard and screen reader focus: into the panel when it opens, back to the chat button when it folds away.
   useEffect(() => {
@@ -188,20 +190,36 @@ export const RequestMessages = ({
 
   const unread = messages.filter((m) => m.author_id !== user?.id && m.created_at > seenAt).length;
 
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const inputRef = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
+  const sendingRef = useRef(false);
+  /**
+   * One tap sends. The message shows straight away (marked "Sending…") and the box clears and keeps
+   * focus, so the keyboard stays open for the next message. If it fails, the text comes back.
+   */
+  const send = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     const text = body.trim();
-    if (!text || !user) return;
+    if (!text || !user || sendingRef.current) return;
+    sendingRef.current = true;
     setSending(true);
+    const tempId = `sending-${Date.now()}`;
+    setMessages((ms) => [...ms, { id: tempId, author_id: user.id, body: text, created_at: new Date().toISOString() }]);
+    setBody("");
+    inputRef.current?.focus();
     const { error } = await supabase.from("messages").insert({ request_id: requestId, author_id: user.id, body: text });
+    sendingRef.current = false;
     setSending(false);
     if (error) {
+      setMessages((ms) => ms.filter((m) => m.id !== tempId));
+      setBody((b) => (b ? b : text));
       toast({ title: "Couldn't send", description: errMsg(error), variant: "destructive" });
       return;
     }
-    setBody("");
     load();
   };
+  // Tapping Send mustn't take focus away from the message box: on phones that closes the keyboard,
+  // the page jumps, and the tap misses the button (so it took two taps).
+  const keepFocus = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault();
 
   // On phones, sit above the bottom tab bar instead of covering it.
   // On journey step pages it sits higher still, above the Back to map / Next step bar.
@@ -243,15 +261,15 @@ export const RequestMessages = ({
 
   const panelBody = (
     <>
-      <p className="journey-extra font-body text-[11px] text-muted-foreground mb-3">
+      <p className="font-body text-[11px] text-muted-foreground mb-3">
         Ask questions and agree on the handover here. {callsOpen ? "You can also call free with the phone button." : "Free calls open here once the payment is confirmed."}
       </p>
-      <p className="journey-extra font-body text-[11px] text-foreground bg-gold/10 border border-gold/30 rounded-lg px-3 py-2 mb-3 flex items-start gap-2">
+      <p className="font-body text-[11px] text-foreground bg-gold/10 border border-gold/30 rounded-lg px-3 py-2 mb-3 flex items-start gap-2">
         <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-gold-dark" />
         It is safer to pay through EBAN. EBAN holds your money until the parcel arrives, and EBAN steps in if something goes wrong.
       </p>
       {contact && (
-        <p className="journey-extra font-body text-xs text-foreground bg-secondary/60 rounded-xl px-3 py-2 mb-3 flex items-center gap-2">
+        <p className="font-body text-xs text-foreground bg-secondary/60 rounded-xl px-3 py-2 mb-3 flex items-center gap-2">
           <Phone className="w-3.5 h-3.5 text-gold-dark shrink-0" />
           <span>
             Handover contact: <strong>{contact.first_name}</strong>
@@ -260,7 +278,7 @@ export const RequestMessages = ({
         </p>
       )}
 
-      <div className={`${variant === "page" ? "flex-1 min-h-0" : "h-64 max-h-[45vh]"} overflow-y-auto space-y-2 mb-3 pr-1`} role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
+      <div className="h-64 max-h-[45vh] overflow-y-auto space-y-2 mb-3 pr-1" role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
         {timeline.length === 0 && (
           <p className="font-body text-sm text-muted-foreground text-center py-6">No messages yet. Say hello.</p>
         )}
@@ -317,17 +335,21 @@ export const RequestMessages = ({
       )}
       <form onSubmit={send} className="flex gap-2">
         <input
+          ref={inputRef}
           id={`chat-input-${requestId}`}
           aria-label={otherName ? `Message to ${otherName}` : "Message"}
           value={body}
           onChange={(e) => setBody(e.target.value)}
           maxLength={2000}
+          enterKeyHint="send"
           placeholder="Write a message..."
           className="flex-1 min-w-0 bg-background border border-border rounded-xl px-3.5 py-2.5 font-body text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         />
         <button
           type="submit"
-          disabled={sending || !body.trim()}
+          onPointerDown={keepFocus}
+          onMouseDown={keepFocus}
+          disabled={!body.trim()}
           className="min-h-11 min-w-11 flex items-center justify-center bg-gradient-gold text-accent-foreground rounded-xl px-3.5 hover:opacity-90 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label="Send message"
         >
@@ -340,26 +362,28 @@ export const RequestMessages = ({
   if (variant === "page") {
     if (!chatOpen) {
       return (
-        <div className="rounded-2xl border border-border bg-card p-5 font-body text-sm text-muted-foreground flex items-start gap-2">
+        <div className="m-4 rounded-2xl border border-border bg-card p-5 font-body text-sm text-muted-foreground flex items-start gap-2">
           <Lock className="w-4 h-4 mt-0.5 text-gold-dark shrink-0" aria-hidden />
           Chat opens as soon as a traveler is matched with this request and closes if the request is cancelled.
         </div>
       );
     }
     return (
-      <div ref={panelRef} className="flex flex-col h-full min-h-0 bg-card rounded-2xl border border-border p-4" aria-label={otherName ? `Chat with ${otherName}` : "Chat"}>
-        {callsOpen && (
-          <button
-            type="button"
-            onClick={call}
-            disabled={busy}
-            className="self-start mb-3 inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-ink text-gold-light font-body text-sm font-semibold disabled:opacity-50"
-          >
-            <Phone className="w-4 h-4" aria-hidden /> Call {otherName ?? "them"} free
-          </button>
-        )}
-        {panelBody}
-      </div>
+      <PageChat
+        requestId={requestId}
+        otherName={otherName}
+        userId={user?.id}
+        timeline={timeline}
+        contact={contact}
+        callsOpen={callsOpen}
+        onCall={call}
+        callBusy={busy}
+        body={body}
+        setBody={setBody}
+        send={send}
+        keepFocus={keepFocus}
+        inputRef={inputRef}
+      />
     );
   }
 
@@ -413,6 +437,254 @@ export const RequestMessages = ({
         </div>
       )}
       {bubble}
+    </div>
+  );
+};
+
+type TimelineItem =
+  | { kind: "msg"; at: string; m: Message }
+  | { kind: "call"; at: string; c: CallLog };
+
+const dayLabel = (iso: string) => {
+  const d = new Date(iso);
+  const today = new Date();
+  const y = new Date();
+  y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return "Today";
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+};
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * The chat as a whole screen (the journey's chat step): messages fill the space and sit at the bottom,
+ * newest last, with the message box pinned under them. The safety note is one small line that scrolls away.
+ */
+const PageChat = ({
+  requestId,
+  otherName,
+  userId,
+  timeline,
+  contact,
+  callsOpen,
+  onCall,
+  callBusy,
+  body,
+  setBody,
+  send,
+  keepFocus,
+  inputRef,
+}: {
+  requestId: string;
+  otherName?: string;
+  userId?: string;
+  timeline: TimelineItem[];
+  contact: { first_name: string; phone: string | null } | null;
+  callsOpen: boolean;
+  onCall: () => void;
+  callBusy: boolean;
+  body: string;
+  setBody: (v: string) => void;
+  send: (e?: React.FormEvent) => void;
+  keepFocus: (e: React.PointerEvent | React.MouseEvent) => void;
+  inputRef: React.RefObject<HTMLTextAreaElement & HTMLInputElement>;
+}) => {
+  const listRef = useRef<HTMLDivElement>(null);
+  const [tipOpen, setTipOpen] = useState(false);
+  const stuck = useRef(true);
+  const count = timeline.length;
+
+  // Stay at the newest message: when one arrives, and when the keyboard opens or closes.
+  const toBottom = useCallback(() => {
+    const el = listRef.current;
+    if (el && stuck.current) el.scrollTop = el.scrollHeight;
+  }, []);
+  useEffect(() => { stuck.current = true; toBottom(); }, [count, toBottom]);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const on = () => window.requestAnimationFrame(toBottom);
+    vv?.addEventListener("resize", on);
+    window.addEventListener("resize", on);
+    return () => { vv?.removeEventListener("resize", on); window.removeEventListener("resize", on); };
+  }, [toBottom]);
+  const onScroll = () => {
+    const el = listRef.current;
+    if (el) stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+  };
+
+  // The box grows with the message, up to about five lines.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
+  }, [body, inputRef]);
+
+  const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      send();
+    }
+  };
+
+  let lastDay = "";
+  const who = otherName ?? "them";
+  // Ready-made first messages: tapping one puts it in the box to edit or send.
+  const starters = [`Hi ${otherName ?? ""}!`.replace(" !", "!"), "When can we meet for the handover?", "Is the price okay for you?"];
+  return (
+    <div className="flex flex-col h-full min-h-0 bg-paper">
+      <div
+        ref={listRef}
+        onScroll={onScroll}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3"
+        role="log"
+        aria-live="polite"
+        aria-label={otherName ? `Messages with ${otherName}` : "Messages"}
+        tabIndex={0}
+      >
+        <div className="min-h-full flex flex-col justify-end gap-1.5 py-3">
+          <div className="self-center max-w-full mb-2">
+            <button
+              type="button"
+              onClick={() => setTipOpen((v) => !v)}
+              aria-expanded={tipOpen}
+              className="inline-flex items-center gap-1.5 rounded-full bg-gold/15 border border-gold/40 px-3 py-1.5 font-body text-[12px] font-semibold text-ink"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-gold-dark shrink-0" aria-hidden />
+              Only pay through EBAN to stay protected
+              <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${tipOpen ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+            {tipOpen && (
+              <div className="mt-2 rounded-2xl bg-card border border-border p-3 font-body text-xs text-slate space-y-2">
+                <p>Ask questions and agree on the handover here. {callsOpen ? "You can also call free with the phone button at the top." : "Free calls open once the payment is confirmed."}</p>
+                <p>If something goes wrong, EBAN steps in. Deals made outside EBAN aren't covered.</p>
+                {contact && (
+                  <p className="flex items-center gap-1.5 text-ink">
+                    <Phone className="w-3.5 h-3.5 text-gold-dark shrink-0" aria-hidden />
+                    Handover contact: <strong>{contact.first_name}</strong>
+                    {contact.phone ? <> · <span className="font-mono">{contact.phone}</span></> : " (no number yet)"}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {count === 0 && (
+            <div className="self-center text-center my-4 font-body">
+              <p className="font-display text-xl text-ink">Say hello to {who}</p>
+              <p className="text-sm text-slate mt-1">Ask about the parcel and agree a price. Tap one to start:</p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                {starters.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => { setBody(t); inputRef.current?.focus(); }}
+                    className="rounded-full border-2 border-gold bg-card px-3.5 py-2 text-[13px] font-semibold text-ink active:bg-gold/20"
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {timeline.map((item, i) => {
+            const day = dayLabel(item.at);
+            const showDay = day !== lastDay;
+            lastDay = day;
+            const sep = showDay && (
+              <div key={`day-${item.at}`} className="self-center my-2 rounded-full bg-ink/5 px-3 py-0.5 font-body text-[11px] font-semibold text-slate">
+                {day}
+              </div>
+            );
+            if (item.kind === "call") {
+              const c = item.c;
+              const mine = c.caller_id === userId;
+              const missed = c.status === "missed" || c.status === "declined";
+              const failed = c.status === "failed";
+              const label = c.status === "ended"
+                ? `Voice call · ${callLength(c)}`
+                : failed ? "Call couldn't connect"
+                : mine ? (c.status === "declined" ? `${otherName ?? "They"} couldn't answer` : "No answer")
+                : `Missed call from ${otherName ?? "them"}`;
+              return (
+                <div key={`call-${c.id}`} className="contents">
+                  {sep}
+                  <div className="self-center my-1">
+                    <div className={`flex items-center gap-2 rounded-full border px-3 py-1.5 font-body text-xs ${missed && !mine ? "border-destructive/30 text-destructive bg-destructive/5" : "border-border text-slate bg-card"}`}>
+                      {missed && !mine ? <PhoneMissed className="w-3.5 h-3.5" /> : failed ? <PhoneOff className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
+                      <span>{label}</span>
+                      <span className="opacity-60">{clock(c.created_at)}</span>
+                      {callsOpen && missed && !mine && (
+                        <button type="button" onClick={onCall} disabled={callBusy} className="ml-1 font-semibold underline underline-offset-2 text-ink disabled:opacity-50">Call back</button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            const m = item.m;
+            const mine = m.author_id === userId;
+            const prev = timeline[i - 1];
+            const grouped = !showDay && prev?.kind === "msg" && (prev.m.author_id === userId) === mine;
+            const pending = m.id.startsWith("sending-");
+            return (
+              <div key={m.id} className="contents">
+                {sep}
+                <div className={`flex ${mine ? "justify-end" : "justify-start"} ${grouped ? "" : "mt-1.5"}`}>
+                  <div
+                    className={`max-w-[80%] px-3.5 py-2 font-body text-[15px] leading-snug whitespace-pre-wrap break-words [overflow-wrap:anywhere] shadow-sm ${
+                      mine
+                        ? "bg-gold text-ink rounded-2xl rounded-br-md"
+                        : "bg-card text-ink border border-border rounded-2xl rounded-bl-md"
+                    } ${pending ? "opacity-70" : ""}`}
+                  >
+                    <span className="sr-only">{mine ? "You: " : `${otherName ?? "They"}: `}</span>
+                    {m.body}
+                    <span className={`block text-right text-[10.5px] mt-0.5 ${mine ? "text-ink/60" : "text-slate"}`}>
+                      {pending ? "Sending…" : clock(m.created_at)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="shrink-0 border-t border-border bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        {CONTACT_PATTERN.test(body) && (
+          <p className="font-body text-[11px] text-ink bg-gold/15 border border-gold/40 rounded-lg px-3 py-1.5 mb-2 flex items-start gap-2">
+            <ShieldCheck className="w-4 h-4 shrink-0 text-gold-dark" aria-hidden />
+            Pay through EBAN to stay covered: refunds, disputes and ratings only work there.
+          </p>
+        )}
+        <form onSubmit={send} className="flex items-end gap-2">
+          <textarea
+            ref={inputRef}
+            id={`chat-input-${requestId}`}
+            rows={1}
+            aria-label={otherName ? `Message to ${otherName}` : "Message"}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            onKeyDown={onKey}
+            maxLength={2000}
+            enterKeyHint="send"
+            placeholder={`Message ${who}…`}
+            className="flex-1 min-w-0 resize-none bg-paper border-2 border-border rounded-3xl px-4 py-2.5 font-body text-[16px] leading-6 text-ink placeholder:text-slate/70 focus:outline-none focus:border-gold"
+          />
+          <button
+            type="submit"
+            onPointerDown={keepFocus}
+            onMouseDown={keepFocus}
+            disabled={!body.trim()}
+            aria-label="Send message"
+            className="shrink-0 h-12 w-12 rounded-full bg-ink text-gold flex items-center justify-center shadow-md active:scale-95 transition-transform disabled:bg-secondary disabled:text-muted-foreground disabled:shadow-none"
+          >
+            <Send className="w-5 h-5" aria-hidden />
+          </button>
+        </form>
+      </div>
     </div>
   );
 };

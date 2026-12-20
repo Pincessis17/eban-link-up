@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChevronLeft, Lock, MessageCircle, type LucideIcon } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Lock, MessageCircle, Phone, type LucideIcon } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { CopyButton } from "@/components/CopyButton";
 import { PAYMENT_METHODS, detailParts } from "@/lib/paymentConfig";
@@ -206,13 +206,6 @@ export const StepPage = ({
       {intro && !fill && <div className="font-body text-[15px] text-slate mt-2">{intro}</div>}
       {fill ? <div className="mt-3 pb-3 flex-1 min-h-0 flex flex-col gap-3">{children}</div> : <div className="mt-6 space-y-5">{children}</div>}
     </div>
-    {fill && (
-      <style>{`
-        body:has(.journey-chat input:focus) nav[aria-label="Main"]{display:none}
-        body:has(.journey-chat input:focus) .journey-fill{padding-bottom:0}
-        body:has(.journey-chat input:focus) .journey-extra{display:none}
-      `}</style>
-    )}
     {!fill && <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] lg:bottom-0 z-30 bg-background/95 backdrop-blur border-t border-border">
       <div className="mx-auto max-w-xl px-5 py-3 flex gap-3">
         <button type="button" onClick={onMap} className="flex-1 min-h-[52px] rounded-2xl border border-border bg-card font-body font-bold text-[15px] text-ink hover:bg-secondary">
@@ -233,6 +226,122 @@ export const StepPage = ({
     </div>}
   </div>
 );
+
+/** The size of the part of the screen you can see: it shrinks when the phone keyboard opens. */
+function useVisibleViewport() {
+  const read = () => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    return vv ? { top: vv.offsetTop, height: vv.height } : { top: 0, height: typeof window !== "undefined" ? window.innerHeight : 800 };
+  };
+  const [box, setBox] = useState(read);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const on = () => setBox(read());
+    vv?.addEventListener("resize", on);
+    vv?.addEventListener("scroll", on);
+    window.addEventListener("resize", on);
+    on();
+    return () => {
+      vv?.removeEventListener("resize", on);
+      vv?.removeEventListener("scroll", on);
+      window.removeEventListener("resize", on);
+    };
+  }, []);
+  return box;
+}
+
+/**
+ * The chat step as a whole screen, like a messaging app: a slim dark header (back to the map, who you're
+ * talking to, call, next step), an optional price bar, then the chat filling the rest. It always fits the
+ * visible screen, so the message box sits right above the keyboard and nothing covers it.
+ */
+export const ChatScreen = ({
+  name,
+  index,
+  total,
+  onMap,
+  onNext,
+  nextOpen,
+  onCall,
+  priceBar,
+  children,
+}: {
+  name: string;
+  index: number;
+  total: number;
+  onMap: () => void;
+  onNext?: () => void;
+  nextOpen: boolean;
+  onCall?: () => void;
+  priceBar?: ReactNode;
+  children: ReactNode;
+}) => {
+  const box = useVisibleViewport();
+  // The keyboard is open when the visible screen is clearly shorter than it has been.
+  const tallest = useRef(box.height);
+  tallest.current = Math.max(tallest.current, box.height);
+  const keyboard = box.height < tallest.current * 0.8;
+  // The page behind doesn't scroll while the chat is open.
+  useEffect(() => {
+    const html = document.documentElement;
+    const before = { body: document.body.style.overflow, html: html.style.overflow };
+    document.body.style.overflow = "hidden";
+    html.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = before.body;
+      html.style.overflow = before.html;
+    };
+  }, []);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Chat with ${name}`}
+      data-keyboard={keyboard}
+      className="group fixed inset-x-0 z-[70] flex flex-col bg-ink"
+      style={{ top: box.top, height: box.height }}
+    >
+      <div className="shrink-0 bg-ink text-[#FAF6EE] pt-[env(safe-area-inset-top)]">
+        <div className={`mx-auto max-w-xl flex items-center gap-2 px-2 ${keyboard ? "h-12" : "h-16"}`}>
+          <button type="button" onClick={onMap} aria-label="Back to map" className="h-11 w-11 shrink-0 rounded-full flex items-center justify-center hover:bg-white/10">
+            <ChevronLeft className="w-6 h-6" aria-hidden />
+          </button>
+          <span aria-hidden className={`${keyboard ? "h-8 w-8 text-base" : "h-10 w-10 text-lg"} shrink-0 rounded-full bg-gold text-ink font-display flex items-center justify-center`}>
+            {name.charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-body font-bold text-[16px] leading-tight truncate">{name}</p>
+            <p className={`${keyboard ? "hidden" : ""} font-body text-[11.5px] text-gold font-semibold tracking-wide`}>STEP {index + 1} OF {total} · CHAT</p>
+          </div>
+          {onCall && (
+            <button type="button" onClick={onCall} aria-label={`Call ${name} free`} className="h-11 w-11 shrink-0 rounded-full border border-[#3A4150] text-gold flex items-center justify-center hover:bg-white/10">
+              <Phone className="w-5 h-5" aria-hidden />
+            </button>
+          )}
+          {onNext && (
+            <button
+              type="button"
+              onClick={onNext}
+              disabled={!nextOpen}
+              className="h-11 shrink-0 pl-4 pr-2.5 rounded-full bg-gold text-ink font-body font-bold text-sm inline-flex items-center gap-0.5 disabled:bg-[#1C222E] disabled:text-[#B9B2A4]"
+            >
+              {!nextOpen && <Lock className="w-3.5 h-3.5 mr-1" aria-hidden />}
+              Next
+              <ChevronRight className="w-4 h-4" aria-hidden />
+            </button>
+          )}
+        </div>
+        <div className="h-1" style={STRIPE} />
+      </div>
+      <div className="flex-1 min-h-0 flex flex-col bg-paper">
+        <div className="mx-auto w-full max-w-xl flex-1 min-h-0 flex flex-col">
+          {priceBar && <div className="shrink-0">{priceBar}</div>}
+          <div className="flex-1 min-h-0">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 /** Shown when the step you're on gets done: the next one has unlocked. */
 export const StepUnlocked = ({ title, nextTitle, onNext, onMap }: { title: string; nextTitle?: string; onNext?: () => void; onMap: () => void }) => (

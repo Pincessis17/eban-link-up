@@ -8,7 +8,8 @@ import { TravelerNav } from "@/components/TravelerNav";
 import { SignaturePad } from "@/components/SignaturePad";
 import { ProfileLink } from "@/components/ProfileLink";
 import { PriceChangeCard } from "@/components/PriceChangeCard";
-import { RequestMessages } from "@/components/RequestMessages";
+import { RequestMessages, CALL_OPEN_STATUSES } from "@/components/RequestMessages";
+import { useCalls } from "@/components/CallProvider";
 import { CallButton } from "@/components/CallButton";
 import { CantTakeParcel } from "@/components/CantTakeParcel";
 import { EvidencePicker } from "@/components/EvidencePicker";
@@ -19,7 +20,7 @@ import { IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { calcServiceFee, usePlatformFee } from "@/lib/fees";
 import { TravellerRecipientCard, DeliveryCodeForm } from "@/components/HandoverCard";
-import { JourneyMap, StepPage, StepUnlocked, useJustDone, journeyStates, PriceSplit, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
+import { JourneyMap, StepPage, StepUnlocked, ChatScreen, useJustDone, journeyStates, PriceSplit, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
 
 interface DeliveryRequest {
   id: string;
@@ -74,6 +75,7 @@ const btnLine = "w-full min-h-[52px] rounded-2xl border border-border bg-card fo
 
 const TravelerRequestDetail = () => {
   const fee = usePlatformFee();
+  const { startCall } = useCalls();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -360,17 +362,18 @@ const TravelerRequestDetail = () => {
   switch (step.key) {
     case "chat":
       page = (
-        <StepPage {...common} fill title={`Chat with ${Name}`}>
-          <div className="journey-extra shrink-0 [&>section]:mb-0">
-            <PriceChangeCard requestId={request.id} role="traveller" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />
-          </div>
-          <p className="journey-extra shrink-0 font-body text-sm text-slate">
-            You get {money(price)} + EBAN's fee {money(serviceFee)} = <strong className="text-ink">{Name} pays {money(price != null ? Number(price) + serviceFee : null)}</strong>
-          </p>
-          <div className="journey-chat flex-1 min-h-0">
-            <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} variant="page" />
-          </div>
-        </StepPage>
+        <ChatScreen
+          name={counterparty?.first_name ?? "The sender"}
+          index={viewing}
+          total={steps.length}
+          onMap={() => goTo(null)}
+          onNext={next != null ? () => goTo(next) : undefined}
+          nextOpen={nextOpen}
+          onCall={CALL_OPEN_STATUSES.includes(request.status) ? () => startCall(request.id, counterparty?.first_name ?? "them") : undefined}
+          priceBar={<PriceChangeCard compact requestId={request.id} role="traveller" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />}
+        >
+          <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} variant="page" />
+        </ChatScreen>
       );
       break;
     case "accept":

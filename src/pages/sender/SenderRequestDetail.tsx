@@ -8,7 +8,8 @@ import { DeleteButton } from "@/components/AdminDeleteButton";
 import { ProfileLink } from "@/components/ProfileLink";
 import { EvidencePicker } from "@/components/EvidencePicker";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
-import { RequestMessages } from "@/components/RequestMessages";
+import { RequestMessages, CALL_OPEN_STATUSES } from "@/components/RequestMessages";
+import { useCalls } from "@/components/CallProvider";
 import { CallButton } from "@/components/CallButton";
 import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
@@ -32,7 +33,7 @@ import { useLiveRefresh } from "@/lib/liveRefresh";
 import { SenderHandoverCard } from "@/components/HandoverCard";
 import { VerificationNudge } from "@/components/VerificationNudge";
 import { useVerification } from "@/hooks/useVerification";
-import { JourneyMap, StepPage, StepUnlocked, useJustDone, journeyStates, PriceSplit, PayMethodCard, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
+import { JourneyMap, StepPage, StepUnlocked, ChatScreen, useJustDone, journeyStates, PriceSplit, PayMethodCard, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
 
 /** Asks once before an action that can't be undone (releasing payment, cancelling). */
 const ConfirmAction = ({
@@ -162,6 +163,7 @@ const SenderRequestDetail = () => {
   const [rejection, setRejection] = useState<{ reason: string; created_at: string } | null>(null);
   const [withdrawal, setWithdrawal] = useState<{ reason: string; note: string | null; was_paid: boolean; created_at: string } | null>(null);
   const verification = useVerification();
+  const { startCall } = useCalls();
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
@@ -573,17 +575,18 @@ const SenderRequestDetail = () => {
       break;
     case "agree":
       page = (
-        <StepPage {...common} fill title={`Chat with ${TName}`}>
-          <div className="journey-extra shrink-0 [&>section]:mb-0">
-            <PriceChangeCard requestId={request.id} role="sender" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />
-          </div>
-          <p className="journey-extra shrink-0 font-body text-sm text-slate">
-            {TName}'s price {money(price)} + EBAN's fee {money(serviceFee)} = <strong className="text-ink">you pay {money(total)}</strong>
-          </p>
-          <div className="journey-chat flex-1 min-h-0">
-            <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} variant="page" />
-          </div>
-        </StepPage>
+        <ChatScreen
+          name={counterparty?.first_name ?? "Your traveler"}
+          index={viewing}
+          total={steps.length}
+          onMap={() => goTo(null)}
+          onNext={next != null ? () => goTo(next) : undefined}
+          nextOpen={nextOpen}
+          onCall={CALL_OPEN_STATUSES.includes(request.status) ? () => startCall(request.id, counterparty?.first_name ?? "them") : undefined}
+          priceBar={<PriceChangeCard compact requestId={request.id} role="sender" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />}
+        >
+          <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} variant="page" />
+        </ChatScreen>
       );
       break;
     case "pay": {
