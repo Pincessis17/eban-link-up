@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from "react";
-import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { useParams, useNavigate, Link, useSearchParams, useLocation } from "react-router-dom";
 import { MessageCircle, Package, Wallet, MapPin, PackageCheck, Plane, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -228,18 +228,37 @@ const TravelerRequestDetail = () => {
     { key: "deliver", title: "Deliver it", sub: "Photo and delivery code", done: DELIVERED.includes(s), icon: Plane },
     { key: "paid", title: `Get paid ${money(price)}`, sub: payout?.received_confirmed_at ? "Received" : "The finish line", done: !!payout?.received_confirmed_at, icon: Trophy, finish: true },
   ];
-  const { states } = journeyStates(steps);
+  const { states, current: currentIdx } = journeyStates(steps);
   const openIdx = stepParam ? Math.max(0, steps.findIndex((x) => x.key === stepParam)) : -1;
   // The chat is always reachable, whatever step you're on.
   const viewing = openIdx >= 0 && (states[openIdx] !== "locked" || steps[openIdx].key === "chat") ? openIdx : -1;
-  const [justDone, clearJustDone] = useJustDone(viewing >= 0 ? steps[viewing].key : null, viewing >= 0 ? steps[viewing].done : false);
+  const [justDone, clearJustDone] = useJustDone(!loading && viewing >= 0 ? steps[viewing].key : null, viewing >= 0 ? steps[viewing].done : false);
 
+  const location = useLocation();
+  const mapScroll = useRef(0);
+  /**
+   * Moving between the map and the steps. Steps opened from the map go on top of it in the history, and
+   * "Back to map" goes back to that same entry, so the phone's back button never returns to the chat.
+   * The map comes back where you left it.
+   */
   const goTo = (i: number | null) => {
     clearJustDone();
     setShowSignature(false);
-    setParams(i == null ? {} : { step: steps[i].key });
+    const fromMap = viewing < 0;
+    if (viewing < 0) mapScroll.current = window.scrollY;
+    if (i == null) {
+      if ((location.state as { fromMap?: boolean } | null)?.fromMap) navigate(-1);
+      else setParams({}, { replace: true });
+      return;
+    }
+    if (fromMap) setParams({ step: steps[i].key }, { state: { fromMap: true } });
+    else setParams({ step: steps[i].key }, { replace: true, state: location.state });
     window.scrollTo(0, 0);
   };
+  useEffect(() => {
+    if (viewing < 0 && !loading) window.requestAnimationFrame(() => window.scrollTo(0, mapScroll.current));
+  }, [viewing, loading]);
+  const nextHint = (i: number) => (states[i + 1] === "locked" ? `Opens after "${steps[currentIdx]?.title}"` : undefined);
 
   if (loading) {
     return (
@@ -369,6 +388,7 @@ const TravelerRequestDetail = () => {
           onMap={() => goTo(null)}
           onNext={next != null ? () => goTo(next) : undefined}
           nextOpen={nextOpen}
+          nextHint={nextHint(viewing)}
           onCall={CALL_OPEN_STATUSES.includes(request.status) ? () => startCall(request.id, counterparty?.first_name ?? "them") : undefined}
           priceBar={<PriceChangeCard compact requestId={request.id} role="traveller" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />}
         >

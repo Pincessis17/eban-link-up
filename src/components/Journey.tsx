@@ -231,7 +231,8 @@ export const StepPage = ({
 function useVisibleViewport() {
   const read = () => {
     const vv = typeof window !== "undefined" ? window.visualViewport : null;
-    return vv ? { top: vv.offsetTop, height: vv.height } : { top: 0, height: typeof window !== "undefined" ? window.innerHeight : 800 };
+    if (typeof window === "undefined") return { top: 0, height: 800, width: 400 };
+    return vv ? { top: vv.offsetTop, height: vv.height, width: Math.round(vv.width ?? window.innerWidth) } : { top: 0, height: window.innerHeight, width: window.innerWidth };
   };
   const [box, setBox] = useState(read);
   useEffect(() => {
@@ -262,6 +263,7 @@ export const ChatScreen = ({
   onMap,
   onNext,
   nextOpen,
+  nextHint,
   onCall,
   priceBar,
   children,
@@ -272,38 +274,102 @@ export const ChatScreen = ({
   onMap: () => void;
   onNext?: () => void;
   nextOpen: boolean;
+  /** Why Next is locked, read out and shown under the button's label. */
+  nextHint?: string;
   onCall?: () => void;
   priceBar?: ReactNode;
   children: ReactNode;
 }) => {
   const box = useVisibleViewport();
-  // The keyboard is open when the visible screen is clearly shorter than it has been.
-  const tallest = useRef(box.height);
-  tallest.current = Math.max(tallest.current, box.height);
-  const keyboard = box.height < tallest.current * 0.8;
-  // The page behind doesn't scroll while the chat is open.
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Typing in a box inside the chat?
+  const [typing, setTyping] = useState(false);
+  // The keyboard is open when you're typing and the visible screen is clearly shorter than it was.
+  // The "full height" is measured again whenever the width changes (turning the phone).
+  const full = useRef({ width: box.width, height: box.height });
+  if (box.width !== full.current.width) full.current = { width: box.width, height: box.height };
+  else if (!typing || box.height > full.current.height) full.current.height = Math.max(full.current.height, box.height);
+  const keyboard = typing && box.height < full.current.height * 0.8;
+  const landscape = box.width > full.current.height;
+  const tight = keyboard && landscape;
+
+  // A minimised call shows a "Return to call" bar at the very top: leave room for it.
+  const [callBar, setCallBar] = useState(() => document.body.classList.contains("has-callbar"));
+  useEffect(() => {
+    const obs = new MutationObserver(() => setCallBar(document.body.classList.contains("has-callbar")));
+    obs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    return () => obs.disconnect();
+  }, []);
+
+  // The page behind doesn't scroll, and pop-up messages appear just above the message box instead of over the header.
   useEffect(() => {
     const html = document.documentElement;
     const before = { body: document.body.style.overflow, html: html.style.overflow };
     document.body.style.overflow = "hidden";
     html.style.overflow = "hidden";
+    document.body.classList.add("chat-screen-open");
+    const style = document.createElement("style");
+    style.textContent = "body.chat-screen-open .eban-toast-viewport{top:auto;bottom:var(--chat-toast-bottom,88px);max-height:40vh}";
+    document.head.appendChild(style);
     return () => {
+      style.remove();
       document.body.style.overflow = before.body;
       html.style.overflow = before.html;
+      document.body.classList.remove("chat-screen-open");
+      html.style.removeProperty("--chat-toast-bottom");
     };
   }, []);
+  useEffect(() => {
+    const below = Math.max(0, window.innerHeight - (box.top + box.height));
+    document.documentElement.style.setProperty("--chat-toast-bottom", `${below + 80}px`);
+  }, [box.top, box.height]);
+
+  // Keyboard users: focus starts on "Back to map", Tab stays inside the chat, Escape goes back to the map.
+  useEffect(() => {
+    rootRef.current?.querySelector<HTMLElement>("[data-chat-back]")?.focus({ preventScroll: true });
+  }, []);
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      onMap();
+      return;
+    }
+    if (e.key !== "Tab" || !rootRef.current) return;
+    const items = Array.from(
+      rootRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), textarea, input, [tabindex="0"], a[href]'),
+    ).filter((el) => el.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || !rootRef.current.contains(at))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === last || !rootRef.current.contains(at))) { e.preventDefault(); first.focus(); }
+  };
+  const onFocusIn = (e: React.FocusEvent) => setTyping(/^(TEXTAREA|INPUT)$/.test((e.target as HTMLElement).tagName));
+  const onFocusOut = (e: React.FocusEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTyping(false);
+    else if (!/^(TEXTAREA|INPUT)$/.test((e.relatedTarget as HTMLElement | null)?.tagName ?? "")) setTyping(false);
+  };
+
+  const ring = "focus:outline-none focus-visible:ring-4 focus-visible:ring-gold";
+  const hintId = "chat-next-hint";
   return (
     <div
+      ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-label={`Chat with ${name}`}
       data-keyboard={keyboard}
+      data-tight={tight}
+      onKeyDown={onKeyDown}
+      onFocus={onFocusIn}
+      onBlur={onFocusOut}
       className="group fixed inset-x-0 z-[70] flex flex-col bg-ink"
-      style={{ top: box.top, height: box.height }}
+      style={{ top: box.top, height: box.height, paddingTop: callBar ? "calc(44px + env(safe-area-inset-top))" : undefined }}
     >
-      <div className="shrink-0 bg-ink text-[#FAF6EE] pt-[env(safe-area-inset-top)]">
-        <div className={`mx-auto max-w-xl flex items-center gap-2 px-2 ${keyboard ? "h-12" : "h-16"}`}>
-          <button type="button" onClick={onMap} aria-label="Back to map" className="h-11 w-11 shrink-0 rounded-full flex items-center justify-center hover:bg-white/10">
+      <div className={`shrink-0 bg-ink text-[#FAF6EE] ${callBar ? "" : "pt-[env(safe-area-inset-top)]"}`}>
+        <div className={`mx-auto max-w-xl flex items-center gap-2 px-2 ${tight ? "h-11" : keyboard ? "h-12" : "h-16"}`}>
+          <button type="button" data-chat-back onClick={onMap} aria-label="Back to map" className={`h-11 w-11 shrink-0 rounded-full flex items-center justify-center hover:bg-white/10 ${ring}`}>
             <ChevronLeft className="w-6 h-6" aria-hidden />
           </button>
           <span aria-hidden className={`${keyboard ? "h-8 w-8 text-base" : "h-10 w-10 text-lg"} shrink-0 rounded-full bg-gold text-ink font-display flex items-center justify-center`}>
@@ -311,10 +377,12 @@ export const ChatScreen = ({
           </span>
           <div className="min-w-0 flex-1">
             <p className="font-body font-bold text-[16px] leading-tight truncate">{name}</p>
-            <p className={`${keyboard ? "hidden" : ""} font-body text-[11.5px] text-gold font-semibold tracking-wide`}>STEP {index + 1} OF {total} · CHAT</p>
+            <p className={`${keyboard ? "hidden" : ""} font-body text-[11.5px] text-gold font-semibold tracking-wide truncate`}>
+              STEP {index + 1}/{total} · CHAT
+            </p>
           </div>
           {onCall && (
-            <button type="button" onClick={onCall} aria-label={`Call ${name} free`} className="h-11 w-11 shrink-0 rounded-full border border-[#3A4150] text-gold flex items-center justify-center hover:bg-white/10">
+            <button type="button" onClick={onCall} aria-label={`Call ${name} free`} className={`h-11 w-11 shrink-0 rounded-full border border-[#3A4150] text-gold flex items-center justify-center hover:bg-white/10 ${ring}`}>
               <Phone className="w-5 h-5" aria-hidden />
             </button>
           )}
@@ -323,7 +391,9 @@ export const ChatScreen = ({
               type="button"
               onClick={onNext}
               disabled={!nextOpen}
-              className="h-11 shrink-0 pl-4 pr-2.5 rounded-full bg-gold text-ink font-body font-bold text-sm inline-flex items-center gap-0.5 disabled:bg-[#1C222E] disabled:text-[#B9B2A4]"
+              aria-describedby={!nextOpen && nextHint ? hintId : undefined}
+              title={!nextOpen ? nextHint : undefined}
+              className={`h-11 shrink-0 pl-4 pr-2.5 rounded-full bg-gold text-ink font-body font-bold text-sm inline-flex items-center gap-0.5 disabled:bg-[#1C222E] disabled:text-[#D8D2C4] ${ring}`}
             >
               {!nextOpen && <Lock className="w-3.5 h-3.5 mr-1" aria-hidden />}
               Next
@@ -331,12 +401,23 @@ export const ChatScreen = ({
             </button>
           )}
         </div>
-        <div className="h-1" style={STRIPE} />
+        {!nextOpen && nextHint && !keyboard && (
+          <p id={hintId} className="mx-auto max-w-xl px-4 pb-1.5 -mt-1 text-right font-body text-[11.5px] text-[#D8D2C4]">
+            <Lock className="inline w-3 h-3 -mt-0.5 mr-1" aria-hidden />
+            {nextHint}
+          </p>
+        )}
+        {!(!nextOpen && nextHint && !keyboard) && nextHint && <span id={hintId} className="sr-only">{nextHint}</span>}
+        <div className={`${tight ? "hidden" : ""} h-1`} style={STRIPE} />
       </div>
       <div className="flex-1 min-h-0 flex flex-col bg-paper">
         <div className="mx-auto w-full max-w-xl flex-1 min-h-0 flex flex-col">
-          {priceBar && <div className="shrink-0">{priceBar}</div>}
-          <div className="flex-1 min-h-0">{children}</div>
+          {priceBar && (
+            <div className="shrink-0 group-data-[tight=true]:hidden group-has-[.price-editing]:flex-1 group-has-[.price-editing]:min-h-0 group-has-[.price-editing]:overflow-y-auto group-has-[.price-editing]:!block">
+              {priceBar}
+            </div>
+          )}
+          <div className="flex-1 min-h-0 group-has-[.price-editing]:hidden">{children}</div>
         </div>
       </div>
     </div>
@@ -345,7 +426,7 @@ export const ChatScreen = ({
 
 /** Shown when the step you're on gets done: the next one has unlocked. */
 export const StepUnlocked = ({ title, nextTitle, onNext, onMap }: { title: string; nextTitle?: string; onNext?: () => void; onMap: () => void }) => (
-  <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 bg-ink text-[#FAF6EE] flex flex-col">
+  <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[80] bg-ink text-[#FAF6EE] flex flex-col">
     <div className="h-1.5" style={STRIPE} />
     <div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
       <div className="w-24 h-24 rounded-full bg-gold flex items-center justify-center border-4 border-[#F3D57A] journey-pop">

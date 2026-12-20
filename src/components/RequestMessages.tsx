@@ -35,6 +35,9 @@ interface Message {
   created_at: string;
 }
 
+// A ?chat=1 link opens the chat once, not again every time the page re-renders its chat button.
+let chatLinkUsed = "";
+
 const seenKey = (requestId: string) => `eban-chat-seen-${requestId}`;
 const readSeen = (requestId: string) => {
   try {
@@ -71,14 +74,21 @@ export const RequestMessages = ({
   const callsOpen = CALL_OPEN_STATUSES.includes(status);
   const { startCall, busy } = useCalls();
   const [calls, setCalls] = useState<CallLog[]>([]);
-  const [expanded, setExpanded] = useState(() => {
-    try { return new URLSearchParams(window.location.search).get("chat") === "1"; } catch { return false; }
-  });
+  const chatParam = (() => {
+    try { return new URLSearchParams(window.location.search).get("chat") === "1" && chatLinkUsed !== window.location.href; } catch { return false; }
+  })();
+  // A link with ?chat=1 (e.g. "Chat" on the call screen) opens the chat: the chat page if there is one, else the pop-up.
+  const [expanded, setExpanded] = useState(() => variant === "bubble" && !onOpenPage && chatParam);
   const [contact, setContact] = useState<{ first_name: string; phone: string | null } | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [seenAt, setSeenAt] = useState(() => readSeen(requestId));
   const [body, setBody] = useState("");
-  const [sending, setSending] = useState(false);
+  const bodyRef = useRef("");
+  bodyRef.current = body;
+  const [sendError, setSendError] = useState<string | null>(null);
+  // Messages waiting to reach the server, oldest first. They show at once as "Sending…" and go one by one, in order.
+  const outbox = useRef<{ id: string; text: string }[]>([]);
+  const flushing = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -90,20 +100,33 @@ export const RequestMessages = ({
 
   const load = useCallback(async () => {
     if (!chatOpen) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("messages")
       .select("id, author_id, body, created_at")
       .eq("request_id", requestId)
       .order("created_at", { ascending: true });
-    setMessages(data ?? []);
+    // A failed refresh (bad signal) keeps what's on screen instead of emptying the chat.
+    if (!error && data) {
+      // Messages still on their way stay on screen, after the ones the server has.
+      setMessages((current) => [...(data as Message[]), ...current.filter((m) => outbox.current.some((o) => o.id === m.id))]);
+    }
     const { data: c } = await (supabase as any)
       .from("calls")
       .select("id, caller_id, status, created_at, answered_at, ended_at")
       .eq("request_id", requestId)
       .order("created_at", { ascending: true });
-    setCalls(((c ?? []) as CallLog[]).filter((x) => !["ringing", "active"].includes(x.status)));
+    if (c) setCalls(((c ?? []) as CallLog[]).filter((x) => !["ringing", "active"].includes(x.status)));
   }, [requestId, chatOpen]);
   useLiveRefresh(load);
+
+  useEffect(() => {
+    if (variant === "bubble" && chatParam && openPageRef.current) {
+      chatLinkUsed = window.location.href;
+      openPageRef.current();
+    }
+    // Only on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // "Chat" on the call screen, or a link with ?chat=1, opens the panel.
   useEffect(() => {
@@ -191,31 +214,42 @@ export const RequestMessages = ({
   const unread = messages.filter((m) => m.author_id !== user?.id && m.created_at > seenAt).length;
 
   const inputRef = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
-  const sendingRef = useRef(false);
-  /**
-   * One tap sends. The message shows straight away (marked "Sending…") and the box clears and keeps
-   * focus, so the keyboard stays open for the next message. If it fails, the text comes back.
-   */
-  const send = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const text = body.trim();
-    if (!text || !user || sendingRef.current) return;
-    sendingRef.current = true;
-    setSending(true);
-    const tempId = `sending-${Date.now()}`;
-    setMessages((ms) => [...ms, { id: tempId, author_id: user.id, body: text, created_at: new Date().toISOString() }]);
-    setBody("");
-    inputRef.current?.focus();
-    const { error } = await supabase.from("messages").insert({ request_id: requestId, author_id: user.id, body: text });
-    sendingRef.current = false;
-    setSending(false);
-    if (error) {
-      setMessages((ms) => ms.filter((m) => m.id !== tempId));
-      setBody((b) => (b ? b : text));
-      toast({ title: "Couldn't send", description: errMsg(error), variant: "destructive" });
-      return;
+  /** Sends what's waiting, one at a time and in order. A failure puts that text back in the box. */
+  const flush = useCallback(async () => {
+    if (flushing.current || !user) return;
+    flushing.current = true;
+    while (outbox.current.length) {
+      const item = outbox.current[0];
+      const { error } = await supabase.from("messages").insert({ request_id: requestId, author_id: user.id, body: item.text });
+      outbox.current.shift();
+      if (error) {
+        setMessages((ms) => ms.filter((m) => m.id !== item.id));
+        setBody((b) => (b.trim() ? `${item.text}\n${b}` : item.text));
+        const why = errMsg(error);
+        if (variant === "page") setSendError(`Couldn't send "${item.text.slice(0, 40)}${item.text.length > 40 ? "…" : ""}". It's back in the box: check your signal and try again.`);
+        else toast({ title: "Couldn't send", description: why, variant: "destructive" });
+      } else {
+        await load();
+      }
     }
-    load();
+    flushing.current = false;
+  }, [user, requestId, load, variant]);
+  /**
+   * One tap always sends, even while an earlier message is still on its way: the message shows at once
+   * ("Sending…"), the box clears and keeps focus so the keyboard stays open, and messages go in order.
+   */
+  const send = (e?: React.FormEvent | Event) => {
+    e?.preventDefault();
+    const text = bodyRef.current.trim();
+    if (!text || !user) return;
+    const id = `sending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    outbox.current.push({ id, text });
+    setMessages((ms) => [...ms, { id, author_id: user.id, body: text, created_at: new Date().toISOString() }]);
+    setBody("");
+    bodyRef.current = "";
+    setSendError(null);
+    inputRef.current?.focus();
+    void flush();
   };
   // Tapping Send mustn't take focus away from the message box: on phones that closes the keyboard,
   // the page jumps, and the tap misses the button (so it took two taps).
@@ -361,10 +395,14 @@ export const RequestMessages = ({
 
   if (variant === "page") {
     if (!chatOpen) {
+      const why =
+        status === "cancelled" ? "This request was cancelled, so the chat is closed."
+        : ["draft", "submitted"].includes(status) ? "The chat opens once a traveler is matched with this request."
+        : "The chat isn't open for this request right now.";
       return (
-        <div className="m-4 rounded-2xl border border-border bg-card p-5 font-body text-sm text-muted-foreground flex items-start gap-2">
+        <div className="m-4 rounded-2xl border border-border bg-card p-5 font-body text-sm text-ink flex items-start gap-2">
           <Lock className="w-4 h-4 mt-0.5 text-gold-dark shrink-0" aria-hidden />
-          Chat opens as soon as a traveler is matched with this request and closes if the request is cancelled.
+          {why}
         </div>
       );
     }
@@ -383,6 +421,9 @@ export const RequestMessages = ({
         send={send}
         keepFocus={keepFocus}
         inputRef={inputRef}
+        sendError={sendError}
+        clearError={() => setSendError(null)}
+        status={status}
       />
     );
   }
@@ -474,7 +515,12 @@ const PageChat = ({
   send,
   keepFocus,
   inputRef,
+  sendError,
+  clearError,
 }: {
+  sendError: string | null;
+  clearError: () => void;
+  status: string;
   requestId: string;
   otherName?: string;
   userId?: string;
@@ -491,15 +537,32 @@ const PageChat = ({
 }) => {
   const listRef = useRef<HTMLDivElement>(null);
   const [tipOpen, setTipOpen] = useState(false);
+  const [unseen, setUnseen] = useState(0);
   const stuck = useRef(true);
   const count = timeline.length;
+  // Messages I've just sent show up as "sending-…" items: that's how we know a new one is mine.
+  const mineSending = timeline.filter((t) => t.kind === "msg" && t.m.id.startsWith("sending-")).length;
+  const prevCount = useRef(count);
+  const prevMine = useRef(mineSending);
 
-  // Stay at the newest message: when one arrives, and when the keyboard opens or closes.
+  // Stay at the newest message when you're already there (or it's your own). If you've scrolled up to read,
+  // new messages don't yank you down: a "New message" button appears instead.
   const toBottom = useCallback(() => {
     const el = listRef.current;
     if (el && stuck.current) el.scrollTop = el.scrollHeight;
   }, []);
-  useEffect(() => { stuck.current = true; toBottom(); }, [count, toBottom]);
+  useEffect(() => {
+    const added = count - prevCount.current;
+    const iSent = mineSending > prevMine.current;
+    prevCount.current = count;
+    prevMine.current = mineSending;
+    if (iSent) stuck.current = true;
+    if (added <= 0) { if (iSent) toBottom(); return; }
+    if (stuck.current) { toBottom(); setUnseen(0); }
+    else setUnseen((u) => u + added);
+  }, [count, mineSending, toBottom]);
+  useEffect(() => { toBottom(); }, [toBottom]);
+  const jumpDown = () => { stuck.current = true; setUnseen(0); const el = listRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); };
   useEffect(() => {
     const vv = window.visualViewport;
     const on = () => window.requestAnimationFrame(toBottom);
@@ -509,7 +572,9 @@ const PageChat = ({
   }, [toBottom]);
   const onScroll = () => {
     const el = listRef.current;
-    if (el) stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    if (!el) return;
+    stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    if (stuck.current) setUnseen(0);
   };
 
   // The box grows with the message, up to about five lines.
@@ -520,19 +585,33 @@ const PageChat = ({
     el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
   }, [body, inputRef]);
 
-  const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      send();
-    }
-  };
+  // Enter sends; Shift+Enter starts a new line. We listen for the line break itself ("beforeinput") rather
+  // than the Enter key: on Android, Gboard reports keys typed while a word is underlined as code 229, but
+  // the line break only arrives after the word is committed, so the whole message (last word included) goes.
+  const shiftHeld = useRef(false);
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    const onBefore = (e: InputEvent) => {
+      if ((e.inputType === "insertLineBreak" || e.inputType === "insertParagraph") && !shiftHeld.current) {
+        e.preventDefault();
+        sendRef.current();
+      }
+    };
+    el.addEventListener("beforeinput", onBefore);
+    return () => el.removeEventListener("beforeinput", onBefore);
+  }, [inputRef]);
+  const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => { shiftHeld.current = e.shiftKey; };
+  const onKeyUp = (e: React.KeyboardEvent<HTMLTextAreaElement>) => { shiftHeld.current = e.shiftKey; };
 
   let lastDay = "";
   const who = otherName ?? "them";
   // Ready-made first messages: tapping one puts it in the box to edit or send.
   const starters = [`Hi ${otherName ?? ""}!`.replace(" !", "!"), "When can we meet for the handover?", "Is the price okay for you?"];
   return (
-    <div className="flex flex-col h-full min-h-0 bg-paper">
+    <div className="relative flex flex-col h-full min-h-0 bg-paper">
       <div
         ref={listRef}
         onScroll={onScroll}
@@ -548,7 +627,7 @@ const PageChat = ({
               type="button"
               onClick={() => setTipOpen((v) => !v)}
               aria-expanded={tipOpen}
-              className="inline-flex items-center gap-1.5 rounded-full bg-gold/15 border border-gold/40 px-3 py-1.5 font-body text-[12px] font-semibold text-ink"
+              className="inline-flex items-center gap-1.5 min-h-11 rounded-full bg-gold/15 border border-gold/40 px-3.5 font-body text-[12px] font-semibold text-ink focus:outline-none focus-visible:ring-4 focus-visible:ring-gold"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-gold-dark shrink-0" aria-hidden />
               Only pay through EBAN to stay protected
@@ -579,7 +658,7 @@ const PageChat = ({
                     key={t}
                     type="button"
                     onClick={() => { setBody(t); inputRef.current?.focus(); }}
-                    className="rounded-full border-2 border-gold bg-card px-3.5 py-2 text-[13px] font-semibold text-ink active:bg-gold/20"
+                    className="min-h-11 rounded-full border-2 border-gold bg-card px-4 text-[13px] font-semibold text-ink active:bg-gold/20 focus:outline-none focus-visible:ring-4 focus-visible:ring-gold/60"
                   >
                     {t}
                   </button>
@@ -611,12 +690,12 @@ const PageChat = ({
                 <div key={`call-${c.id}`} className="contents">
                   {sep}
                   <div className="self-center my-1">
-                    <div className={`flex items-center gap-2 rounded-full border px-3 py-1.5 font-body text-xs ${missed && !mine ? "border-destructive/30 text-destructive bg-destructive/5" : "border-border text-slate bg-card"}`}>
+                    <div className={`flex items-center gap-2 rounded-full border px-3 py-1 font-body text-xs ${missed && !mine ? "border-destructive/40 text-[#9B1C1C] bg-card" : "border-border text-slate bg-card"}`}>
                       {missed && !mine ? <PhoneMissed className="w-3.5 h-3.5" /> : failed ? <PhoneOff className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
                       <span>{label}</span>
-                      <span className="opacity-60">{clock(c.created_at)}</span>
+                      <span>{clock(c.created_at)}</span>
                       {callsOpen && missed && !mine && (
-                        <button type="button" onClick={onCall} disabled={callBusy} className="ml-1 font-semibold underline underline-offset-2 text-ink disabled:opacity-50">Call back</button>
+                        <button type="button" onClick={onCall} disabled={callBusy} className="ml-1 min-h-11 px-2 font-semibold underline underline-offset-2 text-ink disabled:opacity-50">Call back</button>
                       )}
                     </div>
                   </div>
@@ -641,7 +720,7 @@ const PageChat = ({
                   >
                     <span className="sr-only">{mine ? "You: " : `${otherName ?? "They"}: `}</span>
                     {m.body}
-                    <span className={`block text-right text-[10.5px] mt-0.5 ${mine ? "text-ink/60" : "text-slate"}`}>
+                    <span className={`block text-right text-[11px] mt-0.5 ${mine ? "text-ink/80" : "text-slate"}`}>
                       {pending ? "Sending…" : clock(m.created_at)}
                     </span>
                   </div>
@@ -652,7 +731,28 @@ const PageChat = ({
         </div>
       </div>
 
+      {unseen > 0 && (
+        <button
+          type="button"
+          onClick={jumpDown}
+          className="absolute left-1/2 -translate-x-1/2 z-10 min-h-11 px-4 rounded-full bg-ink text-gold font-body text-sm font-bold shadow-lg"
+          style={{ bottom: "84px" }}
+        >
+          {unseen === 1 ? "New message" : `${unseen} new messages`} ↓
+        </button>
+      )}
       <div className="shrink-0 border-t border-border bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        {sendError && (
+          <p role="alert" className="font-body text-[12.5px] text-[#9B1C1C] bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2 mb-2 flex items-start gap-2">
+            <span className="flex-1">{sendError}</span>
+            <button type="button" onClick={clearError} className="-my-2 -mr-2 min-h-11 px-2 font-semibold underline">OK</button>
+          </p>
+        )}
+        {body.length > 1800 && (
+          <p className={`font-body text-[12px] mb-1 text-right ${body.length >= 2000 ? "text-[#9B1C1C] font-bold" : "text-slate"}`} aria-live="polite">
+            {body.length} / 2000 characters{body.length >= 2000 ? ": that's the limit" : ""}
+          </p>
+        )}
         {CONTACT_PATTERN.test(body) && (
           <p className="font-body text-[11px] text-ink bg-gold/15 border border-gold/40 rounded-lg px-3 py-1.5 mb-2 flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 shrink-0 text-gold-dark" aria-hidden />
@@ -668,10 +768,11 @@ const PageChat = ({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             onKeyDown={onKey}
+            onKeyUp={onKeyUp}
             maxLength={2000}
             enterKeyHint="send"
             placeholder={`Message ${who}…`}
-            className="flex-1 min-w-0 resize-none bg-paper border-2 border-border rounded-3xl px-4 py-2.5 font-body text-[16px] leading-6 text-ink placeholder:text-slate/70 focus:outline-none focus:border-gold"
+            className="flex-1 min-w-0 resize-none bg-paper border-2 border-border rounded-3xl px-4 py-2.5 font-body text-[16px] leading-6 text-ink placeholder:text-slate focus:outline-none focus:border-ink focus:ring-4 focus:ring-gold/50"
           />
           <button
             type="submit"
@@ -679,7 +780,7 @@ const PageChat = ({
             onMouseDown={keepFocus}
             disabled={!body.trim()}
             aria-label="Send message"
-            className="shrink-0 h-12 w-12 rounded-full bg-ink text-gold flex items-center justify-center shadow-md active:scale-95 transition-transform disabled:bg-secondary disabled:text-muted-foreground disabled:shadow-none"
+            className="shrink-0 h-12 w-12 rounded-full bg-ink text-gold flex items-center justify-center shadow-md active:scale-95 transition-transform disabled:bg-secondary disabled:text-muted-foreground disabled:shadow-none focus:outline-none focus-visible:ring-4 focus-visible:ring-gold"
           >
             <Send className="w-5 h-5" aria-hidden />
           </button>

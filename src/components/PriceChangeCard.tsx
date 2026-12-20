@@ -106,6 +106,14 @@ export const PriceChangeCard = ({
               <span className="text-xs text-muted-foreground whitespace-nowrap">was <span className="line-through">{money(current)}</span></span>
             </div>
           </div>
+          <div className="flex gap-2.5">
+            <button onClick={send} disabled={busy || !typedOk} className="flex-1 min-h-[50px] rounded-xl bg-gold text-ink font-bold text-sm disabled:opacity-50">
+              {typedOk ? `Send ${money(typed)} to ${otherName ?? "the sender"}` : "Enter the new price"}
+            </button>
+            <button onClick={() => { setEditing(false); setValue(""); }} disabled={busy} className="min-h-[50px] px-4 rounded-xl border border-border font-semibold text-sm">
+              Cancel
+            </button>
+          </div>
           {typed > 0 && (
             <div className="rounded-2xl border border-border bg-background px-4 divide-y divide-border text-sm">
               <div className="flex justify-between py-3"><span>You get</span><strong className="text-emerald-700">{money(typed)}</strong></div>
@@ -117,14 +125,6 @@ export const PriceChangeCard = ({
             <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
             {other} has to accept the new price before paying. You can change it again until they pay, then it's locked.
           </p>
-          <div className="flex gap-2.5">
-            <button onClick={send} disabled={busy || !typedOk} className="flex-1 min-h-[50px] rounded-xl bg-gold text-ink font-bold text-sm disabled:opacity-50">
-              {typedOk ? `Send ${money(typed)} to ${otherName ?? "the sender"}` : "Enter the new price"}
-            </button>
-            <button onClick={() => { setEditing(false); setValue(""); }} disabled={busy} className="min-h-[50px] px-4 rounded-xl border border-border font-semibold text-sm">
-              Cancel
-            </button>
-          </div>
         </div>
   );
 
@@ -146,7 +146,17 @@ export const PriceChangeCard = ({
                 <span className="font-display text-2xl text-ink leading-none">{money(after)}</span>
               </p>
             </div>
-            {/* While the keyboard is open the buttons fold away; they're back as soon as it closes. */}
+            <p className="mt-1 text-[12.5px] text-ink">
+              {money(pending.new_price)} to {other} + {money(after - Number(pending.new_price))} EBAN fee
+            </p>
+            {/* While you're typing, the answer buttons fold into one "Answer" button that closes the keyboard and shows them. */}
+            <button
+              type="button"
+              onClick={() => (document.activeElement as HTMLElement | null)?.blur()}
+              className="hidden group-data-[keyboard=true]:flex mt-1.5 w-full min-h-11 items-center justify-center rounded-xl bg-ink text-paper font-bold text-sm"
+            >
+              Answer the new price
+            </button>
             <div className="mt-2.5 flex gap-2 group-data-[keyboard=true]:hidden">
               <button onClick={() => answer(true)} disabled={busy} className="flex-1 min-h-11 rounded-xl bg-ink text-paper font-bold text-sm disabled:opacity-50">
                 Accept {money(after)}
@@ -168,7 +178,8 @@ export const PriceChangeCard = ({
     }
     // Traveler
     if (editing) {
-      return <section className="bg-card border-b-2 border-gold max-h-[48vh] overflow-y-auto font-body">{editor}</section>;
+      // While editing, the editor takes the chat screen (the chat comes back on Send or Cancel).
+      return <section className="price-editing bg-card border-b-2 border-gold font-body">{editor}</section>;
     }
     return (
       <section className="bg-card border-b border-border px-4 py-2.5 font-body">
@@ -178,7 +189,7 @@ export const PriceChangeCard = ({
             <span className="text-slate text-[12.5px]"> · {otherName ?? "the sender"} pays {money(total(current))}</span>
           </p>
           {open && (
-            <button onClick={startEdit} className="shrink-0 inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full bg-gold text-ink font-bold text-[13px]">
+            <button onClick={startEdit} className="shrink-0 inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full bg-gold text-ink font-bold text-[13px] focus:outline-none focus-visible:ring-4 focus-visible:ring-ink/40">
               <Pencil className="w-3.5 h-3.5" aria-hidden /> {pending ? "Change again" : "Change"}
             </button>
           )}
