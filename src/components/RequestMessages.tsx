@@ -49,7 +49,23 @@ const readSeen = (requestId: string) => {
  * Sits in the corner as a button, opens into a small panel and folds away again,
  * so it never makes the page longer.
  */
-export const RequestMessages = ({ requestId, status, otherName, raised = false }: { requestId: string; status: string; otherName?: string; raised?: boolean }) => {
+export const RequestMessages = ({
+  requestId,
+  status,
+  otherName,
+  raised = false,
+  variant = "bubble",
+  onOpenPage,
+}: {
+  requestId: string;
+  status: string;
+  otherName?: string;
+  raised?: boolean;
+  /** "page": the chat fills its container (the journey's chat page). "bubble": a button in the corner. */
+  variant?: "bubble" | "page";
+  /** With the bubble: open the chat page instead of a pop-up. */
+  onOpenPage?: () => void;
+}) => {
   const { user } = useAuth();
   const chatOpen = CHAT_OPEN_STATUSES.includes(status);
   const callsOpen = CALL_OPEN_STATUSES.includes(status);
@@ -67,12 +83,9 @@ export const RequestMessages = ({ requestId, status, otherName, raised = false }
   const bubbleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const wasExpanded = useRef(expanded);
-  // Anything on the page can open the chat ("Open the chat" buttons on the journey steps).
-  useEffect(() => {
-    const open = () => setExpanded(true);
-    window.addEventListener("eban:open-chat", open);
-    return () => window.removeEventListener("eban:open-chat", open);
-  }, []);
+  const isOpen = variant === "page" || expanded;
+  const openPageRef = useRef(onOpenPage);
+  openPageRef.current = onOpenPage;
   const availabilityNotified = useRef<string | null>(null);
 
   const load = useCallback(async () => {
@@ -95,13 +108,15 @@ export const RequestMessages = ({ requestId, status, otherName, raised = false }
   // "Chat" on the call screen, or a link with ?chat=1, opens the panel.
   useEffect(() => {
     const open = () => {
+      if (variant === "page") return;
+      if (openPageRef.current) { openPageRef.current(); return; }
       setExpanded(true);
       // From the call screen: put focus straight in the message box.
       window.setTimeout(() => panelRef.current?.querySelector<HTMLElement>("input, button")?.focus(), 0);
     };
     window.addEventListener("eban:open-chat", open);
     return () => window.removeEventListener("eban:open-chat", open);
-  }, []);
+  }, [variant]);
 
   useEffect(() => {
     if (!chatOpen) return;
@@ -145,18 +160,18 @@ export const RequestMessages = ({ requestId, status, otherName, raised = false }
 
   // Opening the chat marks everything as read.
   useEffect(() => {
-    if (!expanded || !lastTime) return;
+    if (!isOpen || !lastTime) return;
     setSeenAt(lastTime);
     try {
       localStorage.setItem(seenKey(requestId), lastTime);
     } catch {
       /* ignore */
     }
-  }, [expanded, lastTime, requestId]);
+  }, [isOpen, lastTime, requestId]);
 
   useEffect(() => {
-    if (expanded) endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [messages.length, expanded]);
+    if (isOpen) endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [messages.length, isOpen]);
 
   // Keyboard and screen reader focus: into the panel when it opens, back to the chat button when it folds away.
   useEffect(() => {
@@ -197,7 +212,7 @@ export const RequestMessages = ({ requestId, status, otherName, raised = false }
     <button
       ref={bubbleRef}
       type="button"
-      onClick={() => setExpanded((v) => !v)}
+      onClick={() => (onOpenPage && chatOpen ? onOpenPage() : setExpanded((v) => !v))}
       aria-expanded={expanded}
       aria-label={expanded ? "Close chat" : chatOpen ? (unread > 0 ? `Open chat, ${unread} unread` : "Open chat") : "Chat not available"}
       className="relative h-14 w-14 rounded-full bg-gradient-gold text-accent-foreground flex items-center justify-center hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -225,6 +240,128 @@ export const RequestMessages = ({ requestId, status, otherName, raised = false }
   );
 
   const panel = "w-[min(92vw,380px)] bg-card rounded-2xl border border-border shadow-2xl p-4";
+
+  const panelBody = (
+    <>
+      <p className="font-body text-[11px] text-muted-foreground mb-3">
+        Ask questions and agree on the handover here. {callsOpen ? "You can also call free with the phone button." : "Free calls open here once the payment is confirmed."}
+      </p>
+      <p className="font-body text-[11px] text-foreground bg-gold/10 border border-gold/30 rounded-lg px-3 py-2 mb-3 flex items-start gap-2">
+        <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-gold-dark" />
+        It is safer to pay through EBAN. EBAN holds your money until the parcel arrives, and EBAN steps in if something goes wrong.
+      </p>
+      {contact && (
+        <p className="font-body text-xs text-foreground bg-secondary/60 rounded-xl px-3 py-2 mb-3 flex items-center gap-2">
+          <Phone className="w-3.5 h-3.5 text-gold-dark shrink-0" />
+          <span>
+            Handover contact: <strong>{contact.first_name}</strong>
+            {contact.phone ? <> · <span className="font-mono">{contact.phone}</span></> : " (no phone number added yet, use the chat)"}
+          </span>
+        </p>
+      )}
+
+      <div className={`${variant === "page" ? "flex-1 min-h-[160px]" : "h-64 max-h-[45vh]"} overflow-y-auto space-y-2 mb-3 pr-1`} role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
+        {timeline.length === 0 && (
+          <p className="font-body text-sm text-muted-foreground text-center py-6">No messages yet. Say hello.</p>
+        )}
+        {timeline.map((item) => {
+          if (item.kind === "call") {
+            const c = item.c;
+            const mine = c.caller_id === user?.id;
+            const missed = c.status === "missed" || c.status === "declined";
+            const failed = c.status === "failed";
+            const label = c.status === "ended"
+              ? `Voice call · ${callLength(c)}`
+              : failed ? "Call couldn't connect"
+              : mine ? (c.status === "declined" ? `${otherName ?? "They"} couldn't answer` : "No answer")
+              : `Missed call from ${otherName ?? "them"}`;
+            return (
+              <div key={`call-${c.id}`} className="flex justify-center">
+                <div className={`flex items-center gap-2 rounded-full border px-3 py-1.5 font-body text-xs ${missed && !mine ? "border-destructive/30 text-destructive bg-destructive/5" : "border-border text-muted-foreground bg-background"}`}>
+                  {missed && !mine ? <PhoneMissed className="w-3.5 h-3.5" /> : failed ? <PhoneOff className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
+                  <span>{label}</span>
+                  <span className="opacity-60">{new Date(c.created_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
+                  {callsOpen && missed && !mine && (
+                    <button type="button" onClick={call} disabled={busy} className="ml-1 font-semibold underline underline-offset-2 text-foreground disabled:opacity-50">Call back</button>
+                  )}
+                </div>
+              </div>
+            );
+          }
+          const m = item.m;
+          const mine = m.author_id === user?.id;
+          return (
+            <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+              <div
+                className={`max-w-[85%] rounded-2xl px-3.5 py-2 font-body text-sm whitespace-pre-wrap break-words ${
+                  mine ? "bg-gradient-gold text-accent-foreground" : "bg-secondary text-foreground"
+                }`}
+              >
+                <span className="sr-only">{mine ? "You: " : `${otherName ?? "They"}: `}</span>
+                {m.body}
+                <span className="block text-[11px] opacity-80 mt-1">
+                  {new Date(m.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+        <div ref={endRef} />
+      </div>
+
+      {CONTACT_PATTERN.test(body) && (
+        <p className="font-body text-[11px] text-foreground bg-gold/15 border border-gold/40 rounded-lg px-3 py-2 mb-2 flex items-start gap-2">
+          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-gold-dark" />
+          Paying through EBAN keeps you covered: disputes, refunds and your ratings only work for deliveries paid there.
+        </p>
+      )}
+      <form onSubmit={send} className="flex gap-2">
+        <input
+          id={`chat-input-${requestId}`}
+          aria-label={otherName ? `Message to ${otherName}` : "Message"}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          maxLength={2000}
+          placeholder="Write a message..."
+          className="flex-1 min-w-0 bg-background border border-border rounded-xl px-3.5 py-2.5 font-body text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+        />
+        <button
+          type="submit"
+          disabled={sending || !body.trim()}
+          className="min-h-11 min-w-11 flex items-center justify-center bg-gradient-gold text-accent-foreground rounded-xl px-3.5 hover:opacity-90 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="Send message"
+        >
+          <Send className="w-4 h-4" />
+        </button>
+      </form>
+    </>
+  );
+
+  if (variant === "page") {
+    if (!chatOpen) {
+      return (
+        <div className="rounded-2xl border border-border bg-card p-5 font-body text-sm text-muted-foreground flex items-start gap-2">
+          <Lock className="w-4 h-4 mt-0.5 text-gold-dark shrink-0" aria-hidden />
+          Chat opens as soon as a traveler is matched with this request and closes if the request is cancelled.
+        </div>
+      );
+    }
+    return (
+      <div ref={panelRef} className="flex flex-col h-full min-h-0 bg-card rounded-2xl border border-border p-4" aria-label={otherName ? `Chat with ${otherName}` : "Chat"}>
+        {callsOpen && (
+          <button
+            type="button"
+            onClick={call}
+            disabled={busy}
+            className="self-start mb-3 inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-ink text-gold-light font-body text-sm font-semibold disabled:opacity-50"
+          >
+            <Phone className="w-4 h-4" aria-hidden /> Call {otherName ?? "them"} free
+          </button>
+        )}
+        {panelBody}
+      </div>
+    );
+  }
 
   if (!chatOpen) {
     return (
@@ -272,97 +409,7 @@ export const RequestMessages = ({ requestId, status, otherName, raised = false }
               </button>
             </div>
           </div>
-          <p className="font-body text-[11px] text-muted-foreground mb-3">
-            Ask questions and agree on the handover here. {callsOpen ? "You can also call free with the phone button." : "Free calls open here once the payment is confirmed."}
-          </p>
-          <p className="font-body text-[11px] text-foreground bg-gold/10 border border-gold/30 rounded-lg px-3 py-2 mb-3 flex items-start gap-2">
-            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-gold-dark" />
-            It is safer to pay through EBAN. EBAN holds your money until the parcel arrives, and EBAN steps in if something goes wrong.
-          </p>
-          {contact && (
-            <p className="font-body text-xs text-foreground bg-secondary/60 rounded-xl px-3 py-2 mb-3 flex items-center gap-2">
-              <Phone className="w-3.5 h-3.5 text-gold-dark shrink-0" />
-              <span>
-                Handover contact: <strong>{contact.first_name}</strong>
-                {contact.phone ? <> · <span className="font-mono">{contact.phone}</span></> : " (no phone number added yet, use the chat)"}
-              </span>
-            </p>
-          )}
-
-          <div className="h-64 max-h-[45vh] overflow-y-auto space-y-2 mb-3 pr-1" role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
-            {timeline.length === 0 && (
-              <p className="font-body text-sm text-muted-foreground text-center py-6">No messages yet. Say hello.</p>
-            )}
-            {timeline.map((item) => {
-              if (item.kind === "call") {
-                const c = item.c;
-                const mine = c.caller_id === user?.id;
-                const missed = c.status === "missed" || c.status === "declined";
-                const failed = c.status === "failed";
-                const label = c.status === "ended"
-                  ? `Voice call · ${callLength(c)}`
-                  : failed ? "Call couldn't connect"
-                  : mine ? (c.status === "declined" ? `${otherName ?? "They"} couldn't answer` : "No answer")
-                  : `Missed call from ${otherName ?? "them"}`;
-                return (
-                  <div key={`call-${c.id}`} className="flex justify-center">
-                    <div className={`flex items-center gap-2 rounded-full border px-3 py-1.5 font-body text-xs ${missed && !mine ? "border-destructive/30 text-destructive bg-destructive/5" : "border-border text-muted-foreground bg-background"}`}>
-                      {missed && !mine ? <PhoneMissed className="w-3.5 h-3.5" /> : failed ? <PhoneOff className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
-                      <span>{label}</span>
-                      <span className="opacity-60">{new Date(c.created_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
-                      {callsOpen && missed && !mine && (
-                        <button type="button" onClick={call} disabled={busy} className="ml-1 font-semibold underline underline-offset-2 text-foreground disabled:opacity-50">Call back</button>
-                      )}
-                    </div>
-                  </div>
-                );
-              }
-              const m = item.m;
-              const mine = m.author_id === user?.id;
-              return (
-                <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                  <div
-                    className={`max-w-[85%] rounded-2xl px-3.5 py-2 font-body text-sm whitespace-pre-wrap break-words ${
-                      mine ? "bg-gradient-gold text-accent-foreground" : "bg-secondary text-foreground"
-                    }`}
-                  >
-                    <span className="sr-only">{mine ? "You: " : `${otherName ?? "They"}: `}</span>
-                    {m.body}
-                    <span className="block text-[11px] opacity-80 mt-1">
-                      {new Date(m.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-            <div ref={endRef} />
-          </div>
-
-          {CONTACT_PATTERN.test(body) && (
-            <p className="font-body text-[11px] text-foreground bg-gold/15 border border-gold/40 rounded-lg px-3 py-2 mb-2 flex items-start gap-2">
-              <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-gold-dark" />
-              Paying through EBAN keeps you covered: disputes, refunds and your ratings only work for deliveries paid there.
-            </p>
-          )}
-          <form onSubmit={send} className="flex gap-2">
-            <input
-              id={`chat-input-${requestId}`}
-              aria-label={otherName ? `Message to ${otherName}` : "Message"}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              maxLength={2000}
-              placeholder="Write a message..."
-              className="flex-1 min-w-0 bg-background border border-border rounded-xl px-3.5 py-2.5 font-body text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-            />
-            <button
-              type="submit"
-              disabled={sending || !body.trim()}
-              className="min-h-11 min-w-11 flex items-center justify-center bg-gradient-gold text-accent-foreground rounded-xl px-3.5 hover:opacity-90 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Send message"
-            >
-              <Send className="w-4 h-4" />
-            </button>
-          </form>
+          {panelBody}
         </div>
       )}
       {bubble}

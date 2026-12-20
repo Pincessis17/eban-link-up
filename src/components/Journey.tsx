@@ -158,6 +158,7 @@ export const StepPage = ({
   nextOpen,
   nextLabel = "Next step",
   primary,
+  fill = false,
 }: {
   index: number;
   total: number;
@@ -171,10 +172,12 @@ export const StepPage = ({
   nextLabel?: string;
   /** Replaces the Next button with the step's own main action. */
   primary?: ReactNode;
+  /** The content fills the screen between the header and the buttons (the chat). */
+  fill?: boolean;
 }) => (
   <div className="bg-background min-h-[calc(100vh-64px)]">
     <div className="h-1.5" style={STRIPE} />
-    <div className="mx-auto max-w-xl px-5 pt-4 pb-40 lg:pb-28">
+    <div className={fill ? "mx-auto max-w-xl px-5 pt-3 flex flex-col h-[calc(100dvh-64px-60px-77px)] lg:h-[calc(100dvh-64px-77px)]" : "mx-auto max-w-xl px-5 pt-4 pb-40 lg:pb-28"}>
       <div className="flex items-center justify-between">
         <button type="button" onClick={onMap} className="-ml-2 inline-flex items-center gap-1 min-h-11 px-2 rounded-lg font-body text-[15px] font-semibold text-ink hover:bg-secondary">
           <ChevronLeft className="w-5 h-5" aria-hidden /> Map
@@ -185,10 +188,10 @@ export const StepPage = ({
           ))}
         </div>
       </div>
-      <p className="mt-5 font-body text-[13px] font-bold tracking-[.1em] text-gold-dark">STEP {index + 1} OF {total}</p>
-      <h1 className="font-display text-[30px] leading-tight text-ink mt-1">{title}</h1>
-      {intro && <div className="font-body text-[15px] text-slate mt-2">{intro}</div>}
-      <div className="mt-6 space-y-5">{children}</div>
+      <p className={`${fill ? "mt-2" : "mt-5"} font-body text-[13px] font-bold tracking-[.1em] text-gold-dark`}>STEP {index + 1} OF {total}</p>
+      <h1 className={`font-display ${fill ? "text-2xl" : "text-[30px]"} leading-tight text-ink mt-1`}>{title}</h1>
+      {intro && !fill && <div className="font-body text-[15px] text-slate mt-2">{intro}</div>}
+      {fill ? <div className="mt-3 pb-3 flex-1 min-h-0 flex flex-col gap-3">{children}</div> : <div className="mt-6 space-y-5">{children}</div>}
     </div>
     <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] lg:bottom-0 z-30 bg-background/95 backdrop-blur border-t border-border">
       <div className="mx-auto max-w-xl px-5 py-3 flex gap-3">

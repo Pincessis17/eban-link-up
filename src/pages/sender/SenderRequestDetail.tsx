@@ -286,7 +286,8 @@ const SenderRequestDetail = () => {
   const { states } = journeyStates(steps);
   const stepParam = params.get("step");
   const openIdx = stepParam ? Math.max(0, steps.findIndex((x) => x.key === stepParam)) : -1;
-  const viewing = openIdx >= 0 && states[openIdx] !== "locked" ? openIdx : -1;
+  // The chat (the "agree" step) is always reachable once there's a traveler.
+  const viewing = openIdx >= 0 && (states[openIdx] !== "locked" || (steps[openIdx].key === "agree" && !!request?.matched_traveller_id)) ? openIdx : -1;
   const [justDone, clearJustDone] = useJustDone(viewing >= 0 ? steps[viewing].key : null, viewing >= 0 ? steps[viewing].done : false);
 
   const goTo = (i: number | null) => {
@@ -331,7 +332,10 @@ const SenderRequestDetail = () => {
     : null;
   const canPay = verification.submitted || verification.verified;
 
-  const chat = hasTraveler ? <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} raised={viewing >= 0} /> : null;
+  // In the corner on every page except the chat step itself; tapping it opens the chat step.
+  const chat = hasTraveler && viewing !== 1 ? (
+    <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} raised={viewing >= 0} onOpenPage={() => goTo(1)} />
+  ) : null;
 
   const confirmButton = (label: string, className: string) => (
     <ConfirmAction
@@ -569,11 +573,16 @@ const SenderRequestDetail = () => {
       break;
     case "agree":
       page = (
-        <StepPage {...common} title={`Agree with ${TName}`} intro={<>Talk about the parcel. If {tName} changes the price, you'll see it here to accept before you pay.</>}>
-          {split}
-          <PriceChangeCard requestId={request.id} role="sender" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />
-          {travelerCard}
-          <OpenChatButton name={counterparty?.first_name} />
+        <StepPage {...common} fill title={`Chat with ${TName}`}>
+          <div className="shrink-0 [&>section]:mb-0">
+            <PriceChangeCard requestId={request.id} role="sender" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />
+          </div>
+          <p className="shrink-0 font-body text-sm text-slate">
+            {TName}'s price {money(price)} + EBAN's fee {money(serviceFee)} = <strong className="text-ink">you pay {money(total)}</strong>
+          </p>
+          <div className="flex-1 min-h-0">
+            <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} variant="page" />
+          </div>
         </StepPage>
       );
       break;
