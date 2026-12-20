@@ -13,6 +13,34 @@ import { useLiveRefresh } from "@/lib/liveRefresh";
 const SECONDS = 12;
 const TICKS = 72;
 const MIME_CHOICES = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
+/** Shortest recording we accept; anything shorter is recorded again instead of being sent. */
+const MIN_SECONDS = 10;
+
+/**
+ * How long a recorded video really is. Phone browsers write WebM files without a length, so the
+ * video element reports Infinity until it is asked to seek to the end.
+ */
+const measureSeconds = (blob: Blob) =>
+  new Promise<number>((resolve) => {
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    v.muted = true;
+    const url = URL.createObjectURL(blob);
+    const done = (n: number) => { URL.revokeObjectURL(url); resolve(n); };
+    const timeout = window.setTimeout(() => done(NaN), 4000);
+    v.onloadedmetadata = () => {
+      if (Number.isFinite(v.duration)) { window.clearTimeout(timeout); done(v.duration); return; }
+      v.ontimeupdate = () => {
+        v.ontimeupdate = null;
+        window.clearTimeout(timeout);
+        done(Number.isFinite(v.duration) ? v.duration : NaN);
+      };
+      v.currentTime = 1e101;
+    };
+    v.onerror = () => { window.clearTimeout(timeout); done(NaN); };
+    v.src = url;
+  });
+
 const pickMime = () => (typeof MediaRecorder === "undefined" ? "" : MIME_CHOICES.find((m) => MediaRecorder.isTypeSupported(m)) ?? "");
 
 type Check = { id: string; status: string; reviewer_note: string | null; created_at: string };
@@ -35,6 +63,9 @@ const VerifyIdentity = () => {
   const blobRef = useRef<Blob | null>(null);
   const timerRef = useRef<number | null>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
+  const secondsRef = useRef(SECONDS);
+  const abortRef = useRef<string | null>(null);
+  const wakeRef = useRef<{ release: () => Promise<void> } | null>(null);
 
   useEffect(() => {
     if (phase === "ready" || phase === "failed") nextRef.current?.focus();
@@ -55,17 +86,40 @@ const VerifyIdentity = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
   };
+  const releaseWake = () => {
+    wakeRef.current?.release().catch(() => {});
+    wakeRef.current = null;
+  };
   useEffect(() => () => {
     stopStream();
+    releaseWake();
     if (timerRef.current) window.clearInterval(timerRef.current);
   }, []);
+
+  // Phones pause recording when the screen locks, the app goes to the background or a call comes in.
+  // That would leave a short or broken video, so stop and ask to record again.
+  const abortRecording = useCallback((why: string) => {
+    const rec = recRef.current;
+    if (!rec || rec.state === "inactive") return;
+    abortRef.current = why;
+    if (timerRef.current) window.clearInterval(timerRef.current);
+    rec.stop();
+  }, []);
+  useEffect(() => {
+    if (phase !== "recording") return;
+    const onHide = () => document.hidden && abortRecording("The recording stopped because the screen locked or you left the app. Keep EBAN open for the full 12 seconds.");
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [phase, abortRecording]);
 
   const openCamera = async () => {
     setError(null);
     try {
       // Video only: nobody has to speak, they just need to be clearly visible.
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } }, audio: false });
       streamRef.current = stream;
+      // If the camera is taken away (another app, a call), stop instead of recording a frozen picture.
+      stream.getVideoTracks().forEach((t) => (t.onended = () => abortRecording("The camera stopped while recording. Close other apps using the camera and try again.")));
       setPhase("ready");
       requestAnimationFrame(() => {
         if (liveRef.current) {
@@ -91,7 +145,7 @@ const VerifyIdentity = () => {
       setError(`Your video didn't send. Check your internet and try again. (${errMsg(upErr)})`);
       return setPhase("failed");
     }
-    const { error } = await (supabase as any).rpc("submit_identity_video", { p_path: path, p_mime: blob.type, p_seconds: SECONDS, p_challenge: turnLeftFirst ? "left-first" : "right-first" });
+    const { error } = await (supabase as any).rpc("submit_identity_video", { p_path: path, p_mime: blob.type, p_seconds: secondsRef.current, p_challenge: turnLeftFirst ? "left-first" : "right-first" });
     if (error) {
       setError(errMsg(error));
       return setPhase("failed");
@@ -105,33 +159,60 @@ const VerifyIdentity = () => {
   const startRecording = () => {
     if (!streamRef.current) return;
     chunksRef.current = [];
+    abortRef.current = null;
     const mime = pickMime();
-    const rec = new MediaRecorder(streamRef.current, mime ? { mimeType: mime, videoBitsPerSecond: 1_000_000 } : { videoBitsPerSecond: 1_000_000 });
+    const rec = new MediaRecorder(streamRef.current, mime ? { mimeType: mime, videoBitsPerSecond: 800_000 } : { videoBitsPerSecond: 800_000 });
     rec.ondataavailable = (e) => e.data.size > 0 && chunksRef.current.push(e.data);
-    rec.onstop = () => {
-      blobRef.current = new Blob(chunksRef.current, { type: rec.mimeType || mime || "video/webm" });
+    let started = 0;
+    rec.onstop = async () => {
+      if (timerRef.current) window.clearInterval(timerRef.current);
+      releaseWake();
       stopStream();
+      const recordedMs = started ? performance.now() - started : 0;
+      if (abortRef.current) {
+        blobRef.current = null;
+        setError(abortRef.current);
+        return setPhase("failed");
+      }
+      const blob = new Blob(chunksRef.current, { type: rec.mimeType || mime || "video/webm" });
+      // Check the video really is long enough before sending it.
+      const measured = await measureSeconds(blob);
+      const seconds = Number.isFinite(measured) && measured > 0 ? measured : recordedMs / 1000;
+      if (blob.size < 20_000 || seconds < MIN_SECONDS) {
+        blobRef.current = null;
+        setError(`Your video was only ${Math.max(0, Math.round(seconds))} seconds long. Record again and keep EBAN open until the ring is full.`);
+        return setPhase("failed");
+      }
+      secondsRef.current = Math.round(seconds);
+      blobRef.current = blob;
       send();
     };
+    // The 12 seconds count from when recording really starts, not from the button tap.
+    rec.onstart = () => {
+      started = performance.now();
+      setElapsedMs(0);
+      timerRef.current = window.setInterval(() => {
+        const ms = performance.now() - started;
+        setElapsedMs(Math.min(ms, SECONDS * 1000));
+        if (ms >= SECONDS * 1000 + 250) {
+          if (timerRef.current) window.clearInterval(timerRef.current);
+          rec.state !== "inactive" && rec.stop();
+        }
+      }, 100);
+    };
     recRef.current = rec;
-    rec.start(500);
     setElapsedMs(0);
     setPhase("recording");
-    const started = Date.now();
-    timerRef.current = window.setInterval(() => {
-      const ms = Date.now() - started;
-      setElapsedMs(Math.min(ms, SECONDS * 1000));
-      if (ms >= SECONDS * 1000) {
-        if (timerRef.current) window.clearInterval(timerRef.current);
-        rec.state !== "inactive" && rec.stop();
-      }
-    }, 100);
+    // Keep the screen awake while recording, where the phone allows it.
+    (navigator as any).wakeLock?.request?.("screen").then((l: any) => (wakeRef.current = l)).catch(() => {});
+    rec.start(1000);
   };
 
   const recordAgain = () => {
     blobRef.current = null;
     setError(null);
-    setPhase("idle");
+    if (consent) openCamera();
+    else setPhase("idle");
   };
 
   const elapsed = Math.floor(elapsedMs / 1000);
@@ -231,7 +312,7 @@ const VerifyIdentity = () => {
                     {phase === "ready" && "Fit your face inside the circle"}
                     {phase === "recording" && step.title}
                     {phase === "sending" && "Sending your face check…"}
-                    {phase === "failed" && "Your video didn't send"}
+                    {phase === "failed" && (blobRef.current ? "Your video didn't send" : "Let's record that again")}
                     {phase === "done" && "Face check sent"}
                   </p>
                   <p className="font-body text-sm text-paper/70 mt-1">
@@ -247,8 +328,8 @@ const VerifyIdentity = () => {
                 )}
                 {phase === "failed" && (
                   <div className="flex justify-center gap-3 mt-4">
-                    <button onClick={recordAgain} className="inline-flex items-center gap-1.5 border border-white/25 text-xs font-body font-semibold px-5 py-3 rounded-xl text-paper/80"><RotateCcw className="w-3.5 h-3.5" aria-hidden /> Record again</button>
-                    <button ref={nextRef} onClick={send} className="bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl">Try sending again</button>
+                    <button ref={blobRef.current ? undefined : nextRef} onClick={recordAgain} className={blobRef.current ? "inline-flex items-center gap-1.5 border border-white/25 text-xs font-body font-semibold px-5 py-3 rounded-xl text-paper/80" : "inline-flex items-center gap-1.5 bg-gradient-gold text-accent-foreground text-sm font-body font-bold px-6 py-3.5 rounded-xl"}><RotateCcw className="w-3.5 h-3.5" aria-hidden /> Record again</button>
+                    {blobRef.current && <button ref={nextRef} onClick={send} className="bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl">Try sending again</button>}
                   </div>
                 )}
                 {phase === "done" && (

@@ -8,6 +8,38 @@ import { ReviewBadge, ReviewTabs, type ReviewFilter } from "@/components/ReviewS
 import { errMsg } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 
+/**
+ * Face-check videos recorded on phones are WebM files without a length in them, so players show the
+ * wrong length and can stop early or refuse to seek. Seeking to the end once makes the browser work
+ * out the real length; then it plays from the start as normal.
+ */
+const ReviewVideo = ({ src }: { src: string }) => {
+  const [seconds, setSeconds] = useState<number | null>(null);
+  return (
+    <div className="mt-4 w-full max-w-sm">
+      <video
+        src={src}
+        controls
+        playsInline
+        preload="metadata"
+        className="w-full rounded-xl bg-black"
+        onLoadedMetadata={(e) => {
+          const v = e.currentTarget;
+          if (Number.isFinite(v.duration)) return setSeconds(v.duration);
+          const fix = () => {
+            v.removeEventListener("timeupdate", fix);
+            if (Number.isFinite(v.duration)) setSeconds(v.duration);
+            v.currentTime = 0;
+          };
+          v.addEventListener("timeupdate", fix);
+          v.currentTime = 1e101;
+        }}
+      />
+      {seconds != null && <p className="font-body text-xs text-muted-foreground mt-1">Length: {Math.round(seconds)} seconds</p>}
+    </div>
+  );
+};
+
 type Row = { id: string; user_id: string; video_path: string; file_deleted_at: string | null; challenge_code: string | null; status: string; reviewer_note: string | null; created_at: string; name: string; role: string; email: string; url: string | null };
 
 const AdminIdentity = () => {
@@ -141,7 +173,7 @@ const AdminIdentity = () => {
                   </div>
                 </div>
 
-                {r.url && <video src={r.url} controls playsInline className="mt-4 w-full max-w-sm rounded-xl bg-black" />}
+                {r.url && <ReviewVideo src={r.url} />}
 
                 {r.status === "pending" && (
                   <>
