@@ -34,6 +34,10 @@ export interface ParcelCheck {
   arrival_weight_kg?: number | null;
   seal_intact?: boolean | null;
   collected_at?: string | null;
+  /** Agents only: tries left on the recipient's collection code (0 = locked). */
+  code_attempts_left?: number | null;
+  dropoff_at?: string | null;
+  dropoff_note?: string | null;
   points?: EbanPoints | null;
 }
 

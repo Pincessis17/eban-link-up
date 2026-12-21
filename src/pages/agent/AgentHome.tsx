@@ -21,6 +21,8 @@ interface Job {
   departure_date: string | null;
   dropoff_slot: string | null;
   seal_number: string | null;
+  code_locked?: boolean | null;
+  dropoff_at?: string | null;
 }
 
 const GROUPS: { key: string; title: string; hint: (j: Job) => string }[] = [
@@ -109,6 +111,9 @@ const AgentHome = () => {
                           {j.item_type ?? "Parcel"} · {j.weight_kg} kg
                         </p>
                         <p className="font-body text-sm text-[#B9B2A4] truncate">{g.hint(j)}</p>
+                        {j.code_locked && j.check_status === "at_arrivals" && (
+                          <span className="mt-1 inline-block rounded-full bg-[#B3261E] text-white px-2.5 py-0.5 font-body text-[12px] font-bold tracking-[.1em]">CODE LOCKED</span>
+                        )}
                       </div>
                       <ChevronRight className="w-5 h-5 text-gold shrink-0" aria-hidden />
                     </Link>

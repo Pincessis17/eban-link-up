@@ -8,7 +8,9 @@ import { loadEvidence } from "@/lib/evidence";
 import { EvidencePicker } from "@/components/EvidencePicker";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
 import { type ParcelCheck, when } from "@/components/ParcelCheck";
+import { useAuth } from "@/hooks/useAuth";
 import { AgentShell, agentInput, agentBtnGold, agentBtnGreen, agentBtnLine } from "./AgentShell";
+import { CodeLockPanel } from "./CodeLockPanel";
 
 interface Req {
   id: string;
@@ -47,6 +49,9 @@ const AgentParcel = () => {
   const [refusing, setRefusing] = useState(false);
   const [reason, setReason] = useState("");
   const [sealOk, setSealOk] = useState<boolean | null>(null);
+  const [lockedNow, setLockedNow] = useState(false);
+  const { profile } = useAuth();
+  const isAdmin = profile?.role === "Admin";
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -70,7 +75,10 @@ const AgentParcel = () => {
       return null;
     }
     if (data === "wrong") toast({ title: "Wrong code", description: "Ask them to check it.", variant: "destructive" });
-    else if (data === "locked") toast({ title: "Too many tries", description: "Call EBAN before handing it over.", variant: "destructive" });
+    else if (data === "locked") {
+      setLockedNow(true);
+      toast({ title: "Code locked", description: "Don't hand it over yet.", variant: "destructive" });
+    }
     else toast({ title: data === "dispute" ? "Dispute opened. Keep the parcel." : ok });
     setCode("");
     load();
@@ -210,6 +218,8 @@ const AgentParcel = () => {
 
         {st === "at_arrivals" && (
           <>
+            {!(lockedNow || check?.code_attempts_left === 0) && (
+            <>
             <div>
               <Label htmlFor="r-code">RECIPIENT'S 4-DIGIT CODE</Label>
               <input id="r-code" inputMode="numeric" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className={`${agentInput} text-2xl tracking-[.3em] font-display`} placeholder="····" />
@@ -217,6 +227,17 @@ const AgentParcel = () => {
             <button type="button" className={agentBtnGold} disabled={busy || code.length !== 4} onClick={() => run("agent_hand_to_recipient", { p_request: req.id, p_code: code }, "Collected. All done!")}>
               Hand to the recipient
             </button>
+            </>
+            )}
+            <CodeLockPanel
+              requestId={req.id}
+              locked={lockedNow || check?.code_attempts_left === 0}
+              isAdmin={isAdmin}
+              onDone={() => {
+                setLockedNow(false);
+                load();
+              }}
+            />
           </>
         )}
 
