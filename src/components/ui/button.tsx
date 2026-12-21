@@ -5,11 +5,12 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-bold ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-brass text-ink hover:bg-[#CB9A22] active:bg-[#BE901F]",
+        default: "bg-ink text-white hover:bg-ink-2 shadow-[0_8px_20px_-10px_rgba(31,35,40,0.6)]",
+        gold: "bg-brass text-ink hover:bg-[#E8A51C]",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline: "border border-line bg-white text-ink hover:bg-paper-2",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
@@ -17,9 +18,9 @@ const buttonVariants = cva(
         link: "text-brass-deep underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-11 px-5",
-        sm: "h-9 rounded-lg px-3.5",
-        lg: "h-12 rounded-lg px-7",
+        default: "h-12 px-5",
+        sm: "h-10 rounded-xl px-3.5",
+        lg: "h-14 rounded-2xl px-7 text-[15px]",
         icon: "h-11 w-11",
       },
     },
