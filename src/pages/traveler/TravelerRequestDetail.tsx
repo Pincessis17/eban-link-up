@@ -38,6 +38,8 @@ interface DeliveryRequest {
   special_handling_flags: string[];
   agreed_price: number | null;
   offered_price: number | null;
+  handling_fee?: number | null;
+  handover_mode?: "eban_checked" | "direct" | null;
 }
 
 interface Counterparty {
@@ -215,6 +217,7 @@ const TravelerRequestDetail = () => {
   const Name = counterparty?.first_name ?? "The sender";
   const price = request ? request.agreed_price ?? request.offered_price : null;
   const serviceFee = price != null ? calcServiceFee(price, fee) : 0;
+  const handling = Number(request?.handling_fee ?? 0);
   const feeNote = `${fee.percent}%, at least ${money(fee.minimum)}`;
   const accepted = match?.status === "accepted";
   const s = request?.status ?? "";
@@ -326,7 +329,7 @@ const TravelerRequestDetail = () => {
     </div>
   );
 
-  const split = <PriceSplit view="traveler" price={price} fee={serviceFee} feeNote={feeNote} senderName={counterparty?.first_name} />;
+  const split = <PriceSplit view="traveler" price={price} fee={serviceFee} handling={handling} feeNote={feeNote} senderName={counterparty?.first_name} />;
   const reportIssue = IN_FLIGHT.includes(request.status) && (
     <div className="text-center pt-2"><ReportIssueButton requestId={request.id} onDone={load} /></div>
   );
@@ -391,7 +394,7 @@ const TravelerRequestDetail = () => {
           nextHint={nextHint(viewing)}
           onCall={CALL_OPEN_STATUSES.includes(request.status) ? () => startCall(request.id, counterparty?.first_name ?? "them") : undefined}
           callLocked={["matched", "accepted_by_traveller"].includes(request.status)}
-          priceBar={<PriceChangeCard compact requestId={request.id} role="traveller" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />}
+          priceBar={<PriceChangeCard compact requestId={request.id} role="traveller" requestStatus={request.status} price={price} handling={handling} otherName={counterparty?.first_name} onChanged={load} />}
         >
           <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} variant="page" />
         </ChatScreen>
@@ -430,7 +433,7 @@ const TravelerRequestDetail = () => {
           intro={step.done ? <>{Name} has paid. EBAN is holding the money until the parcel arrives.</> : <>Waiting for {name} to pay EBAN. Don't take the parcel until this step is done.</>}
         >
           {split}
-          {!step.done && <PriceChangeCard requestId={request.id} role="traveller" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />}
+          {!step.done && <PriceChangeCard requestId={request.id} role="traveller" requestStatus={request.status} price={price} handling={handling} otherName={counterparty?.first_name} onChanged={load} />}
           {!step.done && <Note tone="gold" title="Nothing to do here yet">We'll send you a notification the moment EBAN confirms the payment. This step opens the next one by itself.</Note>}
           {!step.done && request.status === "accepted_by_traveller" && <CantTakeParcel requestId={request.id} paid={false} senderName={counterparty?.first_name} />}
           <OpenChatButton name={counterparty?.first_name} />

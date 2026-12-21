@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PAYMENT_METHODS, paymentReference } from "@/lib/paymentConfig";
 import { calcServiceFee, usePlatformFee } from "@/lib/fees";
+import { quote, usePricing } from "@/lib/pricing";
 import { SENDER_DELETABLE, IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { SenderHandoverCard } from "@/components/HandoverCard";
@@ -90,6 +91,8 @@ interface DeliveryRequest {
   created_at: string;
   matched_traveller_id: string | null;
   offered_price: number | null;
+  handling_fee?: number | null;
+  handover_mode?: "eban_checked" | "direct" | null;
   agreed_price: number | null;
   delivered_at: string | null;
   matched_at?: string | null;
@@ -160,6 +163,7 @@ const SenderRequestDetail = () => {
   const [counterparty, setCounterparty] = useState<Counterparty | null>(null);
   const [payment, setPayment] = useState<{ status: string; amount: number; service_fee: number } | null>(null);
   const feeSettings = usePlatformFee();
+  const pricing = usePricing();
   const [rejection, setRejection] = useState<{ reason: string; created_at: string } | null>(null);
   const [withdrawal, setWithdrawal] = useState<{ reason: string; note: string | null; was_paid: boolean; created_at: string } | null>(null);
   const verification = useVerification();
@@ -268,7 +272,8 @@ const SenderRequestDetail = () => {
   const TName = counterparty?.first_name ?? "Your traveler";
   const price = request ? request.agreed_price ?? request.offered_price : null;
   const serviceFee = price != null ? calcServiceFee(price, feeSettings) : 0;
-  const total = price != null ? Number(price) + serviceFee : null;
+  const handling = Number(request?.handling_fee ?? 0);
+  const total = price != null ? Number(price) + serviceFee + handling : null;
   const feeNote = `${feeSettings.percent}%, at least ${money(feeSettings.minimum)}`;
 
   const steps: JourneyStep[] = [
@@ -393,7 +398,7 @@ const SenderRequestDetail = () => {
     </div>
   );
 
-  const split = <PriceSplit view="sender" price={price} fee={serviceFee} feeNote={feeNote} travelerName={counterparty?.first_name} />;
+  const split = <PriceSplit view="sender" price={price} fee={serviceFee} handling={handling} feeNote={feeNote} travelerName={counterparty?.first_name} />;
   const reportIssue = IN_FLIGHT.includes(request.status) && (
     <div className="text-center pt-2"><ReportIssueButton requestId={request.id} onDone={load} /></div>
   );
@@ -534,18 +539,20 @@ const SenderRequestDetail = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="ed-kg" className="font-body text-xs font-semibold text-ink mb-1 block">Weight (kg)</label>
-                  <input id="ed-kg" type="number" step="0.1" min="0" required className={fieldClasses} value={form.weightKg} onChange={(e) => setForm({ ...form, weightKg: e.target.value })} />
+                  <input id="ed-kg" type="number" step="0.1" min="0" max={pricing.maxKg} required className={fieldClasses} value={form.weightKg} onChange={(e) => setForm({ ...form, weightKg: e.target.value })} />
                 </div>
                 <div>
                   <label htmlFor="ed-val" className="font-body text-xs font-semibold text-ink mb-1 block">Value (USD)</label>
                   <input id="ed-val" type="number" step="1" min="0" required className={fieldClasses} value={form.itemValue} onChange={(e) => setForm({ ...form, itemValue: e.target.value })} />
                 </div>
               </div>
-              <div>
+              {pricing.allowPriceChanges ? <div>
                 <label htmlFor="ed-offer" className="font-body text-xs font-semibold text-ink mb-1 block">Price you offer the traveler (USD)</label>
                 <input id="ed-offer" type="number" step="0.5" min="0" className={fieldClasses} placeholder="Empty: use the traveler's price per kg" value={form.offeredPrice} onChange={(e) => setForm({ ...form, offeredPrice: e.target.value })} />
                 <p className="font-body text-xs text-muted-foreground mt-1">EBAN's fee is added when you pay.</p>
-              </div>
+              </div> : (
+                <p className="font-body text-xs text-muted-foreground">New total: <strong className="text-ink">{money(quote(parseFloat(form.weightKg) || 0, request.handover_mode === "direct" ? "direct" : "eban_checked", pricing).total)}</strong></p>
+              )}
               <div className="flex gap-3">
                 <button type="button" onClick={() => setEditing(false)} disabled={saving} className={btnLine}>Cancel</button>
                 <button type="submit" disabled={saving} className="w-full min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink disabled:opacity-50">
@@ -569,7 +576,7 @@ const SenderRequestDetail = () => {
               )}
               {price != null && (
                 <p className="text-xs text-muted-foreground mt-3">
-                  Total {money(total)} with EBAN's fee{request.agreed_price == null && " (based on your offer; the traveler confirms when they claim it)"}.
+                  You pay <strong className="text-ink">{money(total)}</strong>{handling ? `, including ${money(handling)} EBAN handling` : ""}.
                 </p>
               )}
               <div className="flex flex-wrap gap-2 mt-3">
@@ -604,7 +611,7 @@ const SenderRequestDetail = () => {
           nextHint={nextHint(viewing)}
           onCall={CALL_OPEN_STATUSES.includes(request.status) ? () => startCall(request.id, counterparty?.first_name ?? "them") : undefined}
           callLocked={["matched", "accepted_by_traveller"].includes(request.status)}
-          priceBar={<PriceChangeCard compact requestId={request.id} role="sender" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />}
+          priceBar={<PriceChangeCard compact requestId={request.id} role="sender" requestStatus={request.status} price={price} handling={handling} otherName={counterparty?.first_name} onChanged={load} />}
         >
           <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} variant="page" />
         </ChatScreen>
@@ -647,7 +654,7 @@ const SenderRequestDetail = () => {
                 </div>
               ) : (
                 <>
-                  <PayMethodCard total={total} price={price} fee={serviceFee} travelerName={counterparty?.first_name} reference={paymentReference(request.id)} />
+                  <PayMethodCard total={total} price={price} fee={serviceFee} handling={handling} travelerName={counterparty?.first_name} reference={paymentReference(request.id)} />
                   {methodsReady && (
                     <EvidencePicker
                       requestId={request.id}

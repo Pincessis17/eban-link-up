@@ -3,7 +3,8 @@ import { Pencil, Tag, Info, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { errMsg, money } from "@/lib/marketplace";
-import { calcServiceFee, usePlatformFee } from "@/lib/fees";
+import { calcServiceFee } from "@/lib/fees";
+import { usePricing } from "@/lib/pricing";
 import { useLiveTick } from "@/lib/liveRefresh";
 
 type Change = { id: string; old_price: number; new_price: number; status: "pending" | "accepted" | "declined" | "replaced"; created_at: string };
@@ -19,6 +20,7 @@ export const PriceChangeCard = ({
   otherName,
   onChanged,
   compact = false,
+  handling = 0,
 }: {
   requestId: string;
   role: "sender" | "traveller";
@@ -28,8 +30,11 @@ export const PriceChangeCard = ({
   onChanged?: () => void;
   /** A slim bar for the top of the chat screen. A price waiting for the sender's answer still stands out. */
   compact?: boolean;
+  /** EBAN handling (EBAN-checked parcels), added to what the sender pays. */
+  handling?: number;
 }) => {
-  const fee = usePlatformFee();
+  const pricing = usePricing();
+  const fee = pricing.fee;
   const tick = useLiveTick();
   const [latest, setLatest] = useState<Change | null>(null);
   const [editing, setEditing] = useState(false);
@@ -52,9 +57,10 @@ export const PriceChangeCard = ({
     load();
   }, [load, tick]);
 
-  const open = OPEN_FOR_PRICE_CHANGE.includes(requestStatus);
+  // Prices are fixed by EBAN unless bargaining is switched on in the admin Fees page.
+  const open = pricing.allowPriceChanges && OPEN_FOR_PRICE_CHANGE.includes(requestStatus);
   const pending = latest?.status === "pending" ? latest : null;
-  const total = (p: number | null | undefined) => (p ? Number(p) + calcServiceFee(p, fee) : 0);
+  const total = (p: number | null | undefined) => (p ? Number(p) + calcServiceFee(p, fee) + Number(handling || 0) : 0);
 
   const typed = Math.round(Number(value.replace(/[^0-9.]/g, "")) * 100) / 100;
   const typedOk = typed > 0 && typed <= 10000 && typed !== Number(price ?? 0);
@@ -171,7 +177,7 @@ export const PriceChangeCard = ({
       if (!price) return null;
       return (
         <div className="flex items-center justify-between gap-3 bg-card border-b border-border px-4 py-2.5 font-body">
-          <p className="text-[12px] leading-tight text-slate min-w-0">{other}'s price {money(current)}<br />+ EBAN's fee {money(calcServiceFee(current, fee))}</p>
+          <p className="text-[12px] leading-tight text-slate min-w-0">{other} {money(current)} + EBAN fee {money(calcServiceFee(current, fee))}{handling ? <><br />+ Handling {money(handling)}</> : null}</p>
           <p className="shrink-0 text-sm text-ink">You pay <strong className="font-display text-lg">{money(total(current))}</strong></p>
         </div>
       );

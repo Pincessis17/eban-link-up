@@ -10,6 +10,7 @@ import { TravelerNav } from "@/components/TravelerNav";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { errMsg, formatDate, money } from "@/lib/marketplace";
 import { useLiveTick } from "@/lib/liveRefresh";
+import { travelerPay, usePricing } from "@/lib/pricing";
 
 type OpenRequest = Database["public"]["Functions"]["browse_open_requests"]["Returns"][number];
 type MyTrip = Pick<
@@ -22,6 +23,7 @@ const norm = (s: string) => s.trim().toLowerCase();
 const TravelerBrowseRequests = () => {
   const navigate = useNavigate();
   const { travellerProfile, loading: profileLoading } = useTravellerProfile();
+  const pricing = usePricing();
   const [requests, setRequests] = useState<OpenRequest[]>([]);
   const [trips, setTrips] = useState<MyTrip[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,8 +89,12 @@ const TravelerBrowseRequests = () => {
   const earning =
     claiming == null
       ? null
-      : claiming.offered_price != null
+      : (claiming as any).agreed_price != null && !pricing.allowPriceChanges
+        ? Number((claiming as any).agreed_price)
+        : claiming.offered_price != null
         ? Number(claiming.offered_price)
+        : !pricing.allowPriceChanges
+        ? travelerPay(Number(claiming.weight_kg), pricing)
         : chosenTrip?.price_per_kg != null
           ? Number(claiming.weight_kg) * Number(chosenTrip.price_per_kg)
           : null;
@@ -207,8 +213,8 @@ const TravelerBrowseRequests = () => {
                     <strong className="text-foreground">{money(r.item_value)}</strong>
                   </div>
                   <div className="bg-secondary/60 rounded-xl p-2.5">
-                    <span className="text-muted-foreground block">Offer</span>
-                    <strong className="text-foreground">{r.offered_price != null ? money(r.offered_price) : "Your price"}</strong>
+                    <span className="text-muted-foreground block">You get</span>
+                    <strong className="text-foreground">{money((r as any).agreed_price ?? travelerPay(Number(r.weight_kg), pricing))}</strong>
                   </div>
                 </div>
                 {r.special_handling_flags?.length > 0 && (

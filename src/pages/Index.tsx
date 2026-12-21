@@ -293,7 +293,7 @@ const Escrow = () => {
           <p className="font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-brass mb-3">Escrow and pricing</p>
           <h2 className="font-display text-3xl md:text-[40px] leading-tight">Money moves only when the parcel does.</h2>
           <p className="font-body text-paper/70 mt-5 leading-relaxed max-w-md">
-            The traveler sets their price per kg and keeps all of it. EBAN adds a service fee of {fee.percent}% of the traveler's price (minimum USD {fee.minimum}), always shown before you pay. Nothing is charged until a traveler accepts.
+            One price by weight, shown before you book. The traveler keeps their full share; EBAN adds {fee.percent}% (at least USD {fee.minimum}). Nothing is charged until a traveler accepts.
           </p>
         </div>
         <Reveal className="grid sm:grid-cols-3 gap-8">

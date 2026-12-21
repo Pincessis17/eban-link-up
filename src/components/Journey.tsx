@@ -489,6 +489,7 @@ export const PriceSplit = ({
   feeNote,
   travelerName,
   senderName,
+  handling = 0,
 }: {
   view: "sender" | "traveler";
   price: number | null;
@@ -496,8 +497,9 @@ export const PriceSplit = ({
   feeNote: string;
   travelerName?: string;
   senderName?: string;
+  handling?: number;
 }) => {
-  const total = price != null ? Number(price) + fee : null;
+  const total = price != null ? Number(price) + fee + Number(handling || 0) : null;
   return (
     <div className="rounded-2xl bg-ink text-[#FAF6EE] p-5 font-body">
       <div className="flex justify-between text-sm py-1">
@@ -508,6 +510,12 @@ export const PriceSplit = ({
         <span className="text-[#B9B2A4]">+ EBAN's fee <span className="text-xs">({feeNote})</span></span>
         <span className="font-semibold">{money(fee)}</span>
       </div>
+      {handling ? (
+        <div className="flex justify-between text-sm py-1">
+          <span className="text-[#B9B2A4]">+ EBAN handling</span>
+          <span className="font-semibold">{money(handling)}</span>
+        </div>
+      ) : null}
       <div className="border-t border-[#3A4150] mt-2 pt-3 flex justify-between items-baseline">
         <span className="font-semibold">{view === "traveler" ? `${senderName ?? "The sender"} pays` : "You pay"}</span>
         <span className="font-display text-3xl text-gold">{money(total)}</span>
@@ -517,7 +525,7 @@ export const PriceSplit = ({
 };
 
 /** Where to send the money: Mobile money or Bank transfer, only the chosen one's details shown. */
-export const PayMethodCard = ({ total, price, fee, travelerName, reference }: { total: number | null; price: number | null; fee: number; travelerName?: string; reference: string }) => {
+export const PayMethodCard = ({ total, price, fee, travelerName, reference, handling = 0 }: { total: number | null; price: number | null; fee: number; travelerName?: string; reference: string; handling?: number }) => {
   const methods = PAYMENT_METHODS.filter((m) => m.details.length > 0);
   const [pick, setPick] = useState(0);
   const amount = total != null ? Number(total).toFixed(2) : "";
@@ -539,7 +547,7 @@ export const PayMethodCard = ({ total, price, fee, travelerName, reference }: { 
       </div>
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-[#B9B2A4]">
-          {travelerName ?? "The traveler"}'s price {money(price)} + EBAN's fee {money(fee)}
+          {travelerName ?? "The traveler"} {money(price)} + EBAN fee {money(fee)}{handling ? ` + handling ${money(handling)}` : ""}
         </p>
         <CopyButton value={amount} label="amount" />
       </div>

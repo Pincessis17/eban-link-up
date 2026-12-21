@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Send, Lock } from "lucide-react";
+import { Send, Lock, Plane, PackageCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTravellerProfile } from "@/hooks/useTravellerProfile";
 import { toast } from "@/hooks/use-toast";
 import { TravelerNav } from "@/components/TravelerNav";
-import { CityPicker } from "@/components/CityPicker";
 import { PRICE_SUGGESTIONS } from "@/lib/pricingGuide";
-import { allInRate, usePlatformFee } from "@/lib/fees";
+import { allInRate } from "@/lib/fees";
+import { travelerPay, usePricing } from "@/lib/pricing";
 import { errMsg, money } from "@/lib/marketplace";
 
 /** Bookings in these states tie a trip to its route and date. */
@@ -36,7 +36,9 @@ const TravelerNewTrip = () => {
   const { id: editId } = useParams();
   const [booked, setBooked] = useState(false);
   const [ready, setReady] = useState(!editId);
-  const fee = usePlatformFee();
+  const pricing = usePricing();
+  const fee = pricing.fee;
+  const [checkedOnly, setCheckedOnly] = useState(true);
 
   useEffect(() => {
     if (!editId) return;
@@ -54,6 +56,7 @@ const TravelerNewTrip = () => {
         capacityKg: String(t.capacity_kg ?? ""), pricePerKg: t.price_per_kg != null ? String(t.price_per_kg) : "",
         restrictions: t.restricted_item_preferences ?? "",
       });
+      setCheckedOnly((t as any).eban_checked_only ?? true);
       const { count } = await supabase.from("delivery_requests").select("id", { count: "exact", head: true }).eq("trip_id", editId).in("status", BOOKED);
       setBooked((count ?? 0) > 0);
       setReady(true);
@@ -68,44 +71,40 @@ const TravelerNewTrip = () => {
       toast({ title: "Your traveler profile isn't ready", description: "Refresh the page and try again. If it keeps happening, sign out and back in.", variant: "destructive" });
       return;
     }
-    if (!form.originCountry || !form.destinationCountry) {
-      toast({ title: "Choose the countries", description: "Pick both cities from the list, or choose the country for a city that isn't listed.", variant: "destructive" });
-      return;
-    }
+    const r = pricing.route;
     setLoading(true);
 
     const capacity = parseFloat(form.capacityKg) || 0;
 
+    const price = pricing.allowPriceChanges ? parseFloat(form.pricePerKg) || null : null;
     if (editId) {
-      const { error } = await supabase.from("trips").update({
-        ...(booked ? {} : {
-          origin_country: form.originCountry, origin_city: form.originCity,
-          destination_country: form.destinationCountry, destination_city: form.destinationCity,
-          departure_date: form.departureDate,
-        }),
+      const { error } = await (supabase as any).from("trips").update({
+        ...(booked ? {} : { departure_date: form.departureDate }),
         arrival_date: form.arrivalDate || form.departureDate,
         capacity_kg: capacity,
-        price_per_kg: parseFloat(form.pricePerKg) || null,
+        price_per_kg: price,
+        eban_checked_only: checkedOnly,
         restricted_item_preferences: form.restrictions || null,
       }).eq("id", editId);
       setLoading(false);
       if (error) return toast({ title: "Couldn't save your trip", description: errMsg(error), variant: "destructive" });
-      toast({ title: "Trip updated", description: booked ? "Parcels already booked keep the price agreed for them." : "Senders see the new details now." });
+      toast({ title: "Trip updated" });
       navigate("/traveler");
       return;
     }
 
-    const { error } = await supabase.from("trips").insert({
+    const { error } = await (supabase as any).from("trips").insert({
       traveller_id: travellerProfile.id,
-      origin_country: form.originCountry,
-      origin_city: form.originCity,
-      destination_country: form.destinationCountry,
-      destination_city: form.destinationCity,
+      origin_country: r.origin_country,
+      origin_city: r.origin_city,
+      destination_country: r.destination_country,
+      destination_city: r.destination_city,
+      eban_checked_only: checkedOnly,
       departure_date: form.departureDate,
       arrival_date: form.arrivalDate || form.departureDate,
       capacity_kg: capacity,
       available_kg: capacity,
-      price_per_kg: parseFloat(form.pricePerKg) || null,
+      price_per_kg: price,
       restricted_item_preferences: form.restrictions || null,
       status: "open",
     });
@@ -113,12 +112,12 @@ const TravelerNewTrip = () => {
     setLoading(false);
 
     if (error) {
-      toast({ title: "Error", description: "Failed to post your trip. Please try again.", variant: "destructive" });
+      toast({ title: "Couldn't post your trip", description: errMsg(error), variant: "destructive" });
       return;
     }
 
-    toast({ title: "Trip posted", description: "Senders can now book space on it. Here are open requests on your route." });
-    navigate(`/traveler/browse?from=${encodeURIComponent(form.originCity)}&to=${encodeURIComponent(form.destinationCity)}`);
+    toast({ title: "Your trip is live" });
+    navigate("/traveler?posted=1");
   };
 
   return (
@@ -133,13 +132,20 @@ const TravelerNewTrip = () => {
           {booked && (
             <p className="flex gap-2 rounded-xl bg-secondary px-4 py-3 mb-5 font-body text-sm text-foreground">
               <Lock className="w-4 h-4 shrink-0 mt-0.5 text-gold-dark" aria-hidden />
-              This trip has bookings, so the route and departure date are locked. You can still change the space, price, arrival date and what you won't carry.
+              Booked trips keep their date. You can still change the space and arrival.
             </p>
           )}
-          <fieldset disabled={booked} className="space-y-5 mb-5 disabled:opacity-60">
-            <CityPicker label="Flying from" value={{ city: form.originCity, country: form.originCountry }} onChange={(p) => setForm((f) => ({ ...f, originCity: p.city, originCountry: p.country }))} placeholder="e.g. London" required />
-            <CityPicker label="Flying to" value={{ city: form.destinationCity, country: form.destinationCountry }} onChange={(p) => setForm((f) => ({ ...f, destinationCity: p.city, destinationCountry: p.country }))} placeholder="e.g. Accra" required />
-          </fieldset>
+          <div className="rounded-2xl bg-ink text-paper p-5 mb-5 flex items-center justify-between gap-3">
+            <div>
+              <p className="font-body text-[11px] font-bold tracking-[0.14em] text-brass">FROM</p>
+              <p className="font-display text-2xl">{pricing.route.origin_city}</p>
+            </div>
+            <Plane className="w-7 h-7 text-brass shrink-0" aria-hidden />
+            <div className="text-right">
+              <p className="font-body text-[11px] font-bold tracking-[0.14em] text-brass">TO</p>
+              <p className="font-display text-2xl">{pricing.route.destination_country}</p>
+            </div>
+          </div>
           <div className="grid sm:grid-cols-2 gap-5 mb-5">
             <div>
               <label htmlFor="tr-dep" className="font-display text-sm font-semibold text-foreground mb-1.5 block">Departure date</label>
@@ -155,25 +161,50 @@ const TravelerNewTrip = () => {
               <label htmlFor="tr-kg" className="font-display text-sm font-semibold text-foreground mb-1.5 block">Available capacity (kg)</label>
               <input id="tr-kg" type="number" inputMode="decimal" step="0.5" min="0.5" max="64" required className={inputClasses} placeholder="5" value={form.capacityKg} onChange={(e) => setForm({ ...form, capacityKg: e.target.value })} />
             </div>
-            <div>
+            {pricing.allowPriceChanges && <div>
               <label htmlFor="tr-price" className="font-display text-sm font-semibold text-foreground mb-1.5 block">Your price per kg (USD)</label>
               <input id="tr-price" type="number" inputMode="decimal" step="0.5" min="0.5" required className={inputClasses} placeholder="8" value={form.pricePerKg} onChange={(e) => setForm({ ...form, pricePerKg: e.target.value })} />
-            </div>
+            </div>}
           </div>
-          {senderRate != null && (
-            <p className="rounded-xl bg-gold/10 border border-gold/30 px-4 py-3 mb-4 -mt-2 font-body text-sm text-foreground">
-              Senders will see <strong>{money(senderRate)} / kg</strong>: your {money(parseFloat(form.pricePerKg))} plus EBAN's {fee.percent}% fee (at least {money(fee.minimum)} a parcel). You keep all of your {money(parseFloat(form.pricePerKg))}.
-            </p>
+          {pricing.allowPriceChanges ? (
+            senderRate != null && (
+              <p className="rounded-xl bg-gold/10 border border-gold/30 px-4 py-3 mb-5 font-body text-sm text-foreground">
+                Senders see <strong>{money(senderRate)} / kg</strong>. You keep all of your {money(parseFloat(form.pricePerKg))}.
+              </p>
+            )
+          ) : (
+            <div className="rounded-2xl bg-ink text-paper p-5 mb-5">
+              <p className="font-body text-[11px] font-bold tracking-[0.14em] text-brass">YOU GET, PER PARCEL</p>
+              <div className="grid grid-cols-4 gap-2 mt-3 text-center">
+                {[1, 5, 10, 23].map((kg) => (
+                  <div key={kg} className="rounded-xl bg-white/5 py-2.5">
+                    <p className="font-display text-xl text-brass leading-none">{money(travelerPay(kg, pricing)).replace(".00", "")}</p>
+                    <p className="font-body text-[11px] text-paper/60 mt-1">{kg} kg</p>
+                  </div>
+                ))}
+              </div>
+              <p className="font-body text-[12px] text-paper/60 mt-3">Set by EBAN. You keep all of it.</p>
+            </div>
           )}
-          <p className="font-body text-xs text-muted-foreground mb-4">
-            You set the price. Senders see it before booking, and EBAN holds their payment until they confirm delivery. You can always decline a booking, and you only carry what you've checked.
-          </p>
-          <div className="rounded-2xl border border-gold/30 bg-gold/5 p-4 mb-5">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={checkedOnly}
+            onClick={() => setCheckedOnly((v) => !v)}
+            className={`w-full text-left rounded-2xl p-4 mb-5 border-2 flex items-start gap-3 ${checkedOnly ? "bg-ink text-paper border-emerald-500" : "bg-card border-border text-foreground"}`}
+          >
+            <PackageCheck className={`w-6 h-6 shrink-0 mt-0.5 ${checkedOnly ? "text-emerald-400" : "text-muted-foreground"}`} aria-hidden />
+            <span className="flex-1 min-w-0">
+              <span className="block font-body font-bold text-[15px]">Only carry EBAN-checked parcels</span>
+              <span className={`block font-body text-[13px] mt-0.5 ${checkedOnly ? "text-paper/70" : "text-muted-foreground"}`}>EBAN checks and seals each parcel and hands it to you at the airport.</span>
+            </span>
+            <span aria-hidden className={`shrink-0 w-12 h-7 rounded-full relative ${checkedOnly ? "bg-emerald-500" : "bg-border"}`}>
+              <span className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-all ${checkedOnly ? "right-1" : "left-1"}`} />
+            </span>
+          </button>
+          {pricing.allowPriceChanges && <div className="rounded-2xl border border-gold/30 bg-gold/5 p-4 mb-5">
             <p className="font-display text-sm font-semibold text-foreground">Suggested prices per kg</p>
-            <p className="font-body text-xs text-muted-foreground mt-0.5 mb-3">
-              Just a guide to get you started. You can charge whatever you like, higher or lower. Tap one to use it.
-            </p>
-            <div className="grid sm:grid-cols-2 gap-2">
+            <div className="grid sm:grid-cols-2 gap-2 mt-3">
               {PRICE_SUGGESTIONS.map((s) => (
                 <button
                   key={s.label}
@@ -188,7 +219,7 @@ const TravelerNewTrip = () => {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           <div className="mb-8">
             <label htmlFor="tr-restrict" className="font-display text-sm font-semibold text-foreground mb-1.5 block">Anything you'd rather not carry? (optional)</label>
             <textarea id="tr-restrict" className={`${inputClasses} resize-none`} rows={2} placeholder="e.g. no electronics or liquids" value={form.restrictions} onChange={(e) => setForm({ ...form, restrictions: e.target.value })} />

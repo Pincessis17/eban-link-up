@@ -9,7 +9,7 @@ import { TravelerNav } from "@/components/TravelerNav";
 import { DeleteButton } from "@/components/AdminDeleteButton";
 import { errMsg, money } from "@/lib/marketplace";
 import { useLiveTick } from "@/lib/liveRefresh";
-import { allInRate, calcServiceFee, usePlatformFee } from "@/lib/fees";
+import { travelerPay, usePricing } from "@/lib/pricing";
 
 /** A parcel booked on one of the traveler's trips. */
 interface Booking {
@@ -59,7 +59,7 @@ const TravelerHome = () => {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const fee = usePlatformFee();
+  const pricing = usePricing();
 
   const live = useLiveTick();
   useEffect(() => {
@@ -206,11 +206,8 @@ const TravelerHome = () => {
                       </span>
                       <span className="font-semibold text-foreground">{trip.available_kg} kg available / {trip.capacity_kg} kg total</span>
                     </div>
-                    <p className="font-body text-xs text-muted-foreground mt-2">
-                      Your price: <strong className="text-foreground">{trip.price_per_kg != null ? `${money(trip.price_per_kg)} / kg` : "not set"}</strong>
-                      {trip.price_per_kg != null && (
-                        <> · Senders see <strong className="text-foreground">{money(allInRate(trip.price_per_kg, fee))} / kg</strong></>
-                      )}
+                    <p className="font-body text-xs text-muted-foreground mt-2 mb-2">
+                      {(trip as any).eban_checked_only !== false ? "EBAN-checked parcels only · " : ""}You get from <strong className="text-foreground">{money(travelerPay(1, pricing))}</strong> a parcel
                     </p>
                     <div className="w-full h-2 bg-border/60 rounded-full overflow-hidden">
                       <div className="h-full bg-gradient-gold rounded-full transition-all duration-500" style={{ width: `${100 - fillPct}%` }} />
@@ -227,7 +224,7 @@ const TravelerHome = () => {
                             <span className="flex-1 min-w-0 font-body text-sm">
                               <span className="block font-semibold text-foreground capitalize truncate">{b.item_type ?? "Parcel"} · {b.weight_kg} kg</span>
                               <span className="block text-xs text-muted-foreground">
-                                {bookingLabel[b.status] ?? b.status} · you get {money(price)}, sender pays {money(price + calcServiceFee(price, fee))}
+                                {bookingLabel[b.status] ?? b.status} · you get {money(price)}
                               </span>
                             </span>
                             <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden />

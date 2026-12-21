@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Plane, ShieldCheck, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, PackageCheck, Plane, ShieldCheck, Star, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { CityPicker, type Place } from "@/components/CityPicker";
+import { type Place } from "@/components/CityPicker";
 import { VerificationNudge } from "@/components/VerificationNudge";
-import { canonicalCity, sameCity } from "@/lib/cities";
-import { allInRate, parcelQuote, usePlatformFee } from "@/lib/fees";
+import { sameCity } from "@/lib/cities";
+import { quote, usePricing, type HandoverMode } from "@/lib/pricing";
 import { errMsg, formatDate, money } from "@/lib/marketplace";
 
 const ITEM_TYPES = ["Documents", "Clothing", "Gifts", "Food (packaged)", "Electronics", "Cosmetics", "Other"];
@@ -15,8 +15,6 @@ const FLAGS = [
   { key: "fragile", label: "Fragile" },
   { key: "high_value", label: "High value" },
 ] as const;
-// The same guide prices travelers see when they post a trip (per kg, by parcel size).
-const guideRate = (kg: number) => (kg < 2 ? 15 : kg <= 5 ? 12 : kg <= 10 ? 10 : 8);
 
 type Trip = {
   id: string;
@@ -40,16 +38,14 @@ const BookingForm = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const fee = usePlatformFee();
-
-  const prefill = (city: string | null, country: string | null): Place => {
-    const c = city ? canonicalCity(city) : null;
-    return c ? { city: c.city, country: c.country } : { city: city ?? "", country: country ?? "" };
-  };
+  const pricing = usePricing();
+  void params;
 
   const [step, setStep] = useState(0);
-  const [from, setFrom] = useState<Place>(prefill(params.get("originCity"), params.get("originCountry")));
-  const [to, setTo] = useState<Place>(prefill(params.get("destinationCity"), params.get("destinationCountry")));
+  // EBAN runs one route for now, so it's fixed.
+  const from: Place = { city: pricing.route.origin_city, country: pricing.route.origin_country };
+  const to: Place = { city: pricing.route.destination_city, country: pricing.route.destination_country };
+  const [mode, setMode] = useState<HandoverMode>("eban_checked");
   const [date, setDate] = useState("");
   const [itemType, setItemType] = useState("Gifts");
   const [description, setDescription] = useState("");
@@ -72,33 +68,21 @@ const BookingForm = () => {
 
   const matching = useMemo(
     () =>
-      trips.filter(
-        (t) => !t.is_mine && sameCity(t.origin_city, from.city) && sameCity(t.destination_city, to.city) && Number(t.available_kg) > 0,
-      ),
-    [trips, from.city, to.city],
+      trips.filter((t) => !t.is_mine && sameCity(t.origin_city, from.city) && Number(t.available_kg) > 0),
+    [trips, from.city],
   );
 
   const kg = parseFloat(weight) || 0;
-  const estimate = useMemo(() => {
-    if (kg <= 0) return null;
-    const rates = matching.map((t) => Number(t.price_per_kg)).filter((r) => r > 0);
-    if (rates.length) {
-      const lo = parcelQuote(kg, Math.min(...rates), fee).total;
-      const hi = parcelQuote(kg, Math.max(...rates), fee).total;
-      return { lo, hi, from: "travelers on this route" };
-    }
-    const q = parcelQuote(kg, guideRate(kg), fee).total;
-    return { lo: q, hi: q, from: "our guide price per kg" };
-  }, [kg, matching, fee]);
+  const q = kg > 0 ? quote(kg, mode, pricing) : null;
+  const maxKg = pricing.maxKg;
 
-  const routeOk = from.city && from.country && to.city && to.country && !sameCity(from.city, to.city);
-  const parcelOk = description.trim().length >= 3 && kg > 0 && kg <= 32 && parseFloat(value) >= 0 && value !== "";
+  const routeOk = true;
+  const parcelOk = description.trim().length >= 3 && kg > 0 && kg <= maxKg && parseFloat(value) >= 0 && value !== "";
   const recipientOk = recipient.name.trim().length >= 2 && recipient.phone.replace(/\D/g, "").length >= 7;
 
   const go = (n: number) => {
     setError(null);
-    if (n > 0 && !routeOk) return setError(sameCity(from.city, to.city) && from.city ? "Pick two different cities." : "Choose both cities (and their countries).");
-    if (n > 1 && !parcelOk) return setError(kg > 32 ? "That's over 32 kg, more than one checked bag. Split it into two requests." : "Describe the parcel and add its weight and value.");
+    if (n > 1 && !parcelOk) return setError(kg > maxKg ? `EBAN takes parcels up to ${maxKg} kg. Split it into two requests.` : "Describe the parcel and add its weight and value.");
     if (n > 2 && !recipientOk) return setError("Add the name and phone number of the person receiving it.");
     setStep(n);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -122,10 +106,11 @@ const BookingForm = () => {
         item_value: parseFloat(value) || 0,
         urgency_level: "standard",
         preferred_date: date || null,
-        offered_price: offer ? parseFloat(offer) : null,
+        offered_price: pricing.allowPriceChanges && offer ? parseFloat(offer) : null,
+        handover_mode: mode,
         special_handling_flags: flags,
         status: "submitted",
-      })
+      } as any)
       .select("id")
       .single();
     if (e || !data) {
@@ -157,7 +142,7 @@ const BookingForm = () => {
           </div>
           <h2 className="font-display text-3xl text-ink">Your request is on the board</h2>
           <p className="font-body text-slate mt-3 max-w-md mx-auto">
-            Travelers going {from.city} → {to.city} can now see it and offer to carry it. We'll notify you the moment one does. You don't pay anything until a traveler accepts.
+            Travelers flying {from.city} → {to.country} can take it now. You pay {q ? money(q.total) : ""} only once one accepts.
           </p>
           {!recipientSaved && (
             <p role="alert" className="mt-4 max-w-md mx-auto rounded-lg bg-kente/10 border border-kente/30 px-4 py-3 font-body text-sm text-kente">
@@ -170,7 +155,7 @@ const BookingForm = () => {
             </button>
             {matching.length > 0 && (
               <Link
-                to={`/sender/trips?from=${encodeURIComponent(from.city)}&to=${encodeURIComponent(to.city)}`}
+                to="/sender/trips"
                 className="h-12 px-6 rounded-xl border border-line inline-flex items-center justify-center font-body font-semibold text-sm text-ink hover:bg-paper-2"
               >
                 Book one of the {matching.length} trip{matching.length === 1 ? "" : "s"} now
@@ -186,9 +171,7 @@ const BookingForm = () => {
     <section className="container mx-auto px-4 sm:px-6 py-8 md:py-12 max-w-2xl">
       <p className="eyebrow mb-2">Send a parcel</p>
       <h1 className="font-display text-3xl md:text-[40px] leading-tight text-ink">Post a request</h1>
-      <p className="font-body text-slate mt-2 mb-6">
-        Travelers going your way can offer to carry it. Your payment is held until you confirm it arrived.
-      </p>
+      <p className="font-body text-slate mt-2 mb-6">One price, held by EBAN until it arrives.</p>
 
       <ol className="flex items-center gap-2 mb-6" aria-label="Steps">
         {STEPS.map((s, i) => (
@@ -205,8 +188,20 @@ const BookingForm = () => {
         {step === 0 && (
           <div className="space-y-5">
             <h2 className="font-display text-2xl text-ink">Where is it going?</h2>
-            <CityPicker label="From" value={from} onChange={setFrom} placeholder="e.g. Accra" required />
-            <CityPicker label="To" value={to} onChange={setTo} placeholder="e.g. London" required />
+            <div className="rounded-2xl bg-ink text-paper p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="font-body text-[11px] font-bold tracking-[0.14em] text-brass">FROM</p>
+                <p className="font-display text-2xl">{from.city}</p>
+                <p className="font-body text-[12px] text-paper/60">{from.country}</p>
+              </div>
+              <Plane className="w-7 h-7 text-brass shrink-0" aria-hidden />
+              <div className="text-right">
+                <p className="font-body text-[11px] font-bold tracking-[0.14em] text-brass">TO</p>
+                <p className="font-display text-2xl">{to.country}</p>
+                <p className="font-body text-[12px] text-paper/60">Arrives at SSR Airport</p>
+              </div>
+            </div>
+            <p className="font-body text-[13px] text-slate -mt-2">EBAN only flies this route for now.</p>
             <div>
               <label htmlFor="bf-date" className={labelCls}>Needed by <span className="font-normal text-slate">(optional)</span></label>
               <input id="bf-date" type="date" min={new Date().toISOString().slice(0, 10)} value={date} onChange={(e) => setDate(e.target.value)} className={field} />
@@ -217,7 +212,7 @@ const BookingForm = () => {
                 {matching.length > 0 ? (
                   <>
                     <p className="font-body text-sm font-semibold text-ink">
-                      {matching.length} traveler{matching.length === 1 ? " is" : "s are"} already going {from.city} → {to.city}
+                      {matching.length} traveler{matching.length === 1 ? " is" : "s are"} flying {from.city} → {to.country}
                     </p>
                     <ul className="mt-3 space-y-2">
                       {matching.slice(0, 3).map((t) => (
@@ -234,13 +229,12 @@ const BookingForm = () => {
                               </span>
                             )}
                           </span>
-                          {t.price_per_kg != null && <span className="font-body text-[13px] text-slate shrink-0">{money(allInRate(t.price_per_kg, fee))}/kg</span>}
                         </li>
                       ))}
                     </ul>
                     <div className="mt-3 flex flex-col sm:flex-row gap-2">
                       <Link
-                        to={`/sender/trips?from=${encodeURIComponent(from.city)}&to=${encodeURIComponent(to.city)}`}
+                        to="/sender/trips"
                         className="h-11 px-4 rounded-xl bg-ink text-paper inline-flex items-center justify-center gap-2 font-body text-sm font-semibold hover:bg-ink-2"
                       >
                         Book one of these <ArrowRight className="w-4 h-4" aria-hidden />
@@ -250,7 +244,7 @@ const BookingForm = () => {
                   </>
                 ) : (
                   <p className="font-body text-sm text-slate">
-                    No one has posted a trip {from.city} → {to.city} yet. Post your request and travelers on this route can claim it; we'll notify you when one does.
+                    No trips posted yet. Post your parcel and the first traveler can take it.
                   </p>
                 )}
               </div>
@@ -283,13 +277,55 @@ const BookingForm = () => {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label htmlFor="bf-kg" className={labelCls}>Weight (kg)</label>
-                <input id="bf-kg" type="number" inputMode="decimal" step="0.1" min="0.1" max="32" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="e.g. 2" className={field} />
+                <input id="bf-kg" type="number" inputMode="decimal" step="0.1" min="0.1" max={maxKg} value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="e.g. 2" className={field} />
               </div>
               <div>
                 <label htmlFor="bf-val" className={labelCls}>Value (USD)</label>
                 <input id="bf-val" type="number" inputMode="decimal" step="1" min="0" value={value} onChange={(e) => setValue(e.target.value)} placeholder="e.g. 80" className={field} />
               </div>
             </div>
+
+            <fieldset>
+              <legend className={labelCls}>How should it travel?</legend>
+              <div className="grid gap-3">
+                {([
+                  ["eban_checked", "EBAN-checked", "Drop it at EBAN. We check it, seal it and hand it to the traveler.", PackageCheck],
+                  ["direct", "Direct handover", "You meet the traveler yourself.", Users],
+                ] as const).map(([key, title, line, Icon]) => {
+                  const on = mode === key;
+                  const h = quote(kg || 1, key, pricing).handling;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setMode(key)}
+                      className={`relative text-left rounded-2xl p-4 border-2 flex gap-3 items-start ${on ? (key === "eban_checked" ? "bg-ink text-paper border-brass" : "bg-white border-ink") : "bg-white border-line text-ink"}`}
+                    >
+                      {key === "eban_checked" && <span className="absolute -top-2.5 right-4 bg-brass text-ink font-body text-[11px] font-bold px-2.5 py-0.5 rounded-full">SAFEST</span>}
+                      <Icon className={`w-6 h-6 shrink-0 mt-0.5 ${on && key === "eban_checked" ? "text-brass" : "text-brass-deep"}`} aria-hidden />
+                      <span className="min-w-0">
+                        <span className="block font-body font-bold text-[15px]">{title}</span>
+                        <span className={`block font-body text-[13px] mt-0.5 ${on && key === "eban_checked" ? "text-paper/70" : "text-slate"}`}>{line}</span>
+                        {key === "eban_checked" && <span className={`block font-body text-[12px] mt-1 ${on ? "text-brass" : "text-brass-deep"}`}>+ {money(h)} handling</span>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            {q && (
+              <div className="rounded-2xl bg-brass/15 border-2 border-brass p-4 flex items-end justify-between gap-3" aria-live="polite">
+                <div className="min-w-0">
+                  <p className="font-body text-[12px] font-bold tracking-[0.12em] text-brass-deep">YOU PAY</p>
+                  <p className="font-body text-[12px] text-slate mt-1">
+                    Traveler {money(q.traveler)} · EBAN fee {money(q.fee)}{q.handling ? ` · Handling ${money(q.handling)}` : ""}
+                  </p>
+                </div>
+                <p className="font-display text-4xl text-ink leading-none shrink-0">{money(q.total)}</p>
+              </div>
+            )}
 
             <button type="button" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen} className="flex items-center gap-1.5 font-body text-sm font-semibold text-brass-deep">
               <ChevronDown className={`w-4 h-4 transition-transform ${moreOpen ? "rotate-180" : ""}`} aria-hidden /> More details (optional)
@@ -315,11 +351,11 @@ const BookingForm = () => {
                     })}
                   </div>
                 </fieldset>
-                <div>
+                {pricing.allowPriceChanges && <div>
                   <label htmlFor="bf-offer" className={labelCls}>Your offer to the traveler (USD)</label>
                   <input id="bf-offer" type="number" inputMode="decimal" min="0" step="0.5" value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="Leave empty to accept the traveler's price" className={field} />
-                  <p className="font-body text-[12px] text-slate mt-1">Only if you want to suggest a price. The traveler's own price per kg applies otherwise.</p>
-                </div>
+                  <p className="font-body text-[12px] text-slate mt-1">Only if you want to suggest a price.</p>
+                </div>}
               </div>
             )}
           </div>
@@ -328,9 +364,7 @@ const BookingForm = () => {
         {step === 2 && (
           <div className="space-y-5">
             <h2 className="font-display text-2xl text-ink">Who receives it?</h2>
-            <p className="font-body text-sm text-slate -mt-3">
-              The traveler sees these only after you've paid, to deliver to the right person in {to.city || "the destination"}.
-            </p>
+            <p className="font-body text-sm text-slate -mt-3">Shown to the traveler only after you pay.</p>
             <div>
               <label htmlFor="bf-rname" className={labelCls}>Recipient's full name</label>
               <input id="bf-rname" autoComplete="off" maxLength={80} value={recipient.name} onChange={(e) => setRecipient({ ...recipient, name: e.target.value })} placeholder="e.g. Ama Mensah" className={field} />
@@ -340,12 +374,10 @@ const BookingForm = () => {
               <input id="bf-rphone" type="tel" inputMode="tel" maxLength={30} value={recipient.phone} onChange={(e) => setRecipient({ ...recipient, phone: e.target.value })} placeholder="e.g. +233 20 000 0000" className={field} />
             </div>
             <div>
-              <label htmlFor="bf-pickup" className={labelCls}>Where you'll hand it to the traveler <span className="font-normal text-slate">(optional)</span></label>
+              <label htmlFor="bf-pickup" className={labelCls}>{mode === "eban_checked" ? "Anything EBAN should know" : "Where you'll hand it to the traveler"} <span className="font-normal text-slate">(optional)</span></label>
               <input id="bf-pickup" maxLength={300} value={recipient.pickup} onChange={(e) => setRecipient({ ...recipient, pickup: e.target.value })} placeholder={`e.g. East Legon, ${from.city || "Accra"}, or at the airport`} className={field} />
             </div>
-            <p className="font-body text-[13px] text-slate">
-              After you pay, you'll get a 4-digit delivery code to pass to the recipient. The traveler needs it to mark the parcel delivered.
-            </p>
+            <p className="font-body text-[13px] text-slate">After you pay, you get a 4-digit code for the recipient.</p>
           </div>
         )}
 
@@ -354,12 +386,13 @@ const BookingForm = () => {
             <h2 className="font-display text-2xl text-ink">Check and post</h2>
             <dl className="divide-y divide-line rounded-xl border border-line bg-white">
               {[
-                ["Route", `${from.city}, ${from.country} → ${to.city}, ${to.country}`, 0],
+                ["Route", `${from.city}, ${from.country} → ${to.country}`, 0],
+                ["How it travels", mode === "eban_checked" ? "EBAN-checked" : "Direct handover", 1],
                 ["Needed by", date ? formatDate(date) : "Any date", 0],
                 ["Parcel", `${itemType} · ${kg} kg · ${money(parseFloat(value) || 0)} value`, 1],
                 ["What's inside", description.trim(), 1],
                 ["Recipient", `${recipient.name.trim()} · ${recipient.phone.trim()}`, 2],
-                ...(flags.length || offer
+                ...(flags.length || (pricing.allowPriceChanges && offer)
                   ? [["Extras", [flags.map((f) => FLAGS.find((x) => x.key === f)?.label).join(", "), offer ? `your offer ${money(parseFloat(offer) || 0)}` : ""].filter(Boolean).join(" · "), 1]]
                   : []),
               ].map(([k, v, s]) => (
@@ -373,14 +406,12 @@ const BookingForm = () => {
               ))}
             </dl>
 
-            {estimate && (
-              <div className="rounded-xl bg-ink text-paper p-5">
-                <p className="font-body text-[12px] uppercase tracking-[0.14em] text-brass">Estimated cost</p>
-                <p className="font-display text-3xl mt-1">
-                  {estimate.lo === estimate.hi ? `about ${money(estimate.lo)}` : `${money(estimate.lo)} to ${money(estimate.hi)}`}
-                </p>
-                <p className="font-body text-[13px] text-paper/70 mt-1">
-                  Based on {estimate.from}, including EBAN's {fee.percent}% fee (minimum {money(fee.minimum)}). You see the exact price and pay only after a traveler accepts.
+            {q && (
+              <div className="rounded-2xl bg-ink text-paper p-5">
+                <p className="font-body text-[12px] font-bold tracking-[0.14em] text-brass">YOU PAY</p>
+                <p className="font-display text-5xl mt-1 text-brass">{money(q.total)}</p>
+                <p className="font-body text-[13px] text-paper/70 mt-2">
+                  Traveler {money(q.traveler)} · EBAN fee {money(q.fee)}{q.handling ? ` · Handling ${money(q.handling)}` : ""}
                 </p>
               </div>
             )}

@@ -1,122 +1,194 @@
 import { useEffect, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { AdminNav, ADMIN_SIDEBAR_OFFSET_CLASS } from "@/components/AdminNav";
-import { calcServiceFee, DEFAULT_FEE } from "@/lib/fees";
 import { errMsg, money } from "@/lib/marketplace";
+import { DEFAULT_PRICING, pricingJson, quote, usePricing, type Pricing } from "@/lib/pricing";
 
-const EXAMPLES = [10, 25, 60, 120];
+const PREVIEW = [1, 2, 3, 5, 8, 10, 15, 23];
 
+const input =
+  "w-full min-h-11 bg-background border border-border rounded-xl px-3 font-body text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
+const label = "font-body text-[13px] font-semibold text-foreground mb-1.5 block";
+const num = (v: string) => (v === "" ? NaN : Number(v));
+
+/** EBAN's prices: what travelers get by weight, EBAN's fee, handling for EBAN-checked parcels, and the route. */
 const AdminFees = () => {
-  const [percent, setPercent] = useState(String(DEFAULT_FEE.percent));
-  const [minimum, setMinimum] = useState(String(DEFAULT_FEE.minimum));
-  const [loading, setLoading] = useState(true);
+  const loaded = usePricing();
+  const [p, setP] = useState<Pricing>(DEFAULT_PRICING);
   const [saving, setSaving] = useState(false);
+  useEffect(() => setP(loaded), [loaded]);
 
-  useEffect(() => {
-    supabase
-      .from("platform_settings")
-      .select("fee_percent, fee_minimum")
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data) {
-          setPercent(String(data.fee_percent));
-          setMinimum(String(data.fee_minimum));
-        }
-        setLoading(false);
-      });
-  }, []);
-
-  const p = parseFloat(percent);
-  const m = parseFloat(minimum);
-  const valid = Number.isFinite(p) && p >= 0 && p <= 50 && Number.isFinite(m) && m >= 0 && m <= 1000;
+  const set = (patch: Partial<Pricing>) => setP((x) => ({ ...x, ...patch }));
+  const valid =
+    p.fee.percent >= 0 && p.fee.percent <= 50 && p.fee.minimum >= 0 && p.firstKg >= 0 && p.maxKg > 0 &&
+    p.bands.every((b) => b.upto > 1 && b.per_kg >= 0) && p.handling.every((h) => h.upto > 0 && h.fee >= 0) &&
+    [p.route.origin_city, p.route.origin_country, p.route.destination_country].every((x) => x.trim().length > 1);
 
   const save = async () => {
     if (!valid) return;
     setSaving(true);
-    const { error } = await supabase
+    const sorted: Pricing = { ...p, bands: [...p.bands].sort((a, b) => a.upto - b.upto), handling: [...p.handling].sort((a, b) => a.upto - b.upto) };
+    const { error } = await (supabase as any)
       .from("platform_settings")
-      .update({ fee_percent: p, fee_minimum: m, updated_at: new Date().toISOString() })
+      .update({
+        fee_percent: sorted.fee.percent,
+        fee_minimum: sorted.fee.minimum,
+        pricing: pricingJson(sorted),
+        route: sorted.route,
+        allow_price_changes: sorted.allowPriceChanges,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", true);
     setSaving(false);
     if (error) return toast({ title: "Couldn't save", description: errMsg(error), variant: "destructive" });
-    toast({ title: "Fee saved", description: "New payments will use it. Payments already reported keep their fee." });
+    setP(sorted);
+    toast({ title: "Prices saved", description: "New and unpaid parcels use them now. Paid parcels keep their price." });
   };
-
-  const input =
-    "w-full bg-background border border-border rounded-xl px-4 py-3 font-body text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 
   return (
     <div className="min-h-screen bg-background">
       <AdminNav />
       <div className={ADMIN_SIDEBAR_OFFSET_CLASS}>
-        <div className="container mx-auto px-6 py-10 max-w-2xl">
-          <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-2">EBAN service fee</h1>
-          <p className="font-body text-sm text-muted-foreground mb-8">
-            Added on top of the traveler's price and paid by the sender. The traveler always receives their full price.
-            The fee is the larger of the percentage and the minimum.
-          </p>
+        <div className="container mx-auto px-4 sm:px-6 py-10 max-w-3xl space-y-6">
+          <div>
+            <h1 className="font-display text-3xl md:text-[38px] leading-tight text-ink">Prices</h1>
+            <p className="font-body text-sm text-muted-foreground mt-1">One price per weight. Senders see the total; travelers see what they get.</p>
+          </div>
 
-          {loading ? (
-            <p className="font-body text-sm text-muted-foreground">Loading...</p>
-          ) : (
-            <>
-              <div className="grid sm:grid-cols-2 gap-4 bg-card border border-border rounded-2xl p-6">
-                <div>
-                  <label className="font-body text-sm font-semibold text-foreground mb-2 block">Percentage of the price</label>
-                  <div className="relative">
-                    <input type="number" min="0" max="50" step="0.5" className={input} value={percent} onChange={(e) => setPercent(e.target.value)} />
-                    <span className="absolute right-4 top-1/2 -translate-y-1/2 font-body text-sm text-muted-foreground">%</span>
-                  </div>
-                </div>
-                <div>
-                  <label className="font-body text-sm font-semibold text-foreground mb-2 block">Minimum fee (USD)</label>
-                  <input type="number" min="0" max="1000" step="0.5" className={input} value={minimum} onChange={(e) => setMinimum(e.target.value)} />
-                </div>
-                {!valid && (
-                  <p className="sm:col-span-2 font-body text-xs text-destructive">Percentage must be 0 to 50, and the minimum 0 to 1000.</p>
-                )}
-                <div className="sm:col-span-2">
-                  <button
-                    onClick={save}
-                    disabled={!valid || saving}
-                    className="bg-gradient-gold text-accent-foreground font-body text-sm font-semibold px-6 py-3 rounded-xl hover:opacity-90 disabled:opacity-50"
-                  >
-                    {saving ? "Saving..." : "Save fee"}
-                  </button>
-                </div>
+          {/* Preview first: the numbers people actually see. */}
+          <div className="rounded-2xl bg-ink text-paper overflow-hidden">
+            <p className="px-5 pt-4 font-body text-[12px] font-bold tracking-[0.14em] text-brass">WHAT PEOPLE SEE</p>
+            <div className="overflow-x-auto">
+              <table className="w-full font-body text-sm mt-2">
+                <thead className="text-paper/60 text-left">
+                  <tr>
+                    <th className="px-5 py-2 font-medium">Weight</th>
+                    <th className="px-3 py-2 font-medium">Traveler</th>
+                    <th className="px-3 py-2 font-medium">Fee</th>
+                    <th className="px-3 py-2 font-medium">Handling</th>
+                    <th className="px-3 py-2 font-medium text-brass">Sender pays</th>
+                    <th className="px-5 py-2 font-medium">Direct</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {PREVIEW.filter((kg) => kg <= p.maxKg).map((kg) => {
+                    const q = quote(kg, "eban_checked", p);
+                    return (
+                      <tr key={kg} className="border-t border-white/10">
+                        <td className="px-5 py-2.5 font-semibold">{kg} kg</td>
+                        <td className="px-3 py-2.5">{money(q.traveler)}</td>
+                        <td className="px-3 py-2.5">{money(q.fee)}</td>
+                        <td className="px-3 py-2.5">{money(q.handling)}</td>
+                        <td className="px-3 py-2.5 font-display text-lg text-brass">{money(q.total)}</td>
+                        <td className="px-5 py-2.5 text-paper/70">{money(quote(kg, "direct", p).total)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <section className="bg-card border border-border rounded-2xl p-5 space-y-4">
+            <h2 className="font-display text-xl text-ink">What the traveler gets</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="pf-first" className={label}>First kg (USD)</label>
+                <input id="pf-first" type="number" min="0" step="0.5" className={input} value={p.firstKg} onChange={(e) => set({ firstKg: num(e.target.value) })} />
               </div>
-
-              {valid && (
-                <div className="mt-8">
-                  <h2 className="font-display text-lg font-semibold text-foreground mb-3">What senders would pay</h2>
-                  <div className="bg-card border border-border rounded-2xl overflow-hidden">
-                    <table className="w-full font-body text-sm">
-                      <thead className="bg-secondary/50 text-muted-foreground text-left">
-                        <tr>
-                          <th className="px-4 py-3 font-medium">Traveler's price</th>
-                          <th className="px-4 py-3 font-medium">EBAN fee</th>
-                          <th className="px-4 py-3 font-medium">Sender pays</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {EXAMPLES.map((price) => {
-                          const fee = calcServiceFee(price, { percent: p, minimum: m });
-                          return (
-                            <tr key={price} className="border-t border-border">
-                              <td className="px-4 py-3">{money(price)}</td>
-                              <td className="px-4 py-3">{money(fee)}</td>
-                              <td className="px-4 py-3 font-semibold">{money(price + fee)}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+              <div>
+                <label htmlFor="pf-max" className={label}>Heaviest parcel (kg)</label>
+                <input id="pf-max" type="number" min="1" step="1" className={input} value={p.maxKg} onChange={(e) => set({ maxKg: num(e.target.value) })} />
+              </div>
+            </div>
+            <p className="font-body text-[13px] text-muted-foreground">Then each extra kg, up to:</p>
+            {p.bands.map((b, i) => (
+              <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-3 items-end">
+                <div>
+                  <label htmlFor={`pf-bu${i}`} className={label}>Up to (kg)</label>
+                  <input id={`pf-bu${i}`} type="number" min="1" step="0.5" className={input} value={b.upto} onChange={(e) => set({ bands: p.bands.map((x, j) => (j === i ? { ...x, upto: num(e.target.value) } : x)) })} />
                 </div>
-              )}
-            </>
-          )}
+                <div>
+                  <label htmlFor={`pf-bp${i}`} className={label}>USD per kg</label>
+                  <input id={`pf-bp${i}`} type="number" min="0" step="0.5" className={input} value={b.per_kg} onChange={(e) => set({ bands: p.bands.map((x, j) => (j === i ? { ...x, per_kg: num(e.target.value) } : x)) })} />
+                </div>
+                <button type="button" aria-label={`Remove band up to ${b.upto} kg`} onClick={() => set({ bands: p.bands.filter((_, j) => j !== i) })} className="min-h-11 w-11 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:text-destructive">
+                  <Trash2 className="w-4 h-4" aria-hidden />
+                </button>
+              </div>
+            ))}
+            <button type="button" onClick={() => set({ bands: [...p.bands, { upto: (p.bands[p.bands.length - 1]?.upto ?? 1) + 5, per_kg: 5 }] })} className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-xl border border-border font-body text-sm font-semibold">
+              <Plus className="w-4 h-4" aria-hidden /> Add a band
+            </button>
+          </section>
+
+          <section className="bg-card border border-border rounded-2xl p-5 space-y-4">
+            <h2 className="font-display text-xl text-ink">EBAN's fee</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="pf-pct" className={label}>% of the traveler's pay</label>
+                <input id="pf-pct" type="number" min="0" max="50" step="0.5" className={input} value={p.fee.percent} onChange={(e) => set({ fee: { ...p.fee, percent: num(e.target.value) } })} />
+              </div>
+              <div>
+                <label htmlFor="pf-min" className={label}>At least (USD)</label>
+                <input id="pf-min" type="number" min="0" step="0.5" className={input} value={p.fee.minimum} onChange={(e) => set({ fee: { ...p.fee, minimum: num(e.target.value) } })} />
+              </div>
+            </div>
+          </section>
+
+          <section className="bg-card border border-border rounded-2xl p-5 space-y-4">
+            <h2 className="font-display text-xl text-ink">Handling (EBAN-checked)</h2>
+            <p className="font-body text-[13px] text-muted-foreground -mt-2">Covers getting the parcel to the traveler.</p>
+            {p.handling.map((h, i) => (
+              <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-3 items-end">
+                <div>
+                  <label htmlFor={`pf-hu${i}`} className={label}>Up to (kg)</label>
+                  <input id={`pf-hu${i}`} type="number" min="0.5" step="0.5" className={input} value={h.upto} onChange={(e) => set({ handling: p.handling.map((x, j) => (j === i ? { ...x, upto: num(e.target.value) } : x)) })} />
+                </div>
+                <div>
+                  <label htmlFor={`pf-hf${i}`} className={label}>Handling (USD)</label>
+                  <input id={`pf-hf${i}`} type="number" min="0" step="0.5" className={input} value={h.fee} onChange={(e) => set({ handling: p.handling.map((x, j) => (j === i ? { ...x, fee: num(e.target.value) } : x)) })} />
+                </div>
+                <button type="button" aria-label={`Remove handling up to ${h.upto} kg`} onClick={() => set({ handling: p.handling.filter((_, j) => j !== i) })} className="min-h-11 w-11 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:text-destructive">
+                  <Trash2 className="w-4 h-4" aria-hidden />
+                </button>
+              </div>
+            ))}
+            <button type="button" onClick={() => set({ handling: [...p.handling, { upto: (p.handling[p.handling.length - 1]?.upto ?? 0) + 5, fee: 10 }] })} className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-xl border border-border font-body text-sm font-semibold">
+              <Plus className="w-4 h-4" aria-hidden /> Add a step
+            </button>
+          </section>
+
+          <section className="bg-card border border-border rounded-2xl p-5 space-y-4">
+            <h2 className="font-display text-xl text-ink">Route</h2>
+            <div className="grid grid-cols-2 gap-3">
+              {([
+                ["origin_city", "From (city)"],
+                ["origin_country", "From (country)"],
+                ["destination_city", "To (city)"],
+                ["destination_country", "To (country)"],
+              ] as const).map(([k, l]) => (
+                <div key={k}>
+                  <label htmlFor={`pf-${k}`} className={label}>{l}</label>
+                  <input id={`pf-${k}`} className={input} value={p.route[k]} onChange={(e) => set({ route: { ...p.route, [k]: e.target.value } })} />
+                </div>
+              ))}
+            </div>
+            <label className="flex items-start gap-3 font-body text-sm cursor-pointer min-h-11">
+              <input type="checkbox" className="mt-1 w-5 h-5" checked={p.allowPriceChanges} onChange={(e) => set({ allowPriceChanges: e.target.checked })} />
+              <span>
+                <span className="font-semibold text-foreground block">Let travelers change the price</span>
+                <span className="text-muted-foreground">Off: everyone pays the table above.</span>
+              </span>
+            </label>
+          </section>
+
+          {!valid && <p role="alert" className="font-body text-sm text-destructive">Check the numbers: bands need a weight over 1 kg, and the route needs all three places.</p>}
+          <button onClick={save} disabled={!valid || saving} className="w-full sm:w-auto min-h-[52px] bg-gradient-gold text-accent-foreground font-body text-base font-bold px-8 rounded-2xl hover:opacity-90 disabled:opacity-50">
+            {saving ? "Saving..." : "Save prices"}
+          </button>
         </div>
       </div>
     </div>

@@ -44,7 +44,7 @@ const faqs = (fee: FeeSettings): Record<string, { q: string; a: string }[]> => (
   "Pricing & Payments": [
     {
       q: "How much does it cost to send a package?",
-      a: `Each traveler sets their own price per kg, and you see it before you book. We show travelers suggested rates as a guide, but they can charge what they like. EBAN adds a service fee (currently ${fee.percent}% of the traveler's price, minimum USD ${fee.minimum}), always shown before you pay.`,
+      a: `One price by weight, shown before you book: from USD 25 for 1 kg, all in, with EBAN-checked handling. The traveler keeps their full share. EBAN's fee is ${fee.percent}% of it (minimum USD ${fee.minimum}).`,
     },
     {
       q: "How do I pay?",
