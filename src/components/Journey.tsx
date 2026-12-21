@@ -5,6 +5,7 @@ import { toast } from "@/hooks/use-toast";
 import { CopyButton } from "@/components/CopyButton";
 import { PAYMENT_METHODS, detailParts } from "@/lib/paymentConfig";
 import { money } from "@/lib/marketplace";
+import { Photo, type PhotoName } from "@/components/Photo";
 
 /**
  * The parcel journey: a map of steps (one level at a time, later ones locked) and a page per step.
@@ -49,6 +50,7 @@ export const JourneyMap = ({
   onOpen,
   banner,
   footer,
+  photo,
 }: {
   backTo: string;
   backLabel: string;
@@ -59,6 +61,7 @@ export const JourneyMap = ({
   onOpen: (index: number) => void;
   banner?: ReactNode;
   footer?: ReactNode;
+  photo?: PhotoName;
 }) => {
   const { current, states, allDone } = journeyStates(steps);
   const lockedTap = (i: number) => {
@@ -79,6 +82,7 @@ export const JourneyMap = ({
         </div>
         <h1 className="font-display text-[28px] leading-tight mt-1">{title.charAt(0).toUpperCase() + title.slice(1)}</h1>
         <p className="font-body text-sm text-[#B9B2A4] mt-1">{subtitle}</p>
+        {photo && <Photo name={photo} className="mt-4 aspect-[16/6]" rounded="rounded-2xl" />}
         {people && <div className="mt-3">{people}</div>}
         {banner && <div className="mt-4">{banner}</div>}
 

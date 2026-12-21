@@ -128,10 +128,8 @@ const TravelerBrowseRequests = () => {
       <TravelerNav />
       <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-5xl">
         <div className="mb-8">
-          <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Browse requests</h1>
-          <p className="font-body text-sm text-slate mt-2">
-            Senders looking for someone on their route. Claim one with a trip you've posted and you're paid when they confirm delivery.
-          </p>
+          <h1 className="font-display text-[36px] md:text-[40px] leading-tight text-ink">Find parcels</h1>
+          <p className="font-body text-sm text-slate mt-1">Take one on a trip you've posted.</p>
         </div>
 
         {!verified && !profileLoading && (

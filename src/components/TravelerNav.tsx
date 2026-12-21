@@ -7,7 +7,7 @@ export const TravelerNav = () => (
     sub="Traveler"
     items={[
       { to: "/traveler", label: "Your trips", short: "Trips", icon: Plane },
-      { to: "/traveler/browse", label: "Find requests", short: "Find", icon: Search },
+      { to: "/traveler/browse", label: "Find parcels", short: "Find", icon: Search },
       { to: "/traveler/new-trip", label: "Post a trip", short: "Post", icon: Plus, primary: true },
       { to: "/traveler/requests", label: "Bookings", icon: Package, match: (p) => p.startsWith("/traveler/requests") },
       { to: "/traveler/earnings", label: "Earnings", icon: Wallet },

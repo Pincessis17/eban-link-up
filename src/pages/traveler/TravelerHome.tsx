@@ -11,6 +11,8 @@ import { errMsg, money } from "@/lib/marketplace";
 import { useLiveTick } from "@/lib/liveRefresh";
 import { travelerPay, usePricing, routeLabel } from "@/lib/pricing";
 import { PayoutReminder, TripLiveScreen } from "@/components/PayoutPrompt";
+import { YourTurn, type TurnItem } from "@/components/YourTurn";
+import { Photo } from "@/components/Photo";
 
 /** A parcel booked on one of the traveler's trips. */
 interface Booking {
@@ -20,6 +22,7 @@ interface Booking {
   weight_kg: number;
   agreed_price: number | null;
   status: string;
+  handover_mode?: string | null;
   link: string;
 }
 
@@ -85,7 +88,7 @@ const TravelerHome = () => {
       if (ids.length) {
         const { data: reqs } = await supabase
           .from("delivery_requests")
-          .select("id, trip_id, item_type, weight_kg, agreed_price, status")
+          .select("*")
           .in("trip_id", ids)
           .in("status", BOOKED)
           .order("created_at", { ascending: true });
@@ -118,19 +121,32 @@ const TravelerHome = () => {
     return null;
   };
 
+  const turns: TurnItem[] = bookings.flatMap((b): TurnItem[] => {
+    const item = (b.item_type ?? "parcel").toLowerCase();
+    const checked = b.handover_mode === "eban_checked";
+    const go = (step: string) => (b.link.includes("/requests/") ? `${b.link}?step=${step}` : b.link);
+    const you = money(b.agreed_price ?? travelerPay(b.weight_kg, pricing));
+    if (b.status === "matched") return [{ to: go("chat"), title: `Accept the ${item}`, sub: `${b.weight_kg} kg · you get ${you}` }];
+    if (b.status === "dropped_off" && checked) return [{ to: go("airport"), title: `Collect the ${item} at the airport`, sub: "Sealed by EBAN" }];
+    if (b.status === "paid" && !checked) return [{ to: go("collect"), title: `Collect the ${item}`, sub: "Check it, take a photo" }];
+    if (b.status === "handed_to_traveller") return [{ to: go(checked ? "fly" : "deliver"), title: "Tap when you set off", sub: `${b.weight_kg} kg ${item}` }];
+    if (b.status === "in_transit") return [{ to: go(checked ? "arrivals" : "deliver"), title: checked ? "Hand it to EBAN at arrivals" : `Deliver the ${item}`, sub: `Then you get ${you}` }];
+    return [];
+  });
+
   return (
     <div className="min-h-screen bg-background">
       <TravelerNav />
       {justPosted && <TripLiveScreen route={routeLabel(pricing.route)} onDone={() => setParams({}, { replace: true })} />}
 
       <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-4xl">
+        {trips.length > 0 && <YourTurn items={turns} loading={loading} />}
         <VerificationNudge why="so senders can book you and you can claim requests" />
         {trips.length > 0 && <PayoutReminder className="mb-6" />}
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Your trips</h1>
-            <p className="font-body text-sm text-slate mt-2">Your flights and spare kg.</p>
+            <h1 className="font-display text-[36px] md:text-[40px] leading-tight text-ink">Your trips</h1>
           </div>
 
           <Link
@@ -150,7 +166,7 @@ const TravelerHome = () => {
 
         {!loading && trips.length === 0 && (
           <div className="text-center py-20 bg-card rounded-2xl border border-border/80 p-10 max-w-lg mx-auto">
-            <EmptyIllustration kind="plane" />
+            <Photo name="suitcase" className="aspect-[16/9] mb-5" rounded="rounded-2xl" />
             <h3 className="font-display text-2xl font-semibold text-foreground mb-2">No trips yet</h3>
             <p className="font-body text-sm text-muted-foreground mb-6">
               Post your flight. Senders book your spare kg.

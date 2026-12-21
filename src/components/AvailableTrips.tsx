@@ -133,7 +133,7 @@ export const AvailableTrips = () => {
               to={user ? "/sender/new-request" : "/signup?next=/sender/new-request"}
               className="mt-6 inline-flex h-11 items-center justify-center gap-2 px-5 rounded-lg bg-brass font-body text-sm font-semibold text-ink hover:bg-[#CB9A22]"
             >
-              Post a request <ArrowRight className="w-4 h-4" />
+              Send a parcel <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         ) : (

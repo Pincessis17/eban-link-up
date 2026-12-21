@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
+import { YourTurn, type TurnItem } from "@/components/YourTurn";
 import { Link } from "react-router-dom";
 import { Package, ArrowRight, Plus, Sparkles, Filter, ChevronRight, Clock, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +20,7 @@ interface DeliveryRequestRow {
   weight_kg: number;
   status: string;
   created_at: string;
+  handover_mode?: string | null;
 }
 
 const SenderRequests = () => {
@@ -37,7 +39,7 @@ const SenderRequests = () => {
     const load = async () => {
       const { data } = await supabase
         .from("delivery_requests")
-        .select("id, origin_city, origin_country, destination_city, destination_country, item_type, weight_kg, status, created_at")
+        .select("*")
         .eq("sender_id", user.id)
         .order("created_at", { ascending: false });
 
@@ -62,22 +64,33 @@ const SenderRequests = () => {
     return true;
   });
 
+  const turns: TurnItem[] = requests.flatMap((r): TurnItem[] => {
+    const item = (r.item_type ?? "parcel").toLowerCase();
+    const to = (step: string) => `/sender/requests/${r.id}?step=${step}`;
+    if (r.status === "submitted") return [{ to: "/sender/trips", title: `Book a traveler for your ${item}`, sub: "Pick a flight" }];
+    if (r.status === "accepted_by_traveller") return [{ to: to("pay"), title: `Pay for your ${item}`, sub: "EBAN holds the money" }];
+    if (r.status === "paid" && r.handover_mode === "eban_checked") return [{ to: to("dropoff"), title: `Drop your ${item} at EBAN`, sub: "Bring it open" }];
+    if (r.status === "paid") return [{ to: to("handover"), title: `Hand over your ${item}`, sub: "Meet your traveler" }];
+    if (r.status === "delivered" && r.handover_mode !== "eban_checked") return [{ to: to("arrived"), title: `Did your ${item} arrive?`, sub: "Confirm to finish" }];
+    return [];
+  });
+
   return (
     <div className="min-h-screen bg-background">
       <SenderNav />
 
-      <div className="container mx-auto px-6 py-10 max-w-4xl">
+      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-4xl">
+        {requests.length > 0 && <YourTurn items={turns} loading={loading} />}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Your requests</h1>
-            <p className="font-body text-sm text-slate mt-2">Tap a request to see where it is and what to do next.</p>
+            <h1 className="font-display text-[36px] md:text-[40px] leading-tight text-ink">Your parcels</h1>
           </div>
 
           <Link
             to="/sender/new-request"
             className="inline-flex items-center gap-2 bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl hover:opacity-90 transition-all"
           >
-            <Plus className="w-4 h-4" /> Post a request
+            <Plus className="w-4 h-4" /> Send a parcel
           </Link>
         </div>
 

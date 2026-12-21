@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { errMsg, formatDate } from "@/lib/marketplace";
+import { Photo } from "@/components/Photo";
 import { AgentShell, agentInput, agentBtnGold, agentBtnLine, useIsAgent } from "./AgentShell";
 
 interface Job {
@@ -86,6 +87,7 @@ const AgentHome = () => {
         <p className="font-body text-[#B9B2A4] mt-8">Loading jobs…</p>
       ) : jobs.length === 0 ? (
         <div className="mt-8 rounded-3xl border border-white/10 p-6">
+          <Photo name="sealed-parcel-scale" className="aspect-[16/7] mb-4" rounded="rounded-2xl" />
           <p className="font-display text-2xl">Nothing to do</p>
           <p className="font-body text-[#B9B2A4] mt-1">Paid EBAN-checked parcels show up here.</p>
         </div>

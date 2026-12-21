@@ -10,6 +10,7 @@ import { FaqSection } from "@/components/FaqSection";
 import { EbanLogo } from "@/components/AppNav";
 import { useAuth } from "@/hooks/useAuth";
 import { usePlatformFee } from "@/lib/fees";
+import { Photo } from "@/components/Photo";
 
 const Reveal = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -69,7 +70,7 @@ const Navbar = () => {
           ) : (
             <>
               <Link to="/login" className="hidden sm:inline-flex h-10 items-center px-4 rounded-lg font-body text-sm font-semibold text-ink hover:bg-paper-2">Log in</Link>
-              <Link to="/signup?next=/sender/new-request" className="inline-flex h-10 items-center px-4 rounded-lg bg-brass font-body text-sm font-semibold text-ink hover:bg-[#CB9A22]">Post a request</Link>
+              <Link to="/signup?next=/sender/new-request" className="inline-flex h-11 items-center px-4 rounded-lg bg-brass font-body text-sm font-semibold text-ink whitespace-nowrap hover:bg-[#CB9A22]">Send a parcel</Link>
             </>
           )}
           <button className="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink hover:bg-paper-2" onClick={() => setOpen((o) => !o)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-menu">
@@ -129,31 +130,29 @@ const Hero = () => (
   <section className="bg-paper">
     <div className="container mx-auto grid lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-16 items-center pt-12 pb-24 md:pt-20 md:pb-28">
       <div className="animate-fade-up">
-        <p className="eyebrow mb-5">Send · Carry · Deliver</p>
-        <h1 className="font-display text-[42px] leading-[1.05] sm:text-6xl lg:text-[68px] text-ink">
-          Send it with someone already flying your way.
+        <p className="eyebrow mb-5">Accra → Mauritius</p>
+        <h1 className="font-display text-[44px] leading-[1.02] sm:text-6xl lg:text-[72px] text-ink">
+          Send it with someone already flying.
         </h1>
-        <p className="font-body text-lg text-slate leading-relaxed mt-6 max-w-[520px]">
-          EBAN pairs you with ID-checked travelers who have spare luggage. You pay EBAN, we hold the money, and the traveler is paid only after you confirm the parcel arrived.
+        <p className="font-body text-lg text-slate leading-relaxed mt-5 max-w-[520px]">
+          EBAN checks it, seals it, and holds your money till it lands.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 mt-8">
           <Link to="/signup?next=/sender/new-request" className="inline-flex h-12 items-center justify-center gap-2 px-6 rounded-lg bg-brass font-body text-[15px] font-semibold text-ink hover:bg-[#CB9A22]">
-            Post a request <ArrowRight className="w-4 h-4" />
+            Send a parcel <ArrowRight className="w-4 h-4" />
           </Link>
           <a href="#routes" className="inline-flex h-12 items-center justify-center px-6 rounded-lg border border-line bg-white font-body text-[15px] font-semibold text-ink hover:bg-paper-2">
             Browse open trips
           </a>
         </div>
         <ul className="flex flex-wrap gap-x-6 gap-y-2 mt-8 font-body text-sm text-slate">
-          {["ID-checked travelers", "Escrow until receipt", "Signed handover"].map((t) => (
+          {["ID-checked travelers", "Checked and sealed by EBAN", "Money held till it lands"].map((t) => (
             <li key={t} className="flex items-center gap-1.5"><Check className="w-4 h-4 text-brass-deep" /> {t}</li>
           ))}
         </ul>
       </div>
       <div className="relative">
-        <div className="rounded-3xl overflow-hidden aspect-[4/3.4] bg-ink-2">
-          <img src="/images/hero-bg.jpg" alt="A plane at the gate at sunset" className="w-full h-full object-cover" />
-        </div>
+        <Photo name="parcel-contents" fallbackSrc="/images/hero-bg.jpg" alt="A parcel of shito, sneakers and kente, ready to fly" className="aspect-[4/3.4]" priority />
         <HeroCard />
       </div>
     </div>
@@ -161,16 +160,16 @@ const Hero = () => (
 );
 
 const senderSteps = [
-  { title: "Post a request", desc: "Say what you're sending and where, or book a trip that's already listed." },
-  { title: "Pay into escrow", desc: "You pay EBAN. We hold the money until the parcel arrives." },
-  { title: "Hand it over", desc: "Meet your traveler. The handover is signed in the app." },
-  { title: "Confirm receipt", desc: "Tell us it arrived and the traveler is paid." },
+  { title: "Book a traveler", desc: "Pick a flight. Fixed price, from $25 all in." },
+  { title: "Pay EBAN", desc: "We hold the money until it lands." },
+  { title: "Drop it at EBAN", desc: "Bring it open. We check it and seal it." },
+  { title: "Collect at arrivals", desc: "Your recipient picks it up with a 4-digit code." },
 ];
 const travellerSteps = [
-  { title: "Get verified", desc: "Upload your ID and record a short face check. Our team reviews both." },
-  { title: "Post your trip", desc: "Add your flight and spare kg, and set your own price per kg." },
-  { title: "Carry and deliver", desc: "Take a request once EBAN confirms the sender has paid." },
-  { title: "Get paid", desc: "Your full price is released when the sender confirms receipt." },
+  { title: "Get verified", desc: "Your ID and a short face check." },
+  { title: "Post your trip", desc: "Add your flight. You get from $15 a parcel." },
+  { title: "Carry it sealed", desc: "Collect it from EBAN at the airport. Nothing to check yourself." },
+  { title: "Get paid", desc: "Hand it to EBAN when you land. We pay you." },
 ];
 
 /** The 20-second launch video, in a split layout: words on the left, a video card on the right.
@@ -408,11 +407,11 @@ const Cta = () => (
     <div className="container mx-auto py-16 md:py-20 flex flex-col md:flex-row md:items-center md:justify-between gap-8">
       <div>
         <h2 className="font-display text-3xl md:text-[40px] leading-tight text-ink">Someone is already flying your way.</h2>
-        <p className="font-body text-ink/75 mt-3">Post a request in two minutes. Pay only when a traveler accepts.</p>
+        <p className="font-body text-ink/75 mt-3">Book in two minutes. Pay only when a traveler accepts.</p>
       </div>
       <div className="flex flex-col sm:flex-row gap-3">
         <Link to="/signup?next=/sender/new-request" className="inline-flex h-12 items-center justify-center gap-2 px-6 rounded-lg bg-ink font-body text-[15px] font-semibold text-paper hover:bg-ink-2">
-          Post a request <ArrowRight className="w-4 h-4" />
+          Send a parcel <ArrowRight className="w-4 h-4" />
         </Link>
         <Link to="/signup?as=traveler&next=/traveler/new-trip" className="inline-flex h-12 items-center justify-center px-6 rounded-lg border border-ink/20 font-body text-[15px] font-semibold text-ink hover:bg-ink/5">
           Become a traveler

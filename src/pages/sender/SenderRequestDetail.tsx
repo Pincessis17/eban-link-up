@@ -439,6 +439,7 @@ const SenderRequestDetail = () => {
           backTo="/sender/requests"
           backLabel="Back to your requests"
           title={request.item_type}
+          photo="parcel-contents"
           subtitle={`${request.weight_kg} kg · ${request.origin_city} → ${request.destination_city}${counterparty ? ` · with ${counterparty.first_name}` : ""}`}
           banner={banner}
           steps={steps}

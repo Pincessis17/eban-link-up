@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
+import { Photo } from "@/components/Photo";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Calendar, Weight, ShieldCheck, ShieldAlert, Star, Search, PackageCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -95,8 +96,9 @@ const SenderBrowseTrips = () => {
       <div className="container mx-auto px-6 py-10 max-w-5xl">
         <div className="mb-8">
           <p className="font-body text-[12px] font-bold tracking-[0.14em] text-brass-deep">{pricing.route.origin_city.toUpperCase()} → {pricing.route.destination_country.toUpperCase()}</p>
-          <h1 className="font-display text-3xl md:text-[40px] leading-tight text-ink mt-1">Who's flying?</h1>
-          <p className="font-body text-sm text-slate mt-2">Book space. Parcels from {money(fromPrice)}, all in.</p>
+          <h1 className="font-display text-[36px] md:text-[44px] leading-tight text-ink mt-1">Who's flying?</h1>
+          <p className="font-body text-sm text-slate mt-1">Parcels from {money(fromPrice)}, all in.</p>
+          <Photo name="accra-street" className="mt-5 aspect-[16/6]" />
         </div>
 
         <div className="mb-6">
@@ -119,7 +121,7 @@ const SenderBrowseTrips = () => {
               to="/sender/new-request"
               className="inline-flex bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl hover:opacity-90"
             >
-              Post a request
+              Send a parcel
             </Link>
           </div>
         )}

@@ -1,3 +1,4 @@
+import { Photo, photoUrl } from "@/components/Photo";
 // Hand-drawn SVG illustrations for empty states. Colours come from the theme tokens
 // (tailwind fill-*/stroke-* classes), so they follow any palette change.
 
@@ -56,8 +57,12 @@ const PackageScene = () => (
   </svg>
 );
 
-export const EmptyIllustration = ({ kind, className = "" }: { kind: "plane" | "package"; className?: string }) => (
-  <div className={`mx-auto mb-5 w-44 h-28 ${className}`}>
-    {kind === "plane" ? <PlaneScene /> : <PackageScene />}
-  </div>
-);
+export const EmptyIllustration = ({ kind, className = "" }: { kind: "plane" | "package"; className?: string }) => {
+  const name = kind === "plane" ? "accra-street" : "parcel-contents";
+  if (photoUrl(name)) return <Photo name={name} className={`mx-auto mb-5 w-full max-w-xs aspect-[16/9] ${className}`} rounded="rounded-2xl" />;
+  return (
+    <div className={`mx-auto mb-5 w-44 h-28 ${className}`}>
+      {kind === "plane" ? <PlaneScene /> : <PackageScene />}
+    </div>
+  );
+};

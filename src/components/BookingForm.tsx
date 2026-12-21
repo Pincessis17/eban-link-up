@@ -169,8 +169,7 @@ const BookingForm = () => {
 
   return (
     <section className="container mx-auto px-4 sm:px-6 py-8 md:py-12 max-w-2xl">
-      <p className="eyebrow mb-2">Send a parcel</p>
-      <h1 className="font-display text-3xl md:text-[40px] leading-tight text-ink">Post a request</h1>
+      <h1 className="font-display text-[36px] md:text-[44px] leading-tight text-ink">Send a parcel</h1>
       <p className="font-body text-slate mt-2 mb-6">One price, held by EBAN until it arrives.</p>
 
       <ol className="flex items-center gap-2 mb-6" aria-label="Steps">

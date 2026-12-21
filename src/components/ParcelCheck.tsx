@@ -4,6 +4,7 @@ import { MapPin, Clock, ShieldCheck, Scale, Tag, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { errMsg } from "@/lib/marketplace";
+import { Photo } from "@/components/Photo";
 
 /**
  * EBAN-checked parcels: EBAN checks and seals the parcel at drop-off, hands it to the traveler at the
@@ -120,6 +121,7 @@ export const SenderDropoff = ({ requestId, check, onChange }: { requestId: strin
   }
   return (
     <>
+      <Photo name="sealed-parcel-scale" className="aspect-[16/7]" />
       <CodeTile label="YOUR DROP-OFF CODE" code={check?.dropoff_code} sub="Show this at the EBAN point." />
       <div className="rounded-2xl border border-border bg-card px-5">
         <Row icon={MapPin} label="WHERE">
@@ -187,6 +189,7 @@ export const TravelerCollect = ({ check }: { check: ParcelCheck | null }) => {
   const pts = pointsOf(check);
   return (
     <>
+      <Photo name="departures" className="aspect-[16/7]" />
       <CodeTile
         label="YOUR COLLECTION CODE"
         code={check?.traveler_code}
@@ -205,11 +208,14 @@ export const TravelerCollect = ({ check }: { check: ParcelCheck | null }) => {
 export const ArrivalsHandIn = ({ check }: { check: ParcelCheck | null }) => {
   const pts = pointsOf(check);
   return (
+    <>
+    <Photo name="arrivals-mountains" className="aspect-[16/7]" />
     <div className="rounded-2xl border border-border bg-card px-5">
       <Row icon={MapPin} label="MEET EBAN AT">{pts.arrival.place}</Row>
       <Row icon={Clock} label="WHEN">{pts.arrival.note}</Row>
       {check?.seal_number && <Row icon={Tag} label="SEAL">Don't open it. EBAN checks seal {check.seal_number}.</Row>}
     </div>
+    </>
   );
 };
 
@@ -217,9 +223,12 @@ export const ArrivalsHandIn = ({ check }: { check: ParcelCheck | null }) => {
 export const CollectionInfo = ({ check }: { check: ParcelCheck | null }) => {
   const pts = pointsOf(check);
   return (
+    <>
+    <Photo name="port-louis" className="aspect-[16/7]" />
     <div className="rounded-2xl border border-border bg-card px-5">
       <Row icon={MapPin} label="YOUR RECIPIENT COLLECTS AT">{pts.collection.place}</Row>
       <Row icon={Clock} label="WHEN">{pts.collection.note}</Row>
     </div>
+    </>
   );
 };

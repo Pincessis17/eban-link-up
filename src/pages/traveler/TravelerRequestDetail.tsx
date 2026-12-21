@@ -359,6 +359,7 @@ const TravelerRequestDetail = () => {
           backTo="/traveler/requests"
           backLabel="Back to your bookings"
           title={request.item_type}
+          photo="suitcase"
           subtitle={`${request.weight_kg} kg · ${request.origin_city} → ${request.destination_city} · with ${Name}`}
           people={
             counterparty && (
