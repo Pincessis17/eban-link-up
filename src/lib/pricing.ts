@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { DEFAULT_FEE, calcServiceFee, type FeeSettings } from "@/lib/fees";
+import { DEFAULT_FEE, ebanFee, type FeeSettings } from "@/lib/fees";
 
 // EBAN's fixed prices (Accra → Mauritius). The same numbers live in platform_settings and the database
 // functions traveler_pay_for / handling_fee_for / quote_parcel, so the app and the database always agree.
@@ -21,19 +21,19 @@ export interface Pricing {
 }
 
 export const DEFAULT_PRICING: Pricing = {
-  firstKg: 15,
+  firstKg: 16,
   bands: [
-    { upto: 3, per_kg: 10 },
-    { upto: 5, per_kg: 8 },
-    { upto: 10, per_kg: 7 },
-    { upto: 23, per_kg: 5 },
+    { upto: 3, per_kg: 11 },
+    { upto: 5, per_kg: 9 },
+    { upto: 10, per_kg: 8 },
+    { upto: 23, per_kg: 6 },
   ],
   handling: [
-    { upto: 5, fee: 7 },
-    { upto: 8, fee: 9 },
-    { upto: 10, fee: 9.5 },
-    { upto: 15, fee: 12 },
-    { upto: 23, fee: 20 },
+    { upto: 5, fee: 8 },
+    { upto: 8, fee: 10 },
+    { upto: 10, fee: 10.5 },
+    { upto: 15, fee: 13 },
+    { upto: 23, fee: 21 },
   ],
   maxKg: 23,
   route: { origin_country: "Ghana", origin_city: "Accra", destination_country: "Mauritius", destination_city: "Port Louis" },
@@ -76,8 +76,8 @@ export interface Quote {
 
 export const quote = (kg: number, mode: HandoverMode, p: Pricing = DEFAULT_PRICING): Quote => {
   const traveler = travelerPay(kg, p);
-  const fee = calcServiceFee(traveler, p.fee);
   const handling = mode === "eban_checked" ? handlingFee(kg, p) : 0;
+  const fee = ebanFee(traveler, p.fee, handling);
   return { traveler, fee, handling, total: r2(traveler + fee + handling) };
 };
 
@@ -89,8 +89,8 @@ export const quoteFromSaved = (
 ): Quote | null => {
   if (price == null) return null;
   const traveler = Number(price);
-  const f = calcServiceFee(traveler, fee);
   const h = Number(handling ?? 0);
+  const f = ebanFee(traveler, fee, h);
   return { traveler, fee: f, handling: h, total: r2(traveler + f + h) };
 };
 

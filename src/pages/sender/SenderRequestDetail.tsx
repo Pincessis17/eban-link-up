@@ -27,7 +27,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { PAYMENT_METHODS, paymentReference } from "@/lib/paymentConfig";
-import { calcServiceFee, usePlatformFee } from "@/lib/fees";
+import { ebanFee, usePlatformFee } from "@/lib/fees";
 import { quote, usePricing } from "@/lib/pricing";
 import { SENDER_DELETABLE, IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
@@ -273,8 +273,8 @@ const SenderRequestDetail = () => {
   const tName = counterparty?.first_name ?? "the traveler";
   const TName = counterparty?.first_name ?? "Your traveler";
   const price = request ? request.agreed_price ?? request.offered_price : null;
-  const serviceFee = price != null ? calcServiceFee(price, feeSettings) : 0;
   const handling = Number(request?.handling_fee ?? 0);
+  const serviceFee = price != null ? ebanFee(price, feeSettings, handling) : 0;
   const total = price != null ? Number(price) + serviceFee + handling : null;
   const feeNote = `${feeSettings.percent}%, at least ${money(feeSettings.minimum)}`;
 

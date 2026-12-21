@@ -19,7 +19,7 @@ import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
-import { calcServiceFee, usePlatformFee } from "@/lib/fees";
+import { ebanFee, usePlatformFee } from "@/lib/fees";
 import { TravellerRecipientCard, DeliveryCodeForm } from "@/components/HandoverCard";
 import { useParcelCheck, TravelerCollect, ArrivalsHandIn, CheckedReport } from "@/components/ParcelCheck";
 import { JourneyMap, StepPage, StepUnlocked, ChatScreen, useJustDone, journeyStates, PriceSplit, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
@@ -218,8 +218,8 @@ const TravelerRequestDetail = () => {
   const name = counterparty?.first_name ?? "the sender";
   const Name = counterparty?.first_name ?? "The sender";
   const price = request ? request.agreed_price ?? request.offered_price : null;
-  const serviceFee = price != null ? calcServiceFee(price, fee) : 0;
   const handling = Number(request?.handling_fee ?? 0);
+  const serviceFee = price != null ? ebanFee(price, fee, handling) : 0;
   const feeNote = `${fee.percent}%, at least ${money(fee.minimum)}`;
   const accepted = match?.status === "accepted";
   const s = request?.status ?? "";

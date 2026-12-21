@@ -56,3 +56,15 @@ export function usePlatformFee() {
   }, []);
   return fee;
 }
+
+/**
+ * EBAN's fee, nudged by a few cents so the sender's total is a whole number of dollars
+ * (traveler's price + fee + handling, rounded to the nearest $1). The traveler's price and handling never change.
+ */
+export const ebanFee = (price: number | null | undefined, fee: FeeSettings, handling: number = 0): number => {
+  if (price == null) return 0;
+  const p = Number(price);
+  const h = Number(handling || 0);
+  const rounded = Math.round(p + calcServiceFee(p, fee) + h);
+  return Math.round((rounded - p - h) * 100) / 100;
+};

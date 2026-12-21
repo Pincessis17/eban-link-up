@@ -3,7 +3,7 @@ import { Pencil, Tag, Info, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { errMsg, money } from "@/lib/marketplace";
-import { calcServiceFee } from "@/lib/fees";
+import { ebanFee } from "@/lib/fees";
 import { usePricing } from "@/lib/pricing";
 import { useLiveTick } from "@/lib/liveRefresh";
 
@@ -60,7 +60,7 @@ export const PriceChangeCard = ({
   // Prices are fixed by EBAN unless bargaining is switched on in the admin Fees page.
   const open = pricing.allowPriceChanges && OPEN_FOR_PRICE_CHANGE.includes(requestStatus);
   const pending = latest?.status === "pending" ? latest : null;
-  const total = (p: number | null | undefined) => (p ? Number(p) + calcServiceFee(p, fee) + Number(handling || 0) : 0);
+  const total = (p: number | null | undefined) => (p ? Number(p) + ebanFee(p, fee, Number(handling || 0)) + Number(handling || 0) : 0);
 
   const typed = Math.round(Number(value.replace(/[^0-9.]/g, "")) * 100) / 100;
   const typedOk = typed > 0 && typed <= 10000 && typed !== Number(price ?? 0);
@@ -123,7 +123,7 @@ export const PriceChangeCard = ({
           {typed > 0 && (
             <div className="rounded-2xl border border-border bg-background px-4 divide-y divide-border text-sm">
               <div className="flex justify-between py-3"><span>You get</span><strong className="text-emerald-700">{money(typed)}</strong></div>
-              <div className="flex justify-between py-3 text-muted-foreground"><span>EBAN's service fee</span><span>{money(calcServiceFee(typed, fee))}</span></div>
+              <div className="flex justify-between py-3 text-muted-foreground"><span>EBAN's service fee</span><span>{money(ebanFee(typed, fee, Number(handling || 0)))}</span></div>
               <div className="flex justify-between py-3"><span>{otherName ?? "The sender"} pays</span><strong>{money(total(typed))}</strong></div>
             </div>
           )}
@@ -177,7 +177,7 @@ export const PriceChangeCard = ({
       if (!price) return null;
       return (
         <div className="flex items-center justify-between gap-3 bg-card border-b border-border px-4 py-2.5 font-body">
-          <p className="text-[12px] leading-tight text-slate min-w-0">{other} {money(current)} + EBAN fee {money(calcServiceFee(current, fee))}{handling ? <><br />+ Handling {money(handling)}</> : null}</p>
+          <p className="text-[12px] leading-tight text-slate min-w-0">{other} {money(current)} + EBAN fee {money(ebanFee(current, fee, Number(handling || 0)))}{handling ? <><br />+ Handling {money(handling)}</> : null}</p>
           <p className="shrink-0 text-sm text-ink">You pay <strong className="font-display text-lg">{money(total(current))}</strong></p>
         </div>
       );
