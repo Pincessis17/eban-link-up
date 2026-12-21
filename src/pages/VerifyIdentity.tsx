@@ -9,6 +9,8 @@ import { SenderNav } from "@/components/SenderNav";
 import { TravelerNav } from "@/components/TravelerNav";
 import { AdminNav } from "@/components/AdminNav";
 import { useLiveRefresh } from "@/lib/liveRefresh";
+import { useVerification } from "@/hooks/useVerification";
+import { VerifySteps } from "@/components/VerifySteps";
 
 const SECONDS = 12;
 const TICKS = 72;
@@ -56,6 +58,8 @@ const VerifyIdentity = () => {
   // Which way to turn first is random, so an old recording can't be reused. The reviewer sees which way was asked.
   const [turnLeftFirst] = useState(() => Math.random() < 0.5);
   const [error, setError] = useState<string | null>(null);
+  const v = useVerification();
+  const idSent = v.id === "pending" || v.id === "approved";
   const liveRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recRef = useRef<MediaRecorder | null>(null);
@@ -152,8 +156,15 @@ const VerifyIdentity = () => {
     }
     blobRef.current = null;
     setPhase("done");
-    toast({ title: "Face check sent", description: "EBAN will review it, usually within a day. You'll get a notification when it's done." });
-    window.setTimeout(() => navigate("/profile", { replace: true }), 3000);
+    void v.reload();
+    if (idSent) {
+      toast({ title: "Face check sent", description: "Both checks are in. EBAN will review them, usually within a day." });
+      window.setTimeout(() => navigate("/verify", { replace: true }), 2500);
+    } else {
+      // They did the face first: take them on to the ID upload.
+      toast({ title: "Face check sent. Now your ID", description: "Last step: a photo of your passport or ID." });
+      window.setTimeout(() => navigate("/verify-id", { replace: true }), 2000);
+    }
   };
 
   const startRecording = () => {
@@ -232,6 +243,7 @@ const VerifyIdentity = () => {
     <div className="min-h-screen bg-background">
       <Nav />
       <div className="container mx-auto px-6 py-10 max-w-xl">
+        {v.loaded && <VerifySteps current={2} id={v.id} face={v.face} />}
         <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink flex items-center gap-3">
           <Video className="w-7 h-7 text-gold-dark" /> Face check
         </h1>
@@ -333,7 +345,7 @@ const VerifyIdentity = () => {
                   </div>
                 )}
                 {phase === "done" && (
-                  <Link to="/profile" className="inline-block mt-3 text-xs font-semibold text-gold hover:underline">Back to your profile</Link>
+                  <Link to={idSent ? "/verify" : "/verify-id"} className="inline-block mt-3 text-xs font-semibold text-gold hover:underline">{idSent ? "See your status" : "Next: upload your ID"}</Link>
                 )}
               </div>
             )}

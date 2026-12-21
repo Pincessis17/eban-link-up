@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Upload, ShieldCheck, CheckCircle2, Clock, XCircle } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Upload, ShieldCheck, CheckCircle2, Clock, XCircle, ScanFace, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -9,6 +9,8 @@ import { SenderNav } from "@/components/SenderNav";
 import { TravelerNav } from "@/components/TravelerNav";
 import { AdminNav } from "@/components/AdminNav";
 import { useLiveRefresh } from "@/lib/liveRefresh";
+import { useVerification } from "@/hooks/useVerification";
+import { VerifySteps } from "@/components/VerifySteps";
 
 const DOCUMENT_TYPES = ["Passport", "National ID", "Driver's License", "Student ID"];
 type Doc = { id: string; status: string; id_document_type: string; reviewer_note: string | null; created_at: string };
@@ -20,6 +22,8 @@ const VerifyId = () => {
   const [docType, setDocType] = useState(DOCUMENT_TYPES[0]);
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const v = useVerification();
+  const faceSent = v.face === "pending" || v.face === "approved";
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -49,10 +53,15 @@ const VerifyId = () => {
       if (up.error) throw up.error;
       const { error } = await (supabase as any).rpc("submit_id_document", { p_path: path, p_type: docType });
       if (error) throw error;
-      toast({ title: "ID submitted", description: "Our team will review it within 24 hours. You'll get a notification when it's done." });
       setFile(null);
-      // Back to the profile, where both checks show their up-to-date status.
-      navigate("/profile", { replace: true });
+      // Go straight on to the face check, so nobody has to find it again.
+      if (faceSent) {
+        toast({ title: "ID sent", description: "Both checks are in. EBAN will review them, usually within a day." });
+        navigate("/verify", { replace: true });
+      } else {
+        toast({ title: "ID sent. Now the face check", description: "Last step: a 12-second video of your face." });
+        navigate("/verify-identity", { replace: true });
+      }
     } catch (err) {
       toast({ title: "Could not submit", description: errMsg(err), variant: "destructive" });
     } finally {
@@ -67,6 +76,7 @@ const VerifyId = () => {
     <div className="min-h-screen bg-background">
       <Nav />
       <div className="container mx-auto px-4 sm:px-6 py-10 max-w-2xl">
+        {v.loaded && <VerifySteps current={1} id={v.id} face={v.face} />}
         <div className="flex items-center gap-4 mb-6">
           <div className="w-12 h-12 rounded-2xl bg-gradient-gold flex items-center justify-center">
             <Icon className="w-6 h-6 text-accent-foreground" />
@@ -89,6 +99,12 @@ const VerifyId = () => {
           <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-5 font-body text-sm text-destructive">
             Your last ID was not accepted{latest.reviewer_note ? `: ${latest.reviewer_note}` : "."} Please upload a clearer one.
           </div>
+        )}
+
+        {blocked && v.loaded && !faceSent && (
+          <Link to="/verify-identity" className="mb-6 w-full h-12 rounded-xl bg-ink text-paper font-body font-semibold inline-flex items-center justify-center gap-2">
+            <ScanFace className="w-4 h-4" aria-hidden /> Next: face check <ArrowRight className="w-4 h-4" aria-hidden />
+          </Link>
         )}
 
         {!blocked && (

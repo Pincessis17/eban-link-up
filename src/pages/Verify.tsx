@@ -138,11 +138,18 @@ const Verify = () => {
 
             {state === "not_configured" ? (
               <div className="mt-5 rounded-xl border border-line bg-paper p-4 font-body text-sm text-ink">
-                <p>Do these two steps. A person at EBAN checks them, usually within a day.</p>
-                <div className="mt-3 flex flex-col sm:flex-row gap-2">
-                  <Link to="/verify-id" className="h-11 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-ink text-paper font-semibold"><BookOpen className="w-4 h-4" aria-hidden /> Upload passport or ID</Link>
-                  <Link to="/verify-identity" className="h-11 inline-flex items-center justify-center gap-2 px-4 rounded-xl border border-line font-semibold"><ScanFace className="w-4 h-4" aria-hidden /> Record face check</Link>
-                </div>
+                <p>Two quick steps, one after the other. A person at EBAN checks them, usually within a day.</p>
+                {(() => {
+                  const idSent = v.id === "pending" || v.id === "approved";
+                  return (
+                    <Link
+                      to={idSent ? "/verify-identity" : "/verify-id"}
+                      className="mt-3 w-full h-12 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-ink text-paper font-semibold"
+                    >
+                      {idSent ? <><ScanFace className="w-4 h-4" aria-hidden /> Continue: face check</> : <><BookOpen className="w-4 h-4" aria-hidden /> Start: upload passport or ID</>}
+                    </Link>
+                  );
+                })()}
               </div>
             ) : state === "too_many" ? (
               <p role="alert" className="mt-5 font-body text-sm text-kente">You've tried 3 times today. Please try again tomorrow, or contact EBAN if something isn't working.</p>
