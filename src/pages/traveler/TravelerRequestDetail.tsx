@@ -7,6 +7,7 @@ import { toast } from "@/hooks/use-toast";
 import { TravelerNav } from "@/components/TravelerNav";
 import { SignaturePad } from "@/components/SignaturePad";
 import { ProfileLink } from "@/components/ProfileLink";
+import { PayoutReminder } from "@/components/PayoutPrompt";
 import { PriceChangeCard } from "@/components/PriceChangeCard";
 import { RequestMessages, CALL_OPEN_STATUSES } from "@/components/RequestMessages";
 import { useCalls } from "@/components/CallProvider";
@@ -405,7 +406,7 @@ const TravelerRequestDetail = () => {
         <StepPage
           {...common}
           title="Accept the parcel"
-          intro={accepted ? <>You accepted. Next, {name} pays EBAN.</> : <>Only accept what you're happy to carry. You'll see it and check it before you take it.</>}
+          intro={accepted ? <>You accepted. Next, {name} pays EBAN.</> : <>Only accept what you're happy to carry.</>}
           primary={
             !accepted ? (
               <button type="button" onClick={handleAccept} disabled={busy} className="flex-1 min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink disabled:opacity-50">
@@ -414,6 +415,7 @@ const TravelerRequestDetail = () => {
             ) : undefined
           }
         >
+          <PayoutReminder />
           {parcelFacts}
           {split}
           {!accepted && (
@@ -421,7 +423,6 @@ const TravelerRequestDetail = () => {
               Decline
             </button>
           )}
-          <Note>EBAN is a marketplace: you and the sender are responsible for the item and its handover. You only carry what you've seen and agree to carry.</Note>
         </StepPage>
       );
       break;

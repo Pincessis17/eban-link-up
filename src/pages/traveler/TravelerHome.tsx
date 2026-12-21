@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Plane, Plus, Calendar, Weight, Pencil, ChevronRight, Package } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTravellerProfile } from "@/hooks/useTravellerProfile";
@@ -9,7 +9,8 @@ import { TravelerNav } from "@/components/TravelerNav";
 import { DeleteButton } from "@/components/AdminDeleteButton";
 import { errMsg, money } from "@/lib/marketplace";
 import { useLiveTick } from "@/lib/liveRefresh";
-import { travelerPay, usePricing } from "@/lib/pricing";
+import { travelerPay, usePricing, routeLabel } from "@/lib/pricing";
+import { PayoutReminder, TripLiveScreen } from "@/components/PayoutPrompt";
 
 /** A parcel booked on one of the traveler's trips. */
 interface Booking {
@@ -60,6 +61,8 @@ const TravelerHome = () => {
   const [loading, setLoading] = useState(true);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const pricing = usePricing();
+  const [params, setParams] = useSearchParams();
+  const justPosted = params.get("posted") === "1";
 
   const live = useLiveTick();
   useEffect(() => {
@@ -118,14 +121,16 @@ const TravelerHome = () => {
   return (
     <div className="min-h-screen bg-background">
       <TravelerNav />
+      {justPosted && <TripLiveScreen route={routeLabel(pricing.route)} onDone={() => setParams({}, { replace: true })} />}
 
       <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-4xl">
         <VerificationNudge why="so senders can book you and you can claim requests" />
+        {trips.length > 0 && <PayoutReminder className="mb-6" />}
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Your trips</h1>
-            <p className="font-body text-sm text-slate mt-2">Your upcoming flights and the luggage space you've offered.</p>
+            <p className="font-body text-sm text-slate mt-2">Your flights and spare kg.</p>
           </div>
 
           <Link
@@ -148,7 +153,7 @@ const TravelerHome = () => {
             <EmptyIllustration kind="plane" />
             <h3 className="font-display text-2xl font-semibold text-foreground mb-2">No trips yet</h3>
             <p className="font-body text-sm text-muted-foreground mb-6">
-              Share your upcoming flight and your price per kg. Senders can book you, and you can claim open requests on your route.
+              Post your flight. Senders book your spare kg.
             </p>
             <Link
               to="/traveler/new-trip"

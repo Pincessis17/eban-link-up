@@ -39,6 +39,8 @@ const AdminPayouts = () => {
   const [rows, setRows] = useState<Payout[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  // Travelers carrying a booked parcel who haven't said where to send their money yet.
+  const [missing, setMissing] = useState<{ id: string; name: string | null; phone: string | null; parcels: number }[]>([]);
 
   const load = useCallback(async () => {
     const { data } = await (supabase as any)
@@ -48,6 +50,19 @@ const AdminPayouts = () => {
       )
       .order("created_at", { ascending: true });
     setRows((data as Payout[]) ?? []);
+    const { data: booked } = await (supabase as any)
+      .from("delivery_requests")
+      .select("id, traveller_profiles:matched_traveller_id(id, name, phone, payout_account_number)")
+      .in("status", ["accepted_by_traveller", "paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered"]);
+    const byTraveler = new Map<string, { id: string; name: string | null; phone: string | null; parcels: number }>();
+    for (const r of (booked ?? []) as any[]) {
+      const t = r.traveller_profiles;
+      if (!t || t.payout_account_number) continue;
+      const cur = byTraveler.get(t.id) ?? { id: t.id, name: t.name, phone: t.phone, parcels: 0 };
+      cur.parcels += 1;
+      byTraveler.set(t.id, cur);
+    }
+    setMissing([...byTraveler.values()]);
     setLoading(false);
   }, []);
   useLiveRefresh(load);
@@ -72,10 +87,21 @@ const AdminPayouts = () => {
       <AdminNav />
       <div className="container mx-auto px-4 sm:px-6 py-10 max-w-3xl">
         <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-2">Traveler payouts</h1>
-        <p className="font-body text-sm text-muted-foreground mb-8">
-          A payout appears here when a sender confirms receipt, or when the payment releases automatically. Send the money,
-          then tap "I've paid them". You'll get a reminder if one waits more than a day.
-        </p>
+        <p className="font-body text-sm text-muted-foreground mb-6">Send the money, put the reference in the note, then tap "I've paid them".</p>
+
+        {missing.length > 0 && (
+          <div className="mb-8 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 font-body">
+            <p className="flex items-center gap-2 font-semibold text-amber-900"><AlertTriangle className="w-4 h-4" aria-hidden /> No payout details yet</p>
+            <ul className="mt-2 space-y-1 text-sm text-amber-900">
+              {missing.map((m) => (
+                <li key={m.id}>
+                  <strong>{m.name ?? "Traveler"}</strong> · {m.parcels} booked parcel{m.parcels === 1 ? "" : "s"}{m.phone ? ` · ${m.phone}` : ""}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-amber-800">They see a reminder in the app. A message speeds it up.</p>
+          </div>
+        )}
 
         {loading && <p className="font-body text-sm text-muted-foreground" role="status">Loading...</p>}
 
