@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useNavigate, Link, useSearchParams, useLocation } from "react-router-dom";
-import { MessageCircle, Package, Wallet, MapPin, PackageCheck, Plane, Trophy } from "lucide-react";
+import { MessageCircle, Package, Wallet, MapPin, PackageCheck, Plane, Trophy, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -21,6 +21,7 @@ import { IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { calcServiceFee, usePlatformFee } from "@/lib/fees";
 import { TravellerRecipientCard, DeliveryCodeForm } from "@/components/HandoverCard";
+import { useParcelCheck, TravelerCollect, ArrivalsHandIn, CheckedReport } from "@/components/ParcelCheck";
 import { JourneyMap, StepPage, StepUnlocked, ChatScreen, useJustDone, journeyStates, PriceSplit, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
 
 interface DeliveryRequest {
@@ -223,15 +224,23 @@ const TravelerRequestDetail = () => {
   const accepted = match?.status === "accepted";
   const s = request?.status ?? "";
 
-  const steps: JourneyStep[] = [
+  const checkedMode = request?.handover_mode === "eban_checked";
+  const { check } = useParcelCheck(request?.id, checkedMode && PAID_PLUS.includes(s), s);
+  const allSteps: JourneyStep[] = [
     { key: "chat", title: `Chat with ${Name}`, sub: accepted ? `Price agreed: ${money(price)}` : "Agree a price", done: accepted, soft: true, icon: MessageCircle },
-    { key: "accept", title: "Accept the parcel", sub: "Check what's inside", done: accepted, icon: Package },
+    { key: "accept", title: "Accept the parcel", sub: checkedMode ? "EBAN checks it for you" : "Check what's inside", done: accepted, icon: Package },
     { key: "pay", title: `${Name} pays`, sub: "EBAN holds the money", done: PAID_PLUS.includes(s), icon: Wallet },
     { key: "handover", title: "Agree the handover", sub: handoff ? "Agreed in the chat" : "Where and when, in chat", done: !!handoff, icon: MapPin },
     { key: "collect", title: "Collect the parcel", sub: "Check it, take a photo", done: COLLECTED.includes(s), icon: PackageCheck },
     { key: "deliver", title: "Deliver it", sub: "Photo and delivery code", done: DELIVERED.includes(s), icon: Plane },
+    { key: "airport", title: "Collect at the airport", sub: s === "paid" ? "EBAN is checking it" : "From your EBAN agent", done: COLLECTED.includes(s), icon: ShieldCheck },
+    { key: "fly", title: "Fly", sub: "Tap when you set off", done: ["in_transit", ...DELIVERED].includes(s), icon: Plane },
+    { key: "arrivals", title: "Hand to EBAN at arrivals", sub: "Right after you land", done: DELIVERED.includes(s), icon: PackageCheck },
     { key: "paid", title: `Get paid ${money(price)}`, sub: payout?.received_confirmed_at ? "Received" : "The finish line", done: !!payout?.received_confirmed_at, icon: Trophy, finish: true },
   ];
+  const steps = allSteps.filter((x) =>
+    checkedMode ? !["handover", "collect", "deliver"].includes(x.key) : !["airport", "fly", "arrivals"].includes(x.key),
+  );
   const { states, current: currentIdx } = journeyStates(steps);
   const openIdx = stepParam ? Math.max(0, steps.findIndex((x) => x.key === stepParam)) : -1;
   // The chat is always reachable, whatever step you're on.
@@ -504,6 +513,50 @@ const TravelerRequestDetail = () => {
       );
       break;
     }
+    case "airport":
+      page = (
+        <StepPage
+          {...common}
+          title="Collect at the airport"
+          intro={step.done ? <>You have the sealed parcel.</> : request.status === "paid" ? <>EBAN is checking the parcel. Your code works once it's sealed.</> : <>Checked and sealed. Show your code to your EBAN agent.</>}
+        >
+          {!step.done && <TravelerCollect check={check} />}
+          <CheckedReport check={check} slipFor={request.id} />
+          {reportIssue}
+        </StepPage>
+      );
+      break;
+    case "fly":
+      page = (
+        <StepPage
+          {...common}
+          title="Fly"
+          intro={step.done ? <>Safe flight! Hand it to EBAN when you land.</> : <>Keep it sealed. Tap when you set off.</>}
+          primary={
+            request.status === "handed_to_traveller" ? (
+              <button type="button" onClick={() => advanceStatus("in_transit")} disabled={busy} className="flex-1 min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink disabled:opacity-50">
+                I'm on my way
+              </button>
+            ) : undefined
+          }
+        >
+          <ArrivalsHandIn check={check} />
+          {reportIssue}
+        </StepPage>
+      );
+      break;
+    case "arrivals":
+      page = (
+        <StepPage
+          {...common}
+          title="Hand to EBAN at arrivals"
+          intro={step.done ? <>EBAN has it. Your money is on its way.</> : <>EBAN checks the seal and weight, then pays you.</>}
+        >
+          <ArrivalsHandIn check={check} />
+          {reportIssue}
+        </StepPage>
+      );
+      break;
     case "deliver":
       page = (
         <StepPage
@@ -551,16 +604,16 @@ const TravelerRequestDetail = () => {
       // Get paid
       const amount = money(payout?.amount ?? price);
       page = (
-        <StepPage {...common} title={`Get paid ${money(price)}`} intro={<>The finish line. EBAN sends your money once {name} confirms the parcel arrived.</>}>
-          {request.status === "delivered" && (
+        <StepPage {...common} title={`Get paid ${money(price)}`} intro={checkedMode ? <>EBAN pays you once it has the parcel at arrivals.</> : <>The finish line. EBAN sends your money once {name} confirms the parcel arrived.</>}>
+          {!checkedMode && request.status === "delivered" && (
             <Note tone="gold" title={`Waiting for ${name} to confirm`}>
               Then {money(price)} is released to you.
               {autoReleaseDate(request.delivered_at) && <> If they don't respond, it's released automatically on {autoReleaseDate(request.delivered_at)}.</>}
             </Note>
           )}
-          {request.status === "completed" && (!payout || ["pending", "processing"].includes(payout.status)) && (
+          {(request.status === "completed" || (checkedMode && request.status === "delivered")) && (!payout || ["pending", "processing"].includes(payout.status)) && (
             <Note tone="gold" title={`EBAN is sending you ${amount}`}>
-              {Name} confirmed it arrived. EBAN sends it to your payout details, usually within 2 working days.{" "}
+              {checkedMode ? "EBAN has the parcel." : `${Name} confirmed it arrived.`} EBAN sends it to your payout details, usually within 2 working days.{" "}
               <Link to="/traveler/earnings" className="underline text-ink">Check your payout details</Link>
             </Note>
           )}

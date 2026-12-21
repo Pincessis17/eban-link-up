@@ -1,6 +1,13 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type EvidenceKind = "payment_proof" | "handover_photo" | "delivery_photo";
+export type EvidenceKind =
+  | "payment_proof"
+  | "handover_photo"
+  | "delivery_photo"
+  | "check_inside"
+  | "check_items"
+  | "check_sealed"
+  | "arrival_photo";
 
 export type Evidence = {
   id: string;
@@ -16,6 +23,10 @@ export const EVIDENCE_LABEL: Record<EvidenceKind, string> = {
   payment_proof: "Proof of payment",
   handover_photo: "Collection photo",
   delivery_photo: "Delivery photo",
+  check_inside: "EBAN check: inside",
+  check_items: "EBAN check: the items",
+  check_sealed: "EBAN check: sealed",
+  arrival_photo: "At arrivals",
 };
 
 const BUCKET = "request-evidence";

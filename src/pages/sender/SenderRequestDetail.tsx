@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
-import { ShieldCheck, Edit3, Star, Users, MessageCircle, Wallet, PackageCheck, Plane, Gift } from "lucide-react";
+import { ShieldCheck, Edit3, Star, Users, MessageCircle, Wallet, PackageCheck, Plane, Gift, Store } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { SenderNav } from "@/components/SenderNav";
@@ -32,6 +32,7 @@ import { quote, usePricing } from "@/lib/pricing";
 import { SENDER_DELETABLE, IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { SenderHandoverCard } from "@/components/HandoverCard";
+import { useParcelCheck, SenderDropoff, CheckedReport, CollectionInfo, CheckedBadge } from "@/components/ParcelCheck";
 import { VerificationNudge } from "@/components/VerificationNudge";
 import { useVerification } from "@/hooks/useVerification";
 import { JourneyMap, StepPage, StepUnlocked, ChatScreen, useJustDone, journeyStates, PriceSplit, PayMethodCard, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
@@ -150,6 +151,7 @@ const ACCEPTED = ["accepted_by_traveller", "paid", "dropped_off", "handed_to_tra
 const PAID_PLUS = ["paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered", "completed"];
 const COLLECTED = ["handed_to_traveller", "in_transit", "delivered", "completed"];
 const DELIVERED = ["delivered", "completed"];
+const DROPPED = ["dropped_off", "handed_to_traveller", "in_transit", "delivered", "completed"];
 
 const SenderRequestDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -276,7 +278,9 @@ const SenderRequestDetail = () => {
   const total = price != null ? Number(price) + serviceFee + handling : null;
   const feeNote = `${feeSettings.percent}%, at least ${money(feeSettings.minimum)}`;
 
-  const steps: JourneyStep[] = [
+  const checkedMode = request?.handover_mode === "eban_checked";
+  const { check, reload: reloadCheck } = useParcelCheck(request?.id, checkedMode && PAID_PLUS.includes(s), s);
+  const allSteps: JourneyStep[] = [
     {
       key: "book",
       title: "Book a traveler",
@@ -287,9 +291,15 @@ const SenderRequestDetail = () => {
     { key: "agree", title: `Agree with ${TName}`, sub: `Price: ${money(total)}`, done: !!payment || PAID_PLUS.includes(s), soft: true, icon: MessageCircle },
     { key: "pay", title: "Pay for your parcel", sub: payment?.status === "pending" ? "EBAN is checking it" : "EBAN holds the money", done: PAID_PLUS.includes(s), icon: Wallet },
     { key: "handover", title: "Hand over the parcel", sub: "Meet where you agreed", done: COLLECTED.includes(s), icon: PackageCheck },
-    { key: "flight", title: "In flight", sub: "Follow it to the door", done: DELIVERED.includes(s), icon: Plane },
+    { key: "dropoff", title: "Drop off at EBAN", sub: check?.dropoff_slot ?? "Bring it open", done: DROPPED.includes(s), icon: Store },
+    { key: "checked", title: "EBAN checked it", sub: check?.seal_number ? `Seal ${check.seal_number}` : "Photos, weight, seal", done: COLLECTED.includes(s), icon: ShieldCheck },
+    { key: "flight", title: "In flight", sub: checkedMode ? "Sealed, with your traveler" : "Follow it to the door", done: DELIVERED.includes(s), icon: Plane },
     { key: "arrived", title: "It arrived", sub: "Confirm and you're done", done: s === "completed", icon: Gift, finish: true },
+    { key: "collect", title: "Collect at arrivals", sub: "Recipient brings the code", done: s === "completed", icon: Gift, finish: true },
   ];
+  const steps = allSteps.filter((x) =>
+    checkedMode ? !["handover", "arrived"].includes(x.key) : !["dropoff", "checked", "collect"].includes(x.key),
+  );
   const { states, current: currentIdx } = journeyStates(steps);
   const stepParam = params.get("step");
   const openIdx = stepParam ? Math.max(0, steps.findIndex((x) => x.key === stepParam)) : -1;
@@ -697,18 +707,62 @@ const SenderRequestDetail = () => {
         </StepPage>
       );
       break;
+    case "dropoff":
+      page = (
+        <StepPage
+          {...common}
+          title="Drop it at EBAN"
+          intro={step.done ? <>EBAN has your parcel.</> : <>Bring it open. EBAN checks it, then seals it.</>}
+        >
+          {step.done ? <CheckedReport check={check} slipFor={request.id} /> : <SenderDropoff requestId={request.id} check={check} onChange={reloadCheck} />}
+          {reportIssue}
+        </StepPage>
+      );
+      break;
+    case "checked":
+      page = (
+        <StepPage
+          {...common}
+          title="EBAN checked it"
+          intro={step.done ? <>Sealed and with {tName}.</> : <>Sealed. {TName} collects it from EBAN at the airport.</>}
+        >
+          <CheckedReport check={check} slipFor={request.id} />
+          <EvidenceGallery requestId={request.id} refreshKey={request.status} title="EBAN's photos" />
+          {reportIssue}
+        </StepPage>
+      );
+      break;
+    case "collect":
+      page = (
+        <StepPage
+          {...common}
+          title={step.done ? "Collected!" : "Collect at arrivals"}
+          intro={step.done ? <>Your recipient has it. Thanks for sending with EBAN.</> : request.status === "delivered" ? <>It's in Mauritius, seal intact. Your recipient brings the 4-digit code.</> : <>Your recipient collects it from EBAN with the 4-digit code.</>}
+        >
+          {request.status === "delivered" && <CheckedBadge label="SEAL INTACT AT ARRIVALS" />}
+          <CollectionInfo check={check} />
+          <SenderHandoverCard requestId={request.id} status={request.status} />
+          <EvidenceGallery requestId={request.id} refreshKey={request.status} />
+          {request.status === "completed" && (
+            <RateCounterparty requestId={request.id} existingRating={counterparty?.my_rating ?? null} who={counterparty?.first_name ?? "the traveler"} onDone={load} />
+          )}
+          {reportIssue}
+        </StepPage>
+      );
+      break;
     case "flight":
       page = (
         <StepPage
           {...common}
           title={request.status === "in_transit" ? "Your parcel is flying" : "In flight"}
           intro={
-            step.done ? <>{TName} says it's delivered.</> : request.status === "in_transit" ? <>{TName} is on the way. Give the recipient the code below: they share it only when they have the parcel.</> : <>{TName} has your parcel and will tell you when they set off.</>
+            checkedMode ? (step.done ? <>EBAN has it in Mauritius.</> : <>Sealed and with {tName}. EBAN takes it back at arrivals.</>) : step.done ? <>{TName} says it's delivered.</> : request.status === "in_transit" ? <>{TName} is on the way. Give the recipient the code below: they share it only when they have the parcel.</> : <>{TName} has your parcel and will tell you when they set off.</>
           }
         >
           <SenderHandoverCard requestId={request.id} status={request.status} />
           <EvidenceGallery requestId={request.id} refreshKey={request.status} />
-          {["handed_to_traveller", "in_transit"].includes(request.status) && (
+          {checkedMode && <CheckedReport check={check} />}
+          {!checkedMode && ["handed_to_traveller", "in_transit"].includes(request.status) && (
             <Note title="Has the recipient already got it?">
               You can confirm now and pay {tName}.
               <div className="mt-3">{confirmButton("Confirm it arrived", btnLine)}</div>

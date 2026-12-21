@@ -14,6 +14,9 @@ const AdminIdentity = lazy(() => import("./pages/admin/AdminIdentity"));
 const VerifyIdentity = lazy(() => import("./pages/VerifyIdentity"));
 const VerifyId = lazy(() => import("./pages/VerifyId"));
 const Verify = lazy(() => import("./pages/Verify"));
+const AgentHome = lazy(() => import("./pages/agent/AgentHome"));
+const AgentParcel = lazy(() => import("./pages/agent/AgentParcel"));
+const ParcelSlip = lazy(() => import("./pages/ParcelSlip"));
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -116,6 +119,9 @@ const App = () => (
             <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
             <Route path="/call/:callId" element={<ProtectedRoute><CallLink /></ProtectedRoute>} />
             <Route path="/profile/:userId" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+            <Route path="/agent" element={<ProtectedRoute><AgentHome /></ProtectedRoute>} />
+            <Route path="/agent/parcels/:id" element={<ProtectedRoute><AgentParcel /></ProtectedRoute>} />
+            <Route path="/slip/:id" element={<ProtectedRoute><ParcelSlip /></ProtectedRoute>} />
             <Route
               path="/traveler"
               element={

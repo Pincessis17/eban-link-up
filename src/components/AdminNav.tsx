@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { to: "/admin/identity", label: "Face Checks", icon: Video },
   { to: "/admin/payments", label: "Payments In", icon: DollarSign },
   { to: "/admin/payouts", label: "Payout Console", icon: DollarSign },
+  { to: "/agent", label: "Agent Desk", icon: ShieldCheck },
   { to: "/admin/disputes", label: "Disputes", icon: AlertTriangle },
   { to: "/admin/fees", label: "Fees", icon: Percent },
   { to: "/admin/feedback", label: "Feedback", icon: MessageSquare },
