@@ -603,6 +603,7 @@ const SenderRequestDetail = () => {
           nextOpen={nextOpen}
           nextHint={nextHint(viewing)}
           onCall={CALL_OPEN_STATUSES.includes(request.status) ? () => startCall(request.id, counterparty?.first_name ?? "them") : undefined}
+          callLocked={["matched", "accepted_by_traveller"].includes(request.status)}
           priceBar={<PriceChangeCard compact requestId={request.id} role="sender" requestStatus={request.status} price={price} otherName={counterparty?.first_name} onChanged={load} />}
         >
           <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} variant="page" />

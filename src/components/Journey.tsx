@@ -265,6 +265,7 @@ export const ChatScreen = ({
   nextOpen,
   nextHint,
   onCall,
+  callLocked = false,
   priceBar,
   children,
 }: {
@@ -277,6 +278,8 @@ export const ChatScreen = ({
   /** Why Next is locked, read out and shown under the button's label. */
   nextHint?: string;
   onCall?: () => void;
+  /** Show the call button greyed out (calls open once the payment is confirmed). */
+  callLocked?: boolean;
   priceBar?: ReactNode;
   children: ReactNode;
 }) => {
@@ -381,6 +384,19 @@ export const ChatScreen = ({
               STEP {index + 1}/{total} · CHAT
             </p>
           </div>
+          {!onCall && callLocked && (
+            <button
+              type="button"
+              onClick={() => toast({ title: "Calls open after payment", description: `Once EBAN confirms the payment you can call ${name} free from here. Until then, use the chat.` })}
+              aria-label={`Call ${name}: opens after payment`}
+              className={`relative h-11 w-11 shrink-0 rounded-full border border-[#3A4150] text-[#8A8F9C] flex items-center justify-center ${ring}`}
+            >
+              <Phone className="w-5 h-5" aria-hidden />
+              <span aria-hidden className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-[#1C222E] border border-[#3A4150] flex items-center justify-center">
+                <Lock className="w-3 h-3" />
+              </span>
+            </button>
+          )}
           {onCall && (
             <button type="button" onClick={onCall} aria-label={`Call ${name} free`} className={`h-11 w-11 shrink-0 rounded-full border border-[#3A4150] text-gold flex items-center justify-center hover:bg-white/10 ${ring}`}>
               <Phone className="w-5 h-5" aria-hidden />
