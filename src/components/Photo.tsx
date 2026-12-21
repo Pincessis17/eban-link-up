@@ -40,7 +40,7 @@ export const photoUrl = (name: PhotoName): string | undefined => {
   return hit?.[1];
 };
 
-const STRIPE = { background: "repeating-linear-gradient(90deg, #0E1116 0 18px, #D4A017 18px 30px, #1F7A4D 30px 44px, #B3261E 44px 52px)" };
+const STRIPE = { background: "repeating-linear-gradient(90deg, #0E1116 0 18px, #F5B229 18px 30px, #1F7A4D 30px 44px, #B3261E 44px 52px)" };
 
 export const Photo = ({
   name,
@@ -68,7 +68,7 @@ export const Photo = ({
     );
   }
   return (
-    <div role="img" aria-label={alt ?? ALT[name]} className={`relative overflow-hidden bg-[#0E1116] text-[#FAF6EE] ${rounded} ${className}`}>
+    <div role="img" aria-label={alt ?? ALT[name]} className={`relative overflow-hidden bg-[#0E1116] text-white ${rounded} ${className}`}>
       <div className="absolute inset-x-0 bottom-0 h-1.5" style={STRIPE} />
       <div className="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-gold/15" />
       <div className="absolute inset-0 p-4 flex flex-col justify-end gap-1">

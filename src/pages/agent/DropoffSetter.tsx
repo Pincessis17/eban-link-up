@@ -61,8 +61,8 @@ export const DropoffSetter = ({
 
   return (
     <div className="rounded-2xl bg-white/5 border border-white/10 p-4 font-body">
-      <p className="text-[13px] text-[#B9B2A4]">
-        Suits them: <strong className="text-[#FAF6EE]">{slot ?? "No time picked"}</strong>
+      <p className="text-[13px] text-white/70">
+        Suits them: <strong className="text-white">{slot ?? "No time picked"}</strong>
       </p>
       {!open ? (
         dropoffAt ? (
@@ -83,16 +83,16 @@ export const DropoffSetter = ({
         <form onSubmit={save} className="mt-3 space-y-3">
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <div className="min-w-0">
-              <label htmlFor={`${idPrefix}-date`} className="block text-[13px] font-bold tracking-[.08em] text-[#B9B2A4] mb-1">DATE</label>
+              <label htmlFor={`${idPrefix}-date`} className="block text-[13px] font-bold tracking-[.08em] text-white/70 mb-1">DATE</label>
               <input id={`${idPrefix}-date`} type="date" min={today} required value={date} onChange={(e) => setDate(e.target.value)} className={`${agentInput} px-3 [color-scheme:dark]`} />
             </div>
             <div className="min-w-0">
-              <label htmlFor={`${idPrefix}-time`} className="block text-[13px] font-bold tracking-[.08em] text-[#B9B2A4] mb-1">TIME</label>
+              <label htmlFor={`${idPrefix}-time`} className="block text-[13px] font-bold tracking-[.08em] text-white/70 mb-1">TIME</label>
               <input id={`${idPrefix}-time`} type="time" step={900} required value={time} onChange={(e) => setTime(e.target.value)} className={`${agentInput} px-3 [color-scheme:dark]`} />
             </div>
           </div>
           <div>
-            <label htmlFor={`${idPrefix}-note`} className="block text-[13px] font-bold tracking-[.08em] text-[#B9B2A4] mb-1">NOTE (OPTIONAL)</label>
+            <label htmlFor={`${idPrefix}-note`} className="block text-[13px] font-bold tracking-[.08em] text-white/70 mb-1">NOTE (OPTIONAL)</label>
             <input id={`${idPrefix}-note`} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} className={agentInput} placeholder="e.g. Ring the gate bell" />
           </div>
           <button type="submit" disabled={saving || !date || !time} className={agentBtnGold}>{saving ? "Saving…" : "Save"}</button>

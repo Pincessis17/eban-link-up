@@ -42,7 +42,7 @@ const ParcelSlip = () => {
         <button type="button" onClick={() => navigate(-1)} className="-ml-2 inline-flex items-center gap-1 min-h-11 px-2 font-body font-semibold text-ink">
           <ChevronLeft className="w-5 h-5" aria-hidden /> Back
         </button>
-        <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 min-h-11 px-4 rounded-xl bg-ink text-[#FAF6EE] font-body font-bold">
+        <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 min-h-11 px-4 rounded-xl bg-ink text-white font-body font-bold">
           <Printer className="w-4 h-4" aria-hidden /> Print
         </button>
       </div>
@@ -52,7 +52,7 @@ const ParcelSlip = () => {
         <p className="mx-auto max-w-md mt-6 font-body text-ink">The slip is ready once EBAN has checked the parcel.</p>
       ) : (
         <article className="mx-auto max-w-md mt-4 bg-white text-ink rounded-3xl border-2 border-ink overflow-hidden">
-          <div className="bg-ink text-[#FAF6EE] px-5 py-4 flex items-center justify-between">
+          <div className="bg-ink text-white px-5 py-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <img src={ebanSymbol} alt="" className="w-8 h-8" />
               <span className="font-display text-2xl tracking-wide">EBAN</span>

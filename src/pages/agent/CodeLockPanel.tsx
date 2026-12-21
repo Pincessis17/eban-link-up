@@ -89,7 +89,7 @@ export const CodeLockPanel = ({
       </div>
 
       {!isAdmin ? (
-        <p className="font-body text-[15px] font-bold text-[#FAF6EE]">Ask an EBAN admin to unlock it.</p>
+        <p className="font-body text-[15px] font-bold text-white">Ask an EBAN admin to unlock it.</p>
       ) : idForm ? (
         <form
           className="space-y-3"
@@ -99,11 +99,11 @@ export const CodeLockPanel = ({
           }}
         >
           <div>
-            <label htmlFor="id-name" className="block font-body text-[13px] font-bold tracking-[.08em] text-[#B9B2A4] mb-1">RECIPIENT'S FULL NAME</label>
+            <label htmlFor="id-name" className="block font-body text-[13px] font-bold tracking-[.08em] text-white/70 mb-1">RECIPIENT'S FULL NAME</label>
             <input id="id-name" autoComplete="off" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className={agentInput} placeholder="As on the ID" />
           </div>
           <div>
-            <label htmlFor="id-last4" className="block font-body text-[13px] font-bold tracking-[.08em] text-[#B9B2A4] mb-1">LAST 4 DIGITS OF ID</label>
+            <label htmlFor="id-last4" className="block font-body text-[13px] font-bold tracking-[.08em] text-white/70 mb-1">LAST 4 DIGITS OF ID</label>
             <input
               id="id-last4"
               inputMode="numeric"
@@ -114,10 +114,10 @@ export const CodeLockPanel = ({
               className={`${agentInput} text-2xl tracking-[.3em] font-display`}
               placeholder="····"
             />
-            <p className="font-body text-[13px] text-[#B9B2A4] mt-1">Only the last 4. Never the full number.</p>
+            <p className="font-body text-[13px] text-white/70 mt-1">Only the last 4. Never the full number.</p>
           </div>
           <div>
-            <label htmlFor="id-note" className="block font-body text-[13px] font-bold tracking-[.08em] text-[#B9B2A4] mb-1">NOTE (OPTIONAL)</label>
+            <label htmlFor="id-note" className="block font-body text-[13px] font-bold tracking-[.08em] text-white/70 mb-1">NOTE (OPTIONAL)</label>
             <input id="id-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={agentInput} placeholder="e.g. Ghana card, matched photo" />
           </div>
           <button type="submit" disabled={busy || !idReady} className={agentBtnGold}>Hand over with ID check</button>

@@ -83,12 +83,12 @@ export function useParcelCheck(requestId: string | undefined, on: boolean, refre
 
 /** A big code on a dark tile, the way people will show it at a counter. */
 export const CodeTile = ({ label, code, sub }: { label: string; code?: string | null; sub?: ReactNode }) => (
-  <div className="rounded-3xl bg-ink text-[#FAF6EE] p-5">
+  <div className="rounded-3xl bg-ink text-white p-5">
     <p className="font-body text-[12px] font-bold tracking-[.12em] text-gold">{label}</p>
     <p className="font-display text-[52px] leading-none tracking-[.18em] mt-2 tabular-nums" aria-label={code ? code.split("").join(" ") : "Not ready yet"}>
       {code ?? "····"}
     </p>
-    {sub && <p className="font-body text-sm text-[#B9B2A4] mt-2">{sub}</p>}
+    {sub && <p className="font-body text-sm text-white/70 mt-2">{sub}</p>}
   </div>
 );
 
@@ -143,7 +143,7 @@ export const SenderDropoff = ({ requestId, check, onChange }: { requestId: strin
             aria-pressed={on}
             disabled={!!saving || check?.status !== "awaiting_dropoff"}
             onClick={() => pick(slot)}
-            className={`min-h-11 px-3.5 rounded-xl border font-body text-sm font-semibold ${on ? "bg-ink text-[#FAF6EE] border-ink" : "bg-card text-ink border-border hover:bg-secondary"} disabled:opacity-60`}
+            className={`min-h-11 px-3.5 rounded-xl border font-body text-sm font-semibold ${on ? "bg-ink text-white border-ink" : "bg-card text-ink border-border hover:bg-secondary"} disabled:opacity-60`}
           >
             {saving === slot ? "Saving…" : slot}
           </button>
@@ -154,20 +154,20 @@ export const SenderDropoff = ({ requestId, check, onChange }: { requestId: strin
   if (check?.dropoff_at) {
     return (
       <>
-        <section aria-label="Your drop-off" className="rounded-3xl bg-ink text-[#FAF6EE] p-5">
+        <section aria-label="Your drop-off" className="rounded-3xl bg-ink text-white p-5">
           <p className="font-body text-[12px] font-bold tracking-[.12em] text-gold">DROP IT OFF</p>
           <p className="font-display text-[34px] leading-tight mt-2">{dropoffWhen(check.dropoff_at)}</p>
           <p className="font-body text-[15px] mt-2 flex items-start gap-2">
             <MapPin className="w-5 h-5 text-gold shrink-0 mt-0.5" aria-hidden />
-            <span className="min-w-0 break-words"><strong>{pts.dropoff.name}</strong>{pts.dropoff.address ? <><br /><span className="text-[#B9B2A4]">{pts.dropoff.address}</span></> : null}</span>
+            <span className="min-w-0 break-words"><strong>{pts.dropoff.name}</strong>{pts.dropoff.address ? <><br /><span className="text-white/70">{pts.dropoff.address}</span></> : null}</span>
           </p>
-          {check.dropoff_note && <p className="font-body text-sm text-[#B9B2A4] mt-2">{check.dropoff_note}</p>}
+          {check.dropoff_note && <p className="font-body text-sm text-white/70 mt-2">{check.dropoff_note}</p>}
           <div className="mt-4 pt-4 border-t border-white/10">
             <p className="font-body text-[12px] font-bold tracking-[.12em] text-gold">YOUR DROP-OFF CODE</p>
             <p className="font-display text-[52px] leading-none tracking-[.18em] mt-2 tabular-nums" aria-label={check.dropoff_code ? check.dropoff_code.split("").join(" ") : "Not ready yet"}>
               {check.dropoff_code ?? "····"}
             </p>
-            <p className="font-body text-sm text-[#B9B2A4] mt-2">Show this at the EBAN point.</p>
+            <p className="font-body text-sm text-white/70 mt-2">Show this at the EBAN point.</p>
           </div>
         </section>
         <p className="font-body text-sm text-muted-foreground">

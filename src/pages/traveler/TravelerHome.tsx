@@ -13,6 +13,8 @@ import { travelerPay, usePricing, routeLabel } from "@/lib/pricing";
 import { PayoutReminder, TripLiveScreen } from "@/components/PayoutPrompt";
 import { YourTurn, type TurnItem } from "@/components/YourTurn";
 import { Photo } from "@/components/Photo";
+import { PageHero, HeroAction } from "@/components/PageHero";
+import { useAuth } from "@/hooks/useAuth";
 
 /** A parcel booked on one of the traveler's trips. */
 interface Booking {
@@ -60,6 +62,8 @@ const tripStatusLabel: Record<string, string> = {
 
 const TravelerHome = () => {
   const { travellerProfile, loading: profileLoading } = useTravellerProfile();
+  const { profile: me } = useAuth();
+  const firstName = (me?.full_name ?? "").trim().split(/\s+/)[0];
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -139,23 +143,17 @@ const TravelerHome = () => {
       <TravelerNav />
       {justPosted && <TripLiveScreen route={routeLabel(pricing.route)} onDone={() => setParams({}, { replace: true })} />}
 
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-4xl">
+      <PageHero
+        eyebrow={firstName ? `Hi ${firstName}` : undefined}
+        title={<>Flying soon?<br />Your trips</>}
+        right={<HeroAction to="/traveler/new-trip"><Plus className="w-4 h-4" strokeWidth={2.8} aria-hidden /> Post</HeroAction>}
+        overlap={trips.length > 0 && !loading}
+      />
+      <div className={`container relative mx-auto px-4 sm:px-6 pb-10 max-w-4xl ${trips.length > 0 && !loading ? "-mt-[72px]" : "pt-6"}`}>
         {trips.length > 0 && <YourTurn items={turns} loading={loading} />}
         <VerificationNudge why="so senders can book you and you can claim requests" />
         {trips.length > 0 && <PayoutReminder className="mb-6" />}
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="font-display text-[36px] md:text-[40px] leading-tight text-ink">Your trips</h1>
-          </div>
-
-          <Link
-            to="/traveler/new-trip"
-            className="inline-flex items-center gap-2 bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3.5 rounded-xl hover:opacity-90 transition-all"
-          >
-            <Plus className="w-4 h-4" /> Post a trip
-          </Link>
-        </div>
 
         {loading && (
           <div className="text-center py-16 font-body text-muted-foreground">

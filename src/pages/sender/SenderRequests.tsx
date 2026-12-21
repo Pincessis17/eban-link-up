@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
 import { YourTurn, type TurnItem } from "@/components/YourTurn";
+import { PageHero, HeroAction } from "@/components/PageHero";
 import { Link } from "react-router-dom";
 import { Package, ArrowRight, Plus, Sparkles, Filter, ChevronRight, Clock, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +25,8 @@ interface DeliveryRequestRow {
 }
 
 const SenderRequests = () => {
-  const { user, loading: authLoading } = useAuth();
+  const { user, profile: me, loading: authLoading } = useAuth();
+  const firstName = (me?.full_name ?? "").trim().split(/\s+/)[0];
   const [requests, setRequests] = useState<DeliveryRequestRow[]>([]);
   const [filter, setFilter] = useState<"all" | "active" | "delivered">("all");
   const [loading, setLoading] = useState(true);
@@ -79,20 +81,14 @@ const SenderRequests = () => {
     <div className="min-h-screen bg-background">
       <SenderNav />
 
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-4xl">
+      <PageHero
+        eyebrow={firstName ? `Hi ${firstName}` : undefined}
+        title="Your parcels"
+        right={<HeroAction to="/sender/new-request"><Plus className="w-4 h-4" strokeWidth={2.8} aria-hidden /> Send</HeroAction>}
+        overlap={requests.length > 0 && !loading}
+      />
+      <div className={`container relative mx-auto px-4 sm:px-6 pb-10 max-w-4xl ${requests.length > 0 && !loading ? "-mt-[72px]" : "pt-6"}`}>
         {requests.length > 0 && <YourTurn items={turns} loading={loading} />}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="font-display text-[36px] md:text-[40px] leading-tight text-ink">Your parcels</h1>
-          </div>
-
-          <Link
-            to="/sender/new-request"
-            className="inline-flex items-center gap-2 bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl hover:opacity-90 transition-all"
-          >
-            <Plus className="w-4 h-4" /> Send a parcel
-          </Link>
-        </div>
 
         {/* Filter Tabs */}
         <div className="flex items-center gap-2 mb-6 border-b border-border/80 pb-3 overflow-x-auto">

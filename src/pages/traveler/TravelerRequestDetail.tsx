@@ -352,7 +352,7 @@ const TravelerRequestDetail = () => {
       request.status === "disputed" ? (
         <div className="rounded-2xl bg-[#3A1512] border border-[#B3261E] p-4 font-body text-sm">A dispute is open. The payment stays held while EBAN reviews it.</div>
       ) : request.status === "cancelled" ? (
-        <div className="rounded-2xl bg-[#1C222E] border border-[#3A4150] p-4 font-body text-sm">This request was cancelled. Nothing more to do here.</div>
+        <div className="rounded-2xl bg-white/10 border border-white/20 p-4 font-body text-sm">This request was cancelled. Nothing more to do here.</div>
       ) : null;
     return (
       <div className="min-h-screen bg-ink">
@@ -374,7 +374,7 @@ const TravelerRequestDetail = () => {
           banner={banner}
           steps={steps}
           onOpen={(i) => goTo(i)}
-          footer={IN_FLIGHT.includes(request.status) && <div className="[&_button]:text-[#B9B2A4]"><ReportIssueButton requestId={request.id} onDone={load} /></div>}
+          footer={IN_FLIGHT.includes(request.status) && <div className="[&_button]:text-white/70"><ReportIssueButton requestId={request.id} onDone={load} /></div>}
         />
         {chat}
       </div>
@@ -621,15 +621,15 @@ const TravelerRequestDetail = () => {
             </Note>
           )}
           {payout?.status === "paid" && !payout.received_confirmed_at && !payout.not_received_at && (
-            <div className="rounded-3xl bg-ink text-[#FAF6EE] p-5 font-body">
+            <div className="rounded-3xl bg-ink text-white p-5 font-body">
               <p className="text-xs font-bold tracking-[.08em] text-gold">EBAN SENT YOUR MONEY</p>
               <p className="font-display text-2xl mt-2">Did the {amount} reach you?</p>
-              <p className="text-sm text-[#B9B2A4] mt-1">Check your mobile money or bank, then tell us.</p>
+              <p className="text-sm text-white/70 mt-1">Check your mobile money or bank, then tell us.</p>
               <div className="flex gap-3 mt-5">
                 <button type="button" onClick={() => answerPayout(true)} disabled={busy} className="flex-1 min-h-[52px] rounded-2xl bg-gold text-ink font-bold disabled:opacity-50">
                   Yes, I got it
                 </button>
-                <button type="button" onClick={() => answerPayout(false)} disabled={busy} className="flex-1 min-h-[52px] rounded-2xl border border-[#3A4150] font-bold disabled:opacity-50">
+                <button type="button" onClick={() => answerPayout(false)} disabled={busy} className="flex-1 min-h-[52px] rounded-2xl border border-white/20 font-bold disabled:opacity-50">
                   Not yet
                 </button>
               </div>

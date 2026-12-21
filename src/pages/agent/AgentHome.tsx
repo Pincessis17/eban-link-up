@@ -89,12 +89,12 @@ const AgentHome = () => {
       </form>
 
       {jobs === null ? (
-        <p className="font-body text-[#B9B2A4] mt-8">Loading jobs…</p>
+        <p className="font-body text-white/70 mt-8">Loading jobs…</p>
       ) : jobs.length === 0 ? (
         <div className="mt-8 rounded-3xl border border-white/10 p-6">
           <Photo name="sealed-parcel-scale" className="aspect-[16/7] mb-4" rounded="rounded-2xl" />
           <p className="font-display text-2xl">Nothing to do</p>
-          <p className="font-body text-[#B9B2A4] mt-1">Paid EBAN-checked parcels show up here.</p>
+          <p className="font-body text-white/70 mt-1">Paid EBAN-checked parcels show up here.</p>
         </div>
       ) : (
         GROUPS.map((g) => {
@@ -115,7 +115,7 @@ const AgentHome = () => {
                         <p className="font-display text-lg leading-tight truncate">
                           {j.item_type ?? "Parcel"} · {j.weight_kg} kg
                         </p>
-                        <p className="font-body text-sm text-[#B9B2A4] truncate">{g.hint(j)}</p>
+                        <p className="font-body text-sm text-white/70 truncate">{g.hint(j)}</p>
                         {j.code_locked && j.check_status === "at_arrivals" && (
                           <span className="mt-1 inline-block rounded-full bg-[#B3261E] text-white px-2.5 py-0.5 font-body text-[12px] font-bold tracking-[.1em]">CODE LOCKED</span>
                         )}
@@ -167,14 +167,14 @@ const AgentTeam = () => {
   return (
     <section className="mt-12 rounded-3xl border border-white/10 p-5">
       <h2 className="font-display text-2xl">Team</h2>
-      <p className="font-body text-sm text-[#B9B2A4] mt-1">Admins are agents already.</p>
+      <p className="font-body text-sm text-white/70 mt-1">Admins are agents already.</p>
       <div className="mt-4 space-y-3">
         <div>
-          <label htmlFor="agent-email" className="font-body text-[13px] font-bold tracking-[.08em] text-[#B9B2A4]">EMAIL</label>
+          <label htmlFor="agent-email" className="font-body text-[13px] font-bold tracking-[.08em] text-white/70">EMAIL</label>
           <input id="agent-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={`${agentInput} mt-1`} />
         </div>
         <div>
-          <label htmlFor="agent-base" className="font-body text-[13px] font-bold tracking-[.08em] text-[#B9B2A4]">BASE</label>
+          <label htmlFor="agent-base" className="font-body text-[13px] font-bold tracking-[.08em] text-white/70">BASE</label>
           <select id="agent-base" value={base} onChange={(e) => setBase(e.target.value)} className={`${agentInput} mt-1`}>
             <option value="Accra">Accra</option>
             <option value="Mauritius">Mauritius</option>
