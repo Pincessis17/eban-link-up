@@ -40,7 +40,8 @@ export const photoUrl = (name: PhotoName): string | undefined => {
   return hit?.[1];
 };
 
-const STRIPE = { background: "repeating-linear-gradient(90deg, #0E1116 0 18px, #F5B229 18px 30px, #1F7A4D 30px 44px, #B3261E 44px 52px)" };
+/** Kente stripe is off in the teal redesign. */
+const STRIPE = { display: "none" } as const;
 
 export const Photo = ({
   name,
@@ -68,12 +69,12 @@ export const Photo = ({
     );
   }
   return (
-    <div role="img" aria-label={alt ?? ALT[name]} className={`relative overflow-hidden bg-[#0E1116] text-white ${rounded} ${className}`}>
+    <div role="img" aria-label={alt ?? ALT[name]} className={`eban-rings relative overflow-hidden bg-teal text-white ${rounded} ${className}`}>
       <div className="absolute inset-x-0 bottom-0 h-1.5" style={STRIPE} />
-      <div className="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-gold/15" />
+      <div aria-hidden className="eban-dots absolute inset-0" />
       <div className="absolute inset-0 p-4 flex flex-col justify-end gap-1">
-        <Camera className="w-5 h-5 text-gold" aria-hidden />
-        <p className="font-display text-[22px] leading-none tracking-wide">{LABEL[name]}</p>
+        <Camera className="relative w-5 h-5 text-brass" aria-hidden />
+        <p className="relative font-display text-[22px] font-bold leading-none tracking-wide">{LABEL[name]}</p>
       </div>
     </div>
   );

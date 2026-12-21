@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
 import { YourTurn, type TurnItem } from "@/components/YourTurn";
 import { PageHero, HeroAction } from "@/components/PageHero";
+import { RouteLine } from "@/components/RouteLine";
 import { Link } from "react-router-dom";
 import { Package, ArrowRight, Plus, Sparkles, Filter, ChevronRight, Clock, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -156,47 +157,38 @@ const SenderRequests = () => {
         )}
 
         <div className="grid gap-4">
-          {filteredRequests.map((r) => (
+          {filteredRequests.map((r, i) => (
             <div
               key={r.id}
-              className="group bg-card rounded-2xl border border-border/80 hover:border-gold/50 hover:shadow-gold-glow transition-all duration-300 flex items-center gap-3 pr-4"
+              className={`${i === 0 ? "rise" : i === 1 ? "rise-2" : "rise-3"} group relative bg-card rounded-[22px] shadow-[0_8px_24px_rgba(16,40,48,0.06)] hover:shadow-[0_14px_32px_rgba(16,40,48,0.12)] transition-shadow`}
             >
-            <Link
-              to={`/sender/requests/${r.id}`}
-              className="flex-1 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4"
-            >
-              <div className="flex-1 space-y-2">
-                <div className="flex items-center gap-2 text-foreground font-display text-xl font-bold">
-                  <span>{r.origin_city}</span>
-                  <ArrowRight className="w-4 h-4 text-gold-dark group-hover:translate-x-1 transition-transform" />
-                  <span>{r.destination_city}</span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3 font-body text-xs text-muted-foreground">
-                  <span className="bg-secondary px-2.5 py-1 rounded-md text-foreground font-medium">{r.item_type}</span>
-                  <span>Weight: <strong>{r.weight_kg} kg</strong></span>
-                  <span>&middot;</span>
-                  <span className="flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                    {new Date(r.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+              <Link to={`/sender/requests/${r.id}`} className="block">
+                <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-3 border-b-[1.5px] border-dashed border-line">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF4D9] px-2.5 py-1.5 font-body text-[12px] font-bold text-[#7A5200]">
+                    <Clock className="w-3.5 h-3.5" aria-hidden />
+                    {new Date(r.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                  </span>
+                  <span className={`px-2.5 py-1.5 rounded-lg text-[12px] font-body font-bold border ${STATUS_BADGE[r.status] ?? "bg-secondary text-foreground border-border"}`}>
+                    {STATUS_LABEL[r.status] ?? r.status}
                   </span>
                 </div>
+                <div className="px-4 pt-3.5 pb-2.5">
+                  <RouteLine from={r.origin_city} to={r.destination_city} />
+                </div>
+              </Link>
+              <div className="flex items-center justify-between gap-2 px-4 pb-3.5 font-body text-[12px] text-slate">
+                <span className="truncate">{r.item_type} · {r.weight_kg} kg</span>
+                <div className="flex items-center gap-2">
+                  {SENDER_DELETABLE.includes(r.status) && (
+                    <DeleteButton
+                      title="Delete this request?"
+                      description={`${r.origin_city} to ${r.destination_city} (${r.item_type}, ${r.weight_kg} kg) will be permanently removed. Space reserved on a traveler's trip goes back to them. This can't be undone.`}
+                      onConfirm={() => deleteRequest(r.id)}
+                    />
+                  )}
+                  <Link to={`/sender/requests/${r.id}`} className="inline-flex min-h-11 items-center gap-0.5 font-bold text-brass-deep">Open <ChevronRight className="w-4 h-4" aria-hidden /></Link>
+                </div>
               </div>
-
-              <div className="flex items-center justify-between md:justify-end gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-border">
-                <span className={`px-3.5 py-1.5 rounded-full text-xs font-body font-semibold uppercase tracking-wider border ${STATUS_BADGE[r.status] ?? "bg-secondary text-foreground border-border"}`}>
-                  {STATUS_LABEL[r.status] ?? r.status}
-                </span>
-                <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-gold-dark transition-colors" />
-              </div>
-            </Link>
-            {SENDER_DELETABLE.includes(r.status) && (
-              <DeleteButton
-                title="Delete this request?"
-                description={`${r.origin_city} to ${r.destination_city} (${r.item_type}, ${r.weight_kg} kg) will be permanently removed. Space reserved on a traveler's trip goes back to them. This can't be undone.`}
-                onConfirm={() => deleteRequest(r.id)}
-              />
-            )}
             </div>
           ))}
         </div>

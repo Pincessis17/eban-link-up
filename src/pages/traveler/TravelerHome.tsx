@@ -14,6 +14,7 @@ import { PayoutReminder, TripLiveScreen } from "@/components/PayoutPrompt";
 import { YourTurn, type TurnItem } from "@/components/YourTurn";
 import { Photo } from "@/components/Photo";
 import { PageHero, HeroAction } from "@/components/PageHero";
+import { RouteLine } from "@/components/RouteLine";
 import { useAuth } from "@/hooks/useAuth";
 
 /** A parcel booked on one of the traveler's trips. */
@@ -187,16 +188,16 @@ const TravelerHome = () => {
             return (
               <div
                 key={trip.id}
-                className="bg-card rounded-2xl border border-border/80 p-6 md:p-8 hover:border-gold/50 hover:shadow-gold-glow transition-all duration-300 flex flex-col md:flex-row md:items-center justify-between gap-6"
+                className="rise-2 bg-card rounded-[22px] shadow-[0_8px_24px_rgba(16,40,48,0.06)] p-5 md:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5"
               >
                 <div className="space-y-4 flex-1">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-body text-muted-foreground">
-                      <Calendar className="w-3.5 h-3.5 text-gold-dark" />
+                    <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF4D9] px-2.5 py-1.5 text-[12px] font-body font-bold text-[#7A5200]">
+                      <Calendar className="w-3.5 h-3.5" />
                       {new Date(trip.departure_date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
                     </div>
                     {tripBookings.length > 0 ? (
-                      <span className="px-3 py-1 rounded-full text-xs font-body font-bold bg-ink text-gold">
+                      <span className="px-2.5 py-1.5 rounded-lg text-xs font-body font-extrabold bg-brass text-ink">
                         Booked{tripBookings.length > 1 ? ` · ${tripBookings.length}` : ""}
                       </span>
                     ) : (
@@ -206,16 +207,8 @@ const TravelerHome = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-xl sm:text-2xl font-bold text-foreground break-words min-w-0">{trip.origin_city}</span>
-                    <div className="flex-1 flex items-center gap-1 max-w-[120px] min-w-[40px]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-gold" />
-                      <div className="h-px bg-border flex-1 relative flex items-center justify-center">
-                        <Plane className="w-3.5 h-3.5 text-gold absolute -top-1.5" />
-                      </div>
-                      <span className="w-1.5 h-1.5 rounded-full bg-gold" />
-                    </div>
-                    <span className="font-mono text-xl sm:text-2xl font-bold text-foreground break-words min-w-0">{trip.destination_city}</span>
+                  <div className="border-t-[1.5px] border-dashed border-line pt-4">
+                    <RouteLine from={trip.origin_city} to={trip.destination_city} icon="plane" />
                   </div>
 
                   <div className="bg-secondary/40 rounded-xl p-3.5 border border-border/60 max-w-md">
