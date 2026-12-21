@@ -31,11 +31,13 @@ export const ModeSwitcher = () => {
       onClick={() => go(role)}
       disabled={busy}
       aria-pressed={profile.role === role}
-      className={`relative after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[12px] font-body font-semibold transition-colors ${
+      aria-label={label === "Send" ? "Sending mode" : "Traveling mode"}
+      title={label === "Send" ? "Sending mode" : "Traveling mode"}
+      className={`relative after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] flex items-center gap-1.5 px-2 min-[400px]:px-2.5 py-1.5 rounded-md text-[12px] font-body font-semibold transition-colors ${
         profile.role === role ? "bg-ink text-paper" : "text-slate hover:text-ink"
       }`}
     >
-      <Icon className="w-3.5 h-3.5" aria-hidden /> <span>{label}</span>
+      <Icon className="w-4 h-4 min-[400px]:w-3.5 min-[400px]:h-3.5" aria-hidden /> <span className="hidden min-[400px]:inline">{label}</span>
     </button>
   );
 
