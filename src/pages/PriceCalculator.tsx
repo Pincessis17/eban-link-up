@@ -5,12 +5,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { SenderNav } from "@/components/SenderNav";
 import { TravelerNav } from "@/components/TravelerNav";
 import { usePricing, quote, routeLabel } from "@/lib/pricing";
-import { money } from "@/lib/marketplace";
-
-// Rough exchange rates, only to give people a feel in their own money. EBAN charges in USD.
-const RATES = { ghs: 11.2, mur: 47.4 };
-const local = (usd: number) =>
-  `about GH₵${Math.round(usd * RATES.ghs).toLocaleString()} · Rs ${Math.round(usd * RATES.mur).toLocaleString()}`;
+import { useCurrency } from "@/lib/currency";
+import { CurrencySwitch, UsdNote } from "@/components/CurrencySwitch";
 
 const QUICK = [1, 2, 5, 10, 23];
 
@@ -19,6 +15,7 @@ const PriceCalculator = () => {
   const { profile } = useAuth();
   const isTraveler = profile?.role === "Traveller";
   const pricing = usePricing();
+  const { fmt, rates, isLocal } = useCurrency();
   const [view, setView] = useState<"send" | "carry">(isTraveler ? "carry" : "send");
   const [kgText, setKgText] = useState("2");
   const kg = Math.max(0, Number(kgText.replace(",", ".")) || 0);
@@ -38,7 +35,10 @@ const PriceCalculator = () => {
           <p className="font-body text-[12px] font-bold tracking-[.12em] text-gold flex items-center gap-2">
             <Calculator className="w-4 h-4" aria-hidden /> PRICES · {routeLabel(pricing.route).toUpperCase()}
           </p>
-          <h1 className="font-display text-[32px] leading-tight mt-2">What will it cost?</h1>
+          <div className="flex items-end justify-between gap-3 mt-2">
+            <h1 className="font-display text-[32px] leading-tight min-w-0">What will it cost?</h1>
+            <CurrencySwitch dark className="shrink-0" />
+          </div>
 
           <div role="tablist" aria-label="Show prices for" className="mt-5 flex gap-1 p-1 rounded-2xl bg-[#1C222E]">
             {([["send", "I'm sending"], ["carry", "I'm carrying"]] as const).map(([k, label]) => (
@@ -110,14 +110,14 @@ const PriceCalculator = () => {
           <>
             <section className="rounded-3xl bg-ink text-[#FAF6EE] p-6 font-body">
               <p className="text-xs font-bold tracking-[.1em] text-gold">YOU GET FOR {kg} KG</p>
-              <p className="font-display text-[48px] leading-none text-gold mt-2">{money(checked.traveler)}</p>
-              <p className="text-sm text-[#B9B2A4] mt-2">{local(checked.traveler)}</p>
+              <p className="font-display text-[48px] leading-none text-gold mt-2">{fmt(checked.traveler)}</p>
+              <UsdNote usd={checked.traveler} className="text-[#B9B2A4] mt-2" />
               <p className="text-sm mt-4">You keep all of it. EBAN's fee is paid by the sender, on top.</p>
             </section>
             <section className="rounded-2xl border border-border bg-card p-4 font-body text-sm">
               <p className="font-semibold text-ink mb-2">What the sender pays</p>
-              <div className="flex justify-between py-1.5"><span className="text-slate">EBAN-checked</span><strong className="text-ink">{money(checked.total)}</strong></div>
-              <div className="flex justify-between py-1.5"><span className="text-slate">Direct handover</span><strong className="text-ink">{money(direct.total)}</strong></div>
+              <div className="flex justify-between py-1.5"><span className="text-slate">EBAN-checked</span><strong className="text-ink">{fmt(checked.total)}</strong></div>
+              <div className="flex justify-between py-1.5"><span className="text-slate">Direct handover</span><strong className="text-ink">{fmt(direct.total)}</strong></div>
             </section>
             <Link to="/traveler/new-trip" className="flex items-center justify-center min-h-[52px] rounded-2xl bg-gold font-body font-bold text-ink">
               Post a trip
@@ -139,13 +139,13 @@ const PriceCalculator = () => {
                     <p className="flex items-center gap-2 font-bold text-[16px]"><Icon className={`w-5 h-5 ${dark ? "text-[#3FBF7F]" : "text-gold-dark"}`} aria-hidden /> {title}</p>
                     <p className={`text-[13px] mt-1 ${dark ? "text-[#B9B2A4]" : "text-slate"}`}>{line}</p>
                   </div>
-                  <p className={`font-display text-[34px] leading-none shrink-0 ${dark ? "text-gold" : "text-ink"}`}>{money(q.total)}</p>
+                  <p className={`font-display ${isLocal ? "text-[28px]" : "text-[34px]"} leading-none shrink-0 whitespace-nowrap ${dark ? "text-gold" : "text-ink"}`}>{fmt(q.total)}</p>
                 </div>
-                <p className={`text-[13px] mt-2 text-right ${dark ? "text-[#B9B2A4]" : "text-slate"}`}>{local(q.total)}</p>
+                <UsdNote usd={q.total} className={`mt-2 text-right ${dark ? "text-[#B9B2A4]" : "text-slate"}`} />
                 <div className={`mt-3 pt-3 border-t text-[13px] space-y-1 ${dark ? "border-[#3A4150] text-[#B9B2A4]" : "border-border text-slate"}`}>
-                  <div className="flex justify-between"><span>Traveler gets</span><span>{money(q.traveler)}</span></div>
-                  <div className="flex justify-between"><span>EBAN fee</span><span>{money(q.fee)}</span></div>
-                  {q.handling > 0 && <div className="flex justify-between"><span>Handling</span><span>{money(q.handling)}</span></div>}
+                  <div className="flex justify-between"><span>Traveler gets</span><span>{fmt(q.traveler)}</span></div>
+                  <div className="flex justify-between"><span>EBAN fee</span><span>{fmt(q.fee)}</span></div>
+                  {q.handling > 0 && <div className="flex justify-between"><span>Handling</span><span>{fmt(q.handling)}</span></div>}
                 </div>
               </section>
             ))}
@@ -154,7 +154,9 @@ const PriceCalculator = () => {
             </Link>
           </>
         )}
-        <p className="font-body text-xs text-muted-foreground">Prices in US dollars. Cedi and rupee amounts are rough guides only.</p>
+        <p className="font-body text-xs text-muted-foreground">
+          EBAN charges in US dollars.{isLocal && ` Rupees at Rs ${rates.MUR} to $1${rates.updated ? `, updated ${rates.updated}` : ""}.`}
+        </p>
       </div>
     </div>
   );

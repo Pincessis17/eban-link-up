@@ -4,7 +4,9 @@ import { Check, ChevronLeft, ChevronRight, Lock, MessageCircle, Phone, type Luci
 import { toast } from "@/hooks/use-toast";
 import { CopyButton } from "@/components/CopyButton";
 import { PAYMENT_METHODS, detailParts } from "@/lib/paymentConfig";
-import { money } from "@/lib/marketplace";
+
+import { useCurrency, amountFor } from "@/lib/currency";
+import { CurrencySwitch, UsdNote } from "@/components/CurrencySwitch";
 import { Photo, type PhotoName } from "@/components/Photo";
 
 /**
@@ -504,26 +506,31 @@ export const PriceSplit = ({
   handling?: number;
 }) => {
   const total = price != null ? Number(price) + fee + Number(handling || 0) : null;
+  const { fmt } = useCurrency();
   return (
     <div className="rounded-2xl bg-ink text-[#FAF6EE] p-5 font-body">
+      <div className="flex justify-end mb-2">
+        <CurrencySwitch dark />
+      </div>
       <div className="flex justify-between text-sm py-1">
         <span className="text-[#B9B2A4]">{view === "traveler" ? "You get" : `${travelerName ?? "The traveler"}'s price`}</span>
-        <span className="font-semibold">{money(price)}</span>
+        <span className="font-semibold">{fmt(price)}</span>
       </div>
       <div className="flex justify-between text-sm py-1">
         <span className="text-[#B9B2A4]">+ EBAN's fee <span className="text-xs">({feeNote})</span></span>
-        <span className="font-semibold">{money(fee)}</span>
+        <span className="font-semibold">{fmt(fee)}</span>
       </div>
       {handling ? (
         <div className="flex justify-between text-sm py-1">
           <span className="text-[#B9B2A4]">+ EBAN handling</span>
-          <span className="font-semibold">{money(handling)}</span>
+          <span className="font-semibold">{fmt(handling)}</span>
         </div>
       ) : null}
       <div className="border-t border-[#3A4150] mt-2 pt-3 flex justify-between items-baseline">
         <span className="font-semibold">{view === "traveler" ? `${senderName ?? "The sender"} pays` : "You pay"}</span>
-        <span className="font-display text-3xl text-gold">{money(total)}</span>
+        <span className="font-display text-3xl text-gold">{fmt(total)}</span>
       </div>
+      <UsdNote usd={total} className="text-[#B9B2A4] text-right mt-1" />
     </div>
   );
 };
@@ -532,7 +539,8 @@ export const PriceSplit = ({
 export const PayMethodCard = ({ total, price, fee, travelerName, reference, handling = 0 }: { total: number | null; price: number | null; fee: number; travelerName?: string; reference: string; handling?: number }) => {
   const methods = PAYMENT_METHODS.filter((m) => m.details.length > 0);
   const [pick, setPick] = useState(0);
-  const amount = total != null ? Number(total).toFixed(2) : "";
+  const { fmt, currency, rates, isLocal, usd } = useCurrency();
+  const amount = total != null ? amountFor(Number(total), currency, rates) : "";
   const method = methods[Math.min(pick, methods.length - 1)];
   const Row = ({ label, value, big = false }: { label: string; value: string; big?: boolean }) => (
     <div className="flex items-center justify-between gap-3">
@@ -547,11 +555,15 @@ export const PayMethodCard = ({ total, price, fee, travelerName, reference, hand
     <div className="rounded-3xl bg-ink text-[#FAF6EE] p-5 font-body space-y-4">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm text-[#B9B2A4]">Send exactly</span>
-        <span className="font-display text-[34px] text-gold leading-none">{money(total)}</span>
+        <span className="font-display text-[34px] text-gold leading-none">{fmt(total)}</span>
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <UsdNote usd={total} className="text-[#B9B2A4] min-w-0" />
+        <CurrencySwitch dark className="shrink-0 ml-auto" />
       </div>
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-[#B9B2A4]">
-          {travelerName ?? "The traveler"} {money(price)} + EBAN fee {money(fee)}{handling ? ` + handling ${money(handling)}` : ""}
+          {travelerName ?? "The traveler"} {fmt(price)} + EBAN fee {fmt(fee)}{handling ? ` + handling ${fmt(handling)}` : ""}
         </p>
         <CopyButton value={amount} label="amount" />
       </div>
@@ -588,7 +600,11 @@ export const PayMethodCard = ({ total, price, fee, travelerName, reference, hand
       )}
       <div className="border-t border-[#3A4150]" />
       <Row label="Reference: put it in the payment note" value={reference} big />
-      <p className="text-xs text-[#B9B2A4]">If your app pays in another currency, send the equivalent of {money(total)}.</p>
+      <p className="text-xs text-[#B9B2A4]">
+        {isLocal
+          ? `Rs at EBAN's rate (Rs ${rates.MUR} to $1). The price is ${usd(total)}.`
+          : `If your app pays in another currency, send the equivalent of ${usd(total)}.`}
+      </p>
     </div>
   );
 };

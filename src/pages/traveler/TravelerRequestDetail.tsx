@@ -22,6 +22,7 @@ import { useLiveRefresh } from "@/lib/liveRefresh";
 import { ebanFee, usePlatformFee } from "@/lib/fees";
 import { TravellerRecipientCard, DeliveryCodeForm } from "@/components/HandoverCard";
 import { useParcelCheck, TravelerCollect, ArrivalsHandIn, CheckedReport } from "@/components/ParcelCheck";
+import { useCurrency } from "@/lib/currency";
 import { JourneyMap, StepPage, StepUnlocked, ChatScreen, useJustDone, journeyStates, PriceSplit, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
 
 interface DeliveryRequest {
@@ -84,6 +85,7 @@ const TravelerRequestDetail = () => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
+  const { fmt } = useCurrency();
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [handoff, setHandoff] = useState<HandoffPreference | null>(null);
   const [loading, setLoading] = useState(true);
@@ -227,7 +229,7 @@ const TravelerRequestDetail = () => {
   const checkedMode = request?.handover_mode === "eban_checked";
   const { check } = useParcelCheck(request?.id, checkedMode && PAID_PLUS.includes(s), s);
   const allSteps: JourneyStep[] = [
-    { key: "chat", title: `Chat with ${Name}`, sub: accepted ? `Price agreed: ${money(price)}` : "Agree a price", done: accepted, soft: true, icon: MessageCircle },
+    { key: "chat", title: `Chat with ${Name}`, sub: accepted ? `Price agreed: ${fmt(price)}` : "Agree a price", done: accepted, soft: true, icon: MessageCircle },
     { key: "accept", title: "Accept the parcel", sub: checkedMode ? "EBAN checks it for you" : "Check what's inside", done: accepted, icon: Package },
     { key: "pay", title: `${Name} pays`, sub: "EBAN holds the money", done: PAID_PLUS.includes(s), icon: Wallet },
     { key: "handover", title: "Agree the handover", sub: handoff ? "Agreed in the chat" : "Where and when, in chat", done: !!handoff, icon: MapPin },
@@ -236,7 +238,7 @@ const TravelerRequestDetail = () => {
     { key: "airport", title: "Collect at the airport", sub: s === "paid" ? "EBAN is checking it" : "From your EBAN agent", done: COLLECTED.includes(s), icon: ShieldCheck },
     { key: "fly", title: "Fly", sub: "Tap when you set off", done: ["in_transit", ...DELIVERED].includes(s), icon: Plane },
     { key: "arrivals", title: "Hand to EBAN at arrivals", sub: "Right after you land", done: DELIVERED.includes(s), icon: PackageCheck },
-    { key: "paid", title: `Get paid ${money(price)}`, sub: payout?.received_confirmed_at ? "Received" : "The finish line", done: !!payout?.received_confirmed_at, icon: Trophy, finish: true },
+    { key: "paid", title: `Get paid ${fmt(price)}`, sub: payout?.received_confirmed_at ? "Received" : "The finish line", done: !!payout?.received_confirmed_at, icon: Trophy, finish: true },
   ];
   const steps = allSteps.filter((x) =>
     checkedMode ? !["handover", "collect", "deliver"].includes(x.key) : !["airport", "fly", "arrivals"].includes(x.key),
@@ -603,12 +605,12 @@ const TravelerRequestDetail = () => {
       break;
     default: {
       // Get paid
-      const amount = money(payout?.amount ?? price);
+      const amount = fmt(payout?.amount ?? price);
       page = (
-        <StepPage {...common} title={`Get paid ${money(price)}`} intro={checkedMode ? <>EBAN pays you once it has the parcel at arrivals.</> : <>The finish line. EBAN sends your money once {name} confirms the parcel arrived.</>}>
+        <StepPage {...common} title={`Get paid ${fmt(price)}`} intro={checkedMode ? <>EBAN pays you once it has the parcel at arrivals.</> : <>The finish line. EBAN sends your money once {name} confirms the parcel arrived.</>}>
           {!checkedMode && request.status === "delivered" && (
             <Note tone="gold" title={`Waiting for ${name} to confirm`}>
-              Then {money(price)} is released to you.
+              Then {fmt(price)} is released to you.
               {autoReleaseDate(request.delivered_at) && <> If they don't respond, it's released automatically on {autoReleaseDate(request.delivered_at)}.</>}
             </Note>
           )}

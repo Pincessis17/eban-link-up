@@ -5,6 +5,7 @@ import { toast } from "@/hooks/use-toast";
 import { AdminNav, ADMIN_SIDEBAR_OFFSET_CLASS } from "@/components/AdminNav";
 import { errMsg, money } from "@/lib/marketplace";
 import { DEFAULT_PRICING, pricingJson, quote, usePricing, type Pricing } from "@/lib/pricing";
+import { setRatesCache, useCurrency } from "@/lib/currency";
 
 const PREVIEW = [1, 2, 3, 5, 8, 10, 15, 23];
 
@@ -19,12 +20,20 @@ const AdminFees = () => {
   const [p, setP] = useState<Pricing>(DEFAULT_PRICING);
   const [saving, setSaving] = useState(false);
   useEffect(() => setP(loaded), [loaded]);
+  const { rates } = useCurrency();
+  const [mur, setMur] = useState("");
+  const [fxDate, setFxDate] = useState("");
+  useEffect(() => {
+    setMur(String(rates.MUR));
+    setFxDate(rates.updated ?? new Date().toISOString().slice(0, 10));
+  }, [rates]);
 
   const set = (patch: Partial<Pricing>) => setP((x) => ({ ...x, ...patch }));
   const valid =
     p.fee.percent >= 0 && p.fee.percent <= 50 && p.fee.minimum >= 0 && p.firstKg >= 0 && p.maxKg > 0 &&
     p.bands.every((b) => b.upto > 1 && b.per_kg >= 0) && p.handling.every((h) => h.upto > 0 && h.fee >= 0) &&
-    [p.route.origin_city, p.route.origin_country, p.route.destination_country].every((x) => x.trim().length > 1);
+    [p.route.origin_city, p.route.origin_country, p.route.destination_country].every((x) => x.trim().length > 1) &&
+    Number(mur) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(fxDate);
 
   const save = async () => {
     if (!valid) return;
@@ -38,12 +47,14 @@ const AdminFees = () => {
         pricing: pricingJson(sorted),
         route: sorted.route,
         allow_price_changes: sorted.allowPriceChanges,
+        fx: { MUR: Number(mur), updated: fxDate },
         updated_at: new Date().toISOString(),
       })
       .eq("id", true);
     setSaving(false);
     if (error) return toast({ title: "Couldn't save", description: errMsg(error), variant: "destructive" });
     setP(sorted);
+    setRatesCache({ MUR: Number(mur), updated: fxDate });
     toast({ title: "Prices saved", description: "New and unpaid parcels use them now. Paid parcels keep their price." });
   };
 
@@ -185,7 +196,23 @@ const AdminFees = () => {
             </label>
           </section>
 
-          {!valid && <p role="alert" className="font-body text-sm text-destructive">Check the numbers: bands need a weight over 1 kg, and the route needs all three places.</p>}
+          <section className="bg-card border border-border rounded-2xl p-5 space-y-4">
+            <h2 className="font-display text-xl text-ink">Rupees</h2>
+            <p className="font-body text-[13px] text-muted-foreground -mt-2">People can see prices in Rs. EBAN still charges in US dollars.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="pf-mur" className={label}>Rs for $1</label>
+                <input id="pf-mur" type="number" min="1" step="0.1" className={input} value={mur} onChange={(e) => setMur(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="pf-fxdate" className={label}>Rates updated</label>
+                <input id="pf-fxdate" type="date" className={input} value={fxDate} onChange={(e) => setFxDate(e.target.value)} />
+              </div>
+            </div>
+            {Number(mur) > 0 && <p className="font-body text-[13px] text-muted-foreground">$72 shows as Rs {Math.round(72 * Number(mur)).toLocaleString("en-US")}.</p>}
+          </section>
+
+          {!valid && <p role="alert" className="font-body text-sm text-destructive">Check the numbers: bands need a weight over 1 kg, and the route needs all three places, and the rupee rate needs a number and a date.</p>}
           <button onClick={save} disabled={!valid || saving} className="w-full sm:w-auto min-h-[52px] bg-gradient-gold text-accent-foreground font-body text-base font-bold px-8 rounded-2xl hover:opacity-90 disabled:opacity-50">
             {saving ? "Saving..." : "Save prices"}
           </button>

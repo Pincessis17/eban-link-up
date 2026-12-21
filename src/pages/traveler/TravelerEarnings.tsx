@@ -5,7 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTravellerProfile } from "@/hooks/useTravellerProfile";
 import { TravelerNav } from "@/components/TravelerNav";
 import { useLiveRefresh } from "@/lib/liveRefresh";
-import { money } from "@/lib/marketplace";
+import { useCurrency } from "@/lib/currency";
+import { CurrencySwitch, UsdNote } from "@/components/CurrencySwitch";
 
 interface Payout {
   id: string;
@@ -42,6 +43,7 @@ const statusColors: Record<string, string> = {
 
 const TravelerEarnings = () => {
   const { travellerProfile, loading: profileLoading } = useTravellerProfile();
+  const { fmt } = useCurrency();
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [held, setHeld] = useState<HeldRequest[]>([]);
   const [details, setDetails] = useState({ method: "mobile_money", name: "", number: "", provider: "MTN MoMo" });
@@ -137,14 +139,17 @@ const TravelerEarnings = () => {
           </div>
         </div>
 
+        <div className="flex justify-end mb-3">
+          <CurrencySwitch />
+        </div>
         {/* Metric Summary Cards */}
         <div className="grid sm:grid-cols-2 gap-4 mb-10">
           <div className="bg-charcoal text-white rounded-2xl p-6 border border-gold/20 shadow-xl relative overflow-hidden">
             <span className="font-body text-[10px] uppercase tracking-widest text-gold-light">Paid out to you</span>
             <div className="flex items-baseline gap-1 mt-2">
-              <span className="font-display text-4xl font-bold text-white">{money(totalPaid)}</span>
-              <span className="font-body text-xs text-gray-400">USD</span>
+              <span className="font-display text-4xl font-bold text-white">{fmt(totalPaid)}</span>
             </div>
+            <UsdNote usd={totalPaid} className="text-gray-400 mt-1" label="EBAN works in US dollars" />
             <p className="font-body text-xs text-emerald-400 mt-2 flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" /> Already sent to your payout details
             </p>
@@ -153,14 +158,14 @@ const TravelerEarnings = () => {
           <div className="bg-card rounded-2xl p-6 border border-border/80">
             <span className="font-body text-[10px] uppercase tracking-widest text-muted-foreground">In escrow</span>
             <div className="flex items-baseline gap-1 mt-2">
-              <span className="font-display text-4xl font-bold text-gold-dark">{money(inEscrow)}</span>
-              <span className="font-body text-xs text-muted-foreground">USD</span>
+              <span className="font-display text-4xl font-bold text-gold-dark">{fmt(inEscrow)}</span>
             </div>
+            <UsdNote usd={inEscrow} className="text-muted-foreground mt-1" label="EBAN works in US dollars" />
             <p className="font-body text-xs text-muted-foreground mt-2 flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-gold-dark" /> Held by EBAN until the sender confirms receipt
             </p>
             {awaitingTransfer > 0 && (
-              <p className="font-body text-xs text-foreground mt-2">{money(awaitingTransfer)} confirmed and waiting for EBAN to send</p>
+              <p className="font-body text-xs text-foreground mt-2">{fmt(awaitingTransfer)} confirmed and waiting for EBAN to send</p>
             )}
           </div>
         </div>
@@ -283,7 +288,7 @@ const TravelerEarnings = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <span className="font-mono text-lg font-bold text-foreground">{money(p.amount)}</span>
+                <span className="font-mono text-lg font-bold text-foreground">{fmt(p.amount)}</span>
                 <span className={`px-3 py-1 rounded-full text-xs font-body font-semibold border ${statusColors[p.status] ?? statusColors.pending}`}>
                   {statusLabels[p.status] ?? p.status.replace(/_/g, " ")}
                 </span>

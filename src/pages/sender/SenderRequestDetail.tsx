@@ -35,6 +35,7 @@ import { SenderHandoverCard } from "@/components/HandoverCard";
 import { useParcelCheck, SenderDropoff, CheckedReport, CollectionInfo, CheckedBadge } from "@/components/ParcelCheck";
 import { VerificationNudge } from "@/components/VerificationNudge";
 import { useVerification } from "@/hooks/useVerification";
+import { useCurrency } from "@/lib/currency";
 import { JourneyMap, StepPage, StepUnlocked, ChatScreen, useJustDone, journeyStates, PriceSplit, PayMethodCard, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
 
 /** Asks once before an action that can't be undone (releasing payment, cancelling). */
@@ -166,6 +167,7 @@ const SenderRequestDetail = () => {
   const [payment, setPayment] = useState<{ status: string; amount: number; service_fee: number } | null>(null);
   const feeSettings = usePlatformFee();
   const pricing = usePricing();
+  const { fmt } = useCurrency();
   const [rejection, setRejection] = useState<{ reason: string; created_at: string } | null>(null);
   const [withdrawal, setWithdrawal] = useState<{ reason: string; note: string | null; was_paid: boolean; created_at: string } | null>(null);
   const verification = useVerification();
@@ -288,7 +290,7 @@ const SenderRequestDetail = () => {
       done: ACCEPTED.includes(s),
       icon: Users,
     },
-    { key: "agree", title: `Agree with ${TName}`, sub: `Price: ${money(total)}`, done: !!payment || PAID_PLUS.includes(s), soft: true, icon: MessageCircle },
+    { key: "agree", title: `Agree with ${TName}`, sub: `Price: ${fmt(total)}`, done: !!payment || PAID_PLUS.includes(s), soft: true, icon: MessageCircle },
     { key: "pay", title: "Pay for your parcel", sub: payment?.status === "pending" ? "EBAN is checking it" : "EBAN holds the money", done: PAID_PLUS.includes(s), icon: Wallet },
     { key: "handover", title: "Hand over the parcel", sub: "Meet where you agreed", done: COLLECTED.includes(s), icon: PackageCheck },
     { key: "dropoff", title: "Drop off at EBAN", sub: check?.dropoff_slot ?? "Bring it open", done: DROPPED.includes(s), icon: Store },
@@ -562,7 +564,7 @@ const SenderRequestDetail = () => {
                 <input id="ed-offer" type="number" step="0.5" min="0" className={fieldClasses} placeholder="Empty: use the traveler's price per kg" value={form.offeredPrice} onChange={(e) => setForm({ ...form, offeredPrice: e.target.value })} />
                 <p className="font-body text-xs text-muted-foreground mt-1">EBAN's fee is added when you pay.</p>
               </div> : (
-                <p className="font-body text-xs text-muted-foreground">New total: <strong className="text-ink">{money(quote(parseFloat(form.weightKg) || 0, request.handover_mode === "direct" ? "direct" : "eban_checked", pricing).total)}</strong></p>
+                <p className="font-body text-xs text-muted-foreground">New total: <strong className="text-ink">{fmt(quote(parseFloat(form.weightKg) || 0, request.handover_mode === "direct" ? "direct" : "eban_checked", pricing).total)}</strong></p>
               )}
               <div className="flex gap-3">
                 <button type="button" onClick={() => setEditing(false)} disabled={saving} className={btnLine}>Cancel</button>
@@ -587,7 +589,7 @@ const SenderRequestDetail = () => {
               )}
               {price != null && (
                 <p className="text-xs text-muted-foreground mt-3">
-                  You pay <strong className="text-ink">{money(total)}</strong>{handling ? `, including ${money(handling)} EBAN handling` : ""}.
+                  You pay <strong className="text-ink">{fmt(total)}</strong>{handling ? `, including ${fmt(handling)} EBAN handling` : ""}.
                 </p>
               )}
               <div className="flex flex-wrap gap-2 mt-3">
@@ -637,7 +639,7 @@ const SenderRequestDetail = () => {
           title="Pay for your parcel"
           intro={
             step.done ? (
-              <>Payment confirmed. EBAN is holding {money(payment?.amount ?? total)} and only pays {tName} after you confirm it arrived.</>
+              <>Payment confirmed. EBAN is holding {fmt(payment?.amount ?? total)} and only pays {tName} after you confirm it arrived.</>
             ) : reported ? (
               <>Thanks! EBAN is checking your payment. You'll get a notification when it's confirmed.</>
             ) : (
@@ -778,7 +780,7 @@ const SenderRequestDetail = () => {
         <StepPage {...common} title="It arrived" intro={step.done ? <>Delivered and done. {TName} has been paid.</> : <>{TName} says it's delivered. Check with the recipient, then confirm.</>}>
           {request.status === "delivered" && (
             <>
-              <Note tone="green" title={`Confirming pays ${tName} ${money(price)}`}>
+              <Note tone="green" title={`Confirming pays ${tName} ${fmt(price)}`}>
                 If it hasn't arrived, tell us and EBAN keeps holding your payment while we look into it.
                 {autoReleaseDate(request.delivered_at) && <> If you do nothing, the payment is released automatically on <strong className="text-ink">{autoReleaseDate(request.delivered_at)}</strong>.</>}
               </Note>

@@ -9,6 +9,8 @@ import { VerificationNudge } from "@/components/VerificationNudge";
 import { sameCity } from "@/lib/cities";
 import { quote, usePricing, type HandoverMode } from "@/lib/pricing";
 import { errMsg, formatDate, money } from "@/lib/marketplace";
+import { useCurrency } from "@/lib/currency";
+import { CurrencySwitch, UsdNote } from "@/components/CurrencySwitch";
 
 const ITEM_TYPES = ["Documents", "Clothing", "Gifts", "Food (packaged)", "Electronics", "Cosmetics", "Other"];
 const FLAGS = [
@@ -39,6 +41,7 @@ const BookingForm = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const pricing = usePricing();
+  const { fmt } = useCurrency();
   void params;
 
   const [step, setStep] = useState(0);
@@ -142,7 +145,7 @@ const BookingForm = () => {
           </div>
           <h2 className="font-display text-3xl text-ink">Your request is on the board</h2>
           <p className="font-body text-slate mt-3 max-w-md mx-auto">
-            Travelers flying {from.city} → {to.country} can take it now. You pay {q ? money(q.total) : ""} only once one accepts.
+            Travelers flying {from.city} → {to.country} can take it now. You pay {q ? fmt(q.total) : ""} only once one accepts.
           </p>
           {!recipientSaved && (
             <p role="alert" className="mt-4 max-w-md mx-auto rounded-lg bg-kente/10 border border-kente/30 px-4 py-3 font-body text-sm text-kente">
@@ -306,7 +309,7 @@ const BookingForm = () => {
                       <span className="min-w-0">
                         <span className="block font-body font-bold text-[15px]">{title}</span>
                         <span className={`block font-body text-[13px] mt-0.5 ${on && key === "eban_checked" ? "text-paper/70" : "text-slate"}`}>{line}</span>
-                        {key === "eban_checked" && <span className={`block font-body text-[12px] mt-1 ${on ? "text-brass" : "text-brass-deep"}`}>+ {money(h)} handling</span>}
+                        {key === "eban_checked" && <span className={`block font-body text-[12px] mt-1 ${on ? "text-brass" : "text-brass-deep"}`}>+ {fmt(h)} handling</span>}
                       </span>
                     </button>
                   );
@@ -315,14 +318,18 @@ const BookingForm = () => {
             </fieldset>
 
             {q && (
-              <div className="rounded-2xl bg-brass/15 border-2 border-brass p-4 flex items-end justify-between gap-3" aria-live="polite">
-                <div className="min-w-0">
-                  <p className="font-body text-[12px] font-bold tracking-[0.12em] text-brass-deep">YOU PAY</p>
-                  <p className="font-body text-[12px] text-slate mt-1">
-                    Traveler {money(q.traveler)} · EBAN fee {money(q.fee)}{q.handling ? ` · Handling ${money(q.handling)}` : ""}
-                  </p>
-                </div>
-                <p className="font-display text-4xl text-ink leading-none shrink-0">{money(q.total)}</p>
+              <div className="rounded-2xl bg-brass/15 border-2 border-brass p-4" aria-live="polite">
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <p className="font-body text-[12px] font-bold tracking-[0.12em] text-brass-deep">YOU PAY</p>
+                <CurrencySwitch />
+              </div>
+              <div className="flex items-end justify-between gap-3">
+                <p className="min-w-0 font-body text-[12px] text-slate">
+                  Traveler {fmt(q.traveler)} · EBAN fee {fmt(q.fee)}{q.handling ? ` · Handling ${fmt(q.handling)}` : ""}
+                </p>
+                <p className="font-display text-4xl text-ink leading-none shrink-0">{fmt(q.total)}</p>
+              </div>
+              <UsdNote usd={q.total} className="text-slate mt-2 text-right" />
               </div>
             )}
 
@@ -408,9 +415,10 @@ const BookingForm = () => {
             {q && (
               <div className="rounded-2xl bg-ink text-paper p-5">
                 <p className="font-body text-[12px] font-bold tracking-[0.14em] text-brass">YOU PAY</p>
-                <p className="font-display text-5xl mt-1 text-brass">{money(q.total)}</p>
+                <p className="font-display text-5xl mt-1 text-brass">{fmt(q.total)}</p>
+                <UsdNote usd={q.total} className="text-paper/70 mt-1" />
                 <p className="font-body text-[13px] text-paper/70 mt-2">
-                  Traveler {money(q.traveler)} · EBAN fee {money(q.fee)}{q.handling ? ` · Handling ${money(q.handling)}` : ""}
+                  Traveler {fmt(q.traveler)} · EBAN fee {fmt(q.fee)}{q.handling ? ` · Handling ${fmt(q.handling)}` : ""}
                 </p>
               </div>
             )}

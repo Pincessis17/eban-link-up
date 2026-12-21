@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { AdminNav, ADMIN_SIDEBAR_OFFSET_CLASS } from "@/components/AdminNav";
 import { errMsg, money } from "@/lib/marketplace";
+import { formatMoney, useCurrency } from "@/lib/currency";
 import { paymentReference } from "@/lib/paymentConfig";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
 import { useLiveRefresh } from "@/lib/liveRefresh";
@@ -20,6 +21,7 @@ interface PaymentRow {
 }
 
 const AdminPayments = () => {
+  const { rates } = useCurrency();
   const [rows, setRows] = useState<PaymentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -96,6 +98,7 @@ const AdminPayments = () => {
         {actions && (
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <span className="font-display text-2xl font-bold text-foreground">{money(r.amount)}</span>
+            <span className="font-body text-sm font-semibold text-slate">or {formatMoney(r.amount, "MUR", rates)}</span>
             <span className="font-body text-xs text-slate">expected · look for reference</span>
             <span className="font-mono text-sm font-bold text-foreground bg-secondary rounded px-2 py-0.5">{paymentReference(r.request_id)}</span>
             <span className={`font-body text-xs font-semibold px-2.5 py-1 rounded-full ${Date.now() - new Date(r.created_at).getTime() > 6 * 3600000 ? "bg-red-100 text-red-700" : "bg-secondary text-muted-foreground"}`}>
