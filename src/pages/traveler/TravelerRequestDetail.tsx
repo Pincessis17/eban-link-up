@@ -352,7 +352,7 @@ const TravelerRequestDetail = () => {
       request.status === "disputed" ? (
         <div className="rounded-2xl bg-[#3A1512] border border-[#B3261E] p-4 font-body text-sm">A dispute is open. The payment stays held while EBAN reviews it.</div>
       ) : request.status === "cancelled" ? (
-        <div className="rounded-2xl bg-white/10 border border-white/20 p-4 font-body text-sm">This request was cancelled. Nothing more to do here.</div>
+        <div className="rounded-2xl bg-white border border-line p-4 font-body text-sm text-ink">This request was cancelled. Nothing more to do here.</div>
       ) : null;
     return (
       <div className="min-h-screen bg-ink">
@@ -374,7 +374,7 @@ const TravelerRequestDetail = () => {
           banner={banner}
           steps={steps}
           onOpen={(i) => goTo(i)}
-          footer={IN_FLIGHT.includes(request.status) && <div className="[&_button]:text-white/70"><ReportIssueButton requestId={request.id} onDone={load} /></div>}
+          footer={IN_FLIGHT.includes(request.status) && <div className="[&_button]:text-slate"><ReportIssueButton requestId={request.id} onDone={load} /></div>}
         />
         {chat}
       </div>

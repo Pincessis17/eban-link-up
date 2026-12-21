@@ -418,9 +418,9 @@ const SenderRequestDetail = () => {
   // ----- The map -----
   if (viewing < 0) {
     const banner = isCancelled ? (
-      <div className="rounded-2xl bg-white/10 border border-white/20 p-4 font-body text-sm">
+      <div className="rounded-2xl bg-white border border-line p-4 font-body text-sm text-ink">
         <p className="font-semibold">This request was cancelled</p>
-        <p className="text-white/70 mt-1">
+        <p className="text-slate mt-1">
           {withdrawal ? <>Your traveler stepped back: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}. {withdrawal.was_paid ? "EBAN will send your payment back." : ""} </> : null}
           Post a new request if you still want to send it.
         </p>
@@ -456,13 +456,13 @@ const SenderRequestDetail = () => {
                   keepLabel="Keep request"
                   onConfirm={cancelRequest}
                   trigger={
-                    <button disabled={acting} className="min-h-11 px-4 rounded-xl border border-white/20 text-white/70 font-body text-sm font-semibold hover:bg-white/5 disabled:opacity-50">
+                    <button disabled={acting} className="min-h-11 px-4 rounded-xl border-[1.5px] border-line bg-white text-slate font-body text-sm font-semibold hover:bg-paper-2 disabled:opacity-50">
                       Cancel request
                     </button>
                   }
                 />
               )}
-              {IN_FLIGHT.includes(request.status) && <div className="[&_button]:text-white/70"><ReportIssueButton requestId={request.id} onDone={load} /></div>}
+              {IN_FLIGHT.includes(request.status) && <div className="[&_button]:text-slate"><ReportIssueButton requestId={request.id} onDone={load} /></div>}
             </>
           }
         />
