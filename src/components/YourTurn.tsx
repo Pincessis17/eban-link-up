@@ -11,10 +11,10 @@ export interface TurnItem {
 export const YourTurn = ({ items, loading = false }: { items: TurnItem[]; loading?: boolean }) => {
   if (loading) return null;
   return (
-    <section aria-label="Your turn" className="rise relative rounded-3xl bg-ink text-white p-5 mb-6 shadow-[0_16px_40px_rgba(16,40,48,0.18)]">
-      <p className="font-body text-[11px] font-extrabold tracking-[.14em] text-brass">YOUR TURN</p>
+    <section aria-label="Your turn" className="rounded-3xl bg-ink text-[#FAF6EE] p-5 mb-8">
+      <p className="font-body text-[12px] font-bold tracking-[.12em] text-gold">YOUR TURN</p>
       {items.length === 0 ? (
-        <p className="font-display text-2xl font-bold mt-1">You're all caught up</p>
+        <p className="font-display text-2xl mt-1">You're all caught up</p>
       ) : (
         <ul className="mt-3 space-y-2">
           {items.map((it) => (

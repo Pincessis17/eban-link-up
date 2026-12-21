@@ -70,7 +70,7 @@ const AgentHome = () => {
 
   return (
     <AgentShell>
-      <h1 className="font-display text-[36px] font-extrabold leading-none">Your turn</h1>
+      <h1 className="font-display text-[40px] leading-none">Your turn</h1>
       <form onSubmit={find} className="mt-5 flex gap-2">
         <label htmlFor="agent-code" className="sr-only">Drop-off or traveler code</label>
         <input
@@ -89,12 +89,12 @@ const AgentHome = () => {
       </form>
 
       {jobs === null ? (
-        <p className="font-body text-slate mt-8">Loading jobs…</p>
+        <p className="font-body text-[#B9B2A4] mt-8">Loading jobs…</p>
       ) : jobs.length === 0 ? (
-        <div className="mt-8 rounded-3xl border border-line p-6">
+        <div className="mt-8 rounded-3xl border border-white/10 p-6">
           <Photo name="sealed-parcel-scale" className="aspect-[16/7] mb-4" rounded="rounded-2xl" />
           <p className="font-display text-2xl">Nothing to do</p>
-          <p className="font-body text-slate mt-1">Paid EBAN-checked parcels show up here.</p>
+          <p className="font-body text-[#B9B2A4] mt-1">Paid EBAN-checked parcels show up here.</p>
         </div>
       ) : (
         GROUPS.map((g) => {
@@ -104,23 +104,23 @@ const AgentHome = () => {
           if (!list.length) return null;
           return (
             <section key={g.key} className="mt-8">
-              <h2 className={`font-body text-[13px] font-bold tracking-[.12em] ${g.key === "seal_problem" ? "text-[#F28B82]" : "text-brass-deep"}`}>
+              <h2 className={`font-body text-[13px] font-bold tracking-[.12em] ${g.key === "seal_problem" ? "text-[#F28B82]" : "text-gold"}`}>
                 {g.title.toUpperCase()} · {list.length}
               </h2>
               <ul className="mt-2 space-y-2">
                 {list.map((j) => (
                   <li key={j.request_id}>
-                    <Link to={`/agent/parcels/${j.request_id}`} className="flex items-center gap-3 rounded-2xl bg-white shadow-[0_8px_24px_rgba(16,40,48,0.06)] border border-line p-4 min-h-[64px] hover:bg-paper-2">
+                    <Link to={`/agent/parcels/${j.request_id}`} className="flex items-center gap-3 rounded-2xl bg-white/5 border border-white/10 p-4 min-h-[64px] hover:bg-white/10">
                       <div className="min-w-0 flex-1">
                         <p className="font-display text-lg leading-tight truncate">
                           {j.item_type ?? "Parcel"} · {j.weight_kg} kg
                         </p>
-                        <p className="font-body text-sm text-slate truncate">{g.hint(j)}</p>
+                        <p className="font-body text-sm text-[#B9B2A4] truncate">{g.hint(j)}</p>
                         {j.code_locked && j.check_status === "at_arrivals" && (
                           <span className="mt-1 inline-block rounded-full bg-[#B3261E] text-white px-2.5 py-0.5 font-body text-[12px] font-bold tracking-[.1em]">CODE LOCKED</span>
                         )}
                       </div>
-                      <ChevronRight className="w-5 h-5 text-brass-deep shrink-0" aria-hidden />
+                      <ChevronRight className="w-5 h-5 text-gold shrink-0" aria-hidden />
                     </Link>
                     {g.key === "awaiting_dropoff" && (
                       <div className="mt-1.5">
@@ -165,16 +165,16 @@ const AgentTeam = () => {
     setEmail("");
   };
   return (
-    <section className="mt-12 rounded-3xl border border-line p-5">
+    <section className="mt-12 rounded-3xl border border-white/10 p-5">
       <h2 className="font-display text-2xl">Team</h2>
-      <p className="font-body text-sm text-slate mt-1">Admins are agents already.</p>
+      <p className="font-body text-sm text-[#B9B2A4] mt-1">Admins are agents already.</p>
       <div className="mt-4 space-y-3">
         <div>
-          <label htmlFor="agent-email" className="font-body text-[13px] font-bold tracking-[.08em] text-slate">EMAIL</label>
+          <label htmlFor="agent-email" className="font-body text-[13px] font-bold tracking-[.08em] text-[#B9B2A4]">EMAIL</label>
           <input id="agent-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={`${agentInput} mt-1`} />
         </div>
         <div>
-          <label htmlFor="agent-base" className="font-body text-[13px] font-bold tracking-[.08em] text-slate">BASE</label>
+          <label htmlFor="agent-base" className="font-body text-[13px] font-bold tracking-[.08em] text-[#B9B2A4]">BASE</label>
           <select id="agent-base" value={base} onChange={(e) => setBase(e.target.value)} className={`${agentInput} mt-1`}>
             <option value="Accra">Accra</option>
             <option value="Mauritius">Mauritius</option>

@@ -39,8 +39,7 @@ export const journeyStates = (steps: JourneyStep[]) => {
   return { current, states, allDone };
 };
 
-/** The kente stripe is off in the teal redesign. */
-const STRIPE = { display: "none" } as const;
+const STRIPE = { background: "repeating-linear-gradient(90deg, hsl(var(--ink)) 0 18px, #D4A017 18px 30px, #1F7A4D 30px 44px, #B3261E 44px 52px)" };
 
 /** The level map. */
 export const JourneyMap = ({
@@ -72,81 +71,68 @@ export const JourneyMap = ({
     toast({ title: `"${steps[i].title}" is locked`, description: `Finish "${blocker?.title}" first. It opens by itself when that's done.` });
   };
   return (
-    <div className="bg-background min-h-[calc(100vh-64px)] relative">
-      <div className="eban-rings relative overflow-hidden bg-teal text-white">
-        <div aria-hidden className="eban-dots pointer-events-none absolute inset-0" />
-        <div className="relative mx-auto max-w-xl px-5 pt-5 pb-8">
-          <div className="flex items-center justify-between">
-            <Link to={backTo} aria-label={backLabel} className="inline-flex h-10 items-center gap-1 rounded-full bg-white/15 pl-1.5 pr-4 font-body text-[13px] font-bold hover:bg-white/25">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20"><ChevronLeft className="h-4 w-4" strokeWidth={2.6} aria-hidden /></span>Back
-            </Link>
-            <span className="font-body text-[12px] font-extrabold text-ink bg-brass px-3 py-1.5 rounded-full">
-              {allDone ? "All done" : `Step ${current + 1} of ${steps.length}`}
-            </span>
-          </div>
-          <p className="font-body text-[13px] font-semibold text-white/80 mt-4">{subtitle}</p>
-          <h1 className="font-display text-[29px] font-extrabold leading-tight mt-1">{title.charAt(0).toUpperCase() + title.slice(1)}</h1>
-        </div>
-      </div>
+    <div className="bg-ink text-[#FAF6EE] min-h-[calc(100vh-64px)] relative">
+      <div className="h-1.5" style={STRIPE} />
       <div className="mx-auto max-w-xl px-5 pt-4 pb-32">
-        {photo && <Photo name={photo} className="rise mt-1 aspect-[16/6]" rounded="rounded-2xl" />}
-        {people && <div className="rise mt-3">{people}</div>}
-        {banner && <div className="rise-2 mt-4">{banner}</div>}
+        <div className="flex items-center justify-between">
+          <Link to={backTo} aria-label={backLabel} className="-ml-2.5 w-11 h-11 flex items-center justify-center rounded-full hover:bg-white/10">
+            <ChevronLeft className="w-6 h-6" aria-hidden />
+          </Link>
+          <span className="font-body text-[13px] font-bold text-ink bg-gold px-3 py-1 rounded-full">
+            {allDone ? "All done" : `Step ${current + 1} of ${steps.length}`}
+          </span>
+        </div>
+        <h1 className="font-display text-[28px] leading-tight mt-1">{title.charAt(0).toUpperCase() + title.slice(1)}</h1>
+        <p className="font-body text-sm text-[#B9B2A4] mt-1">{subtitle}</p>
+        {photo && <Photo name={photo} className="mt-4 aspect-[16/6]" rounded="rounded-2xl" />}
+        {people && <div className="mt-3">{people}</div>}
+        {banner && <div className="mt-4">{banner}</div>}
 
-        <ol className="mt-6" aria-label="Your steps">
+        <ol className="mt-8" aria-label="Your steps">
           {steps.map((s, i) => {
             const st = states[i];
             const right = i % 2 === 1;
             const Icon = s.icon;
-            const size = st === "current" ? "w-[84px] h-[84px]" : "w-[62px] h-[62px]";
+            const size = st === "current" ? "w-[88px] h-[88px]" : s.finish ? "w-[68px] h-[68px]" : "w-16 h-16";
             const circle =
               st === "done"
-                ? "bg-brass text-ink shadow-[0_8px_18px_rgba(245,178,41,0.35)]"
+                ? "bg-gold border-4 border-[#F3D57A] text-ink"
                 : st === "current"
-                  ? "bg-ink text-brass journey-pulse"
+                  ? "bg-[#FAF6EE] border-[5px] border-gold text-ink journey-pulse"
                   : st === "open"
-                    ? "bg-white border-[3px] border-brass text-brass-deep"
+                    ? "bg-[#1C222E] border-[3px] border-gold text-gold"
                     : s.finish
-                      ? "bg-white border-[3px] border-dashed border-brass text-brass-deep"
-                      : "bg-white border-2 border-line text-slate";
+                      ? "bg-[#1C222E] border-[3px] border-dashed border-gold text-gold"
+                      : "bg-[#1C222E] border-[3px] border-[#3A4150] text-[#B9B2A4]";
             const label = `Step ${i + 1}, ${st === "done" ? "done" : st === "locked" ? "locked" : st === "current" ? "you're here" : "open"}: ${s.title}`;
-            const doneRoad = steps[i - 1]?.done;
             return (
               <li key={s.key}>
                 {i > 0 && (
-                  <svg viewBox="0 0 100 46" preserveAspectRatio="none" className="w-full h-[46px] -my-1" aria-hidden>
+                  <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="w-full h-10 -my-1" aria-hidden>
                     <path
-                      d={right ? "M22 0 C 22 26, 78 20, 78 46" : "M78 0 C 78 26, 22 20, 22 46"}
+                      d={right ? "M24 0 C 24 22, 76 18, 76 40" : "M76 0 C 76 22, 24 18, 24 40"}
                       fill="none"
-                      stroke={doneRoad ? "#F5B229" : "#D5DDDE"}
-                      strokeWidth="14"
-                      vectorEffect="non-scaling-stroke"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d={right ? "M22 0 C 22 26, 78 20, 78 46" : "M78 0 C 78 26, 22 20, 22 46"}
-                      fill="none"
-                      stroke="#FFFFFF"
+                      stroke={steps[i - 1].done ? "#D4A017" : "#3A4150"}
                       strokeWidth="2.5"
                       vectorEffect="non-scaling-stroke"
-                      strokeDasharray="2 10"
+                      strokeDasharray={steps[i - 1].done ? undefined : "2 10"}
                       strokeLinecap="round"
                     />
                   </svg>
                 )}
-                <div className={`flex items-center gap-4 ${right ? "flex-row-reverse text-right pr-[10%]" : "pl-[10%]"}`}>
+                <div className={`flex items-center gap-4 ${right ? "flex-row-reverse text-right pr-[12%]" : "pl-[12%]"} ${st === "locked" ? "opacity-55" : ""}`}>
                   <button
                     type="button"
                     aria-label={label}
                     onClick={() => (st === "locked" ? lockedTap(i) : onOpen(i))}
-                    className={`${size} relative z-10 shrink-0 rounded-full flex items-center justify-center transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brass/50 ${circle}`}
+                    className={`${size} shrink-0 rounded-full flex items-center justify-center transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold/50 ${circle}`}
                   >
                     {st === "done" ? <Check className="w-7 h-7" strokeWidth={3} aria-hidden /> : st === "locked" && !s.finish ? <Lock className="w-5 h-5" aria-hidden /> : <Icon className={st === "current" ? "w-9 h-9" : "w-6 h-6"} aria-hidden />}
                   </button>
                   <button type="button" tabIndex={-1} onClick={() => (st === "locked" ? lockedTap(i) : onOpen(i))} className={`min-w-0 font-body ${right ? "text-right" : "text-left"}`}>
-                    {st === "current" && <span className="block text-[10px] font-extrabold tracking-[.14em] text-brass-deep">YOU'RE HERE</span>}
-                    <span className={`block font-extrabold ${st === "current" ? "text-[17px] text-ink" : st === "locked" ? "text-[15px] text-slate" : "text-[15px] text-ink"}`}>{s.title}</span>
-                    <span className="block text-xs text-slate mt-0.5">{st === "current" ? "Tap to open" : s.sub}</span>
+                    {st === "current" && <span className="block text-[11px] font-bold tracking-[.08em] text-gold">YOU'RE HERE</span>}
+                    <span className={`block font-bold ${st === "current" ? "text-[17px]" : "text-[15px]"}`}>{s.title}</span>
+                    <span className="block text-xs text-[#B9B2A4] mt-0.5">{st === "current" ? "Tap to open" : s.sub}</span>
                   </button>
                 </div>
               </li>
@@ -158,8 +144,8 @@ export const JourneyMap = ({
       </div>
 
       <style>{`
-        @keyframes journeyPulse{0%{box-shadow:0 0 0 6px rgba(245,178,41,.45)}70%{box-shadow:0 0 0 20px rgba(245,178,41,0)}100%{box-shadow:0 0 0 6px rgba(245,178,41,.45)}}
-        .journey-pulse{box-shadow:0 0 0 6px rgba(245,178,41,.45);animation:journeyPulse 1.8s ease-out infinite}
+        @keyframes journeyPulse{0%{box-shadow:0 0 0 0 rgba(212,160,23,.55)}70%{box-shadow:0 0 0 18px rgba(212,160,23,0)}100%{box-shadow:0 0 0 0 rgba(212,160,23,0)}}
+        .journey-pulse{animation:journeyPulse 1.8s ease-out infinite}
         @media (prefers-reduced-motion: reduce){.journey-pulse{animation:none}}
       `}</style>
     </div>
@@ -196,41 +182,39 @@ export const StepPage = ({
   fill?: boolean;
 }) => (
   <div className="bg-background min-h-[calc(100vh-64px)]">
-    <div className="eban-rings relative overflow-hidden bg-teal text-white">
-      <div aria-hidden className="eban-dots pointer-events-none absolute inset-0" />
-      <div className={`relative mx-auto max-w-xl px-5 ${fill ? "pt-3 pb-4" : "pt-5 pb-7"}`}>
-        <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={onMap} className="inline-flex h-10 items-center gap-1 rounded-full bg-white/15 pl-1.5 pr-4 font-body text-[13px] font-bold hover:bg-white/25">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20"><ChevronLeft className="h-4 w-4" strokeWidth={2.6} aria-hidden /></span>Map
-          </button>
-          {fill && onNext && (
-            <button
-              type="button"
-              onClick={onNext}
-              disabled={!nextOpen}
-              className="shrink-0 min-h-11 px-4 rounded-xl bg-brass font-body font-extrabold text-sm text-ink disabled:bg-white/15 disabled:text-white/80 inline-flex items-center gap-1.5"
-            >
-              {!nextOpen && <Lock className="w-3.5 h-3.5" aria-hidden />}
-              {nextLabel}
-            </button>
-          )}
-        </div>
-        <h1 className={`font-display ${fill ? "text-2xl mt-2" : "text-[29px] mt-4"} font-extrabold leading-tight`}>{title}</h1>
-        <div className="mt-3 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }} aria-hidden>
+    <div className="h-1.5" style={STRIPE} />
+    <div className={fill ? "journey-fill mx-auto max-w-xl px-5 pt-3 flex flex-col h-[calc(100dvh-64px)] pb-[calc(60px+env(safe-area-inset-bottom))] lg:pb-0" : "mx-auto max-w-xl px-5 pt-4 pb-40 lg:pb-28"}>
+      <div className="flex items-center justify-between">
+        <button type="button" onClick={onMap} className="-ml-2 inline-flex items-center gap-1 min-h-11 px-2 rounded-lg font-body text-[15px] font-semibold text-ink hover:bg-secondary">
+          <ChevronLeft className="w-5 h-5" aria-hidden /> Map
+        </button>
+        <div className="flex gap-1.5" aria-label={`Step ${index + 1} of ${total}`}>
           {Array.from({ length: total }).map((_, i) => (
-            <span key={i} className={`h-[5px] rounded-full ${i <= index ? "bg-brass" : "bg-white/25"}`} />
+            <span key={i} className={`h-1.5 rounded-full ${i === index ? "w-7 bg-ink" : i < index ? "w-5 bg-gold" : "w-5 bg-border"}`} />
           ))}
         </div>
-        <p className="mt-2 font-body text-[12px] font-bold text-white/85">Step {index + 1} of {total}</p>
       </div>
+      <p className={`${fill ? "mt-2" : "mt-5"} font-body text-[13px] font-bold tracking-[.1em] text-gold-dark`}>STEP {index + 1} OF {total}</p>
+      <div className="flex items-center justify-between gap-3 mt-1">
+        <h1 className={`font-display ${fill ? "text-2xl" : "text-[30px]"} leading-tight text-ink`}>{title}</h1>
+        {fill && onNext && (
+          <button
+            type="button"
+            onClick={onNext}
+            disabled={!nextOpen}
+            className="shrink-0 min-h-11 px-4 rounded-xl bg-gold font-body font-bold text-sm text-ink disabled:bg-secondary disabled:text-muted-foreground inline-flex items-center gap-1.5"
+          >
+            {!nextOpen && <Lock className="w-3.5 h-3.5" aria-hidden />}
+            {nextLabel}
+          </button>
+        )}
+      </div>
+      {intro && !fill && <div className="font-body text-[15px] text-slate mt-2">{intro}</div>}
+      {fill ? <div className="mt-3 pb-3 flex-1 min-h-0 flex flex-col gap-3">{children}</div> : <div className="mt-6 space-y-5">{children}</div>}
     </div>
-    <div className={fill ? "journey-fill mx-auto max-w-xl px-5 pt-1 flex flex-col h-[calc(100dvh-64px-150px)] pb-[calc(84px+env(safe-area-inset-bottom))] lg:pb-0" : "mx-auto max-w-xl px-5 pt-5 pb-44 lg:pb-28"}>
-      {intro && !fill && <div className="font-body text-[15px] text-slate mb-5">{intro}</div>}
-      {fill ? <div className="mt-3 pb-3 flex-1 min-h-0 flex flex-col gap-3">{children}</div> : <div className="rise space-y-5">{children}</div>}
-    </div>
-    {!fill && <div className="fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] lg:bottom-0 z-30 bg-white/95 backdrop-blur shadow-[0_-8px_24px_rgba(16,40,48,0.06)]">
+    {!fill && <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] lg:bottom-0 z-30 bg-background/95 backdrop-blur border-t border-border">
       <div className="mx-auto max-w-xl px-5 py-3 flex gap-3">
-        <button type="button" onClick={onMap} className="flex-1 min-h-[52px] rounded-2xl border-[1.5px] border-[#D5DDDE] bg-white font-body font-bold text-[15px] text-ink hover:bg-secondary">
+        <button type="button" onClick={onMap} className="flex-1 min-h-[52px] rounded-2xl border border-border bg-card font-body font-bold text-[15px] text-ink hover:bg-secondary">
           Back to map
         </button>
         {primary ?? (onNext && (
@@ -238,7 +222,7 @@ export const StepPage = ({
             type="button"
             onClick={onNext}
             disabled={!nextOpen}
-            className="flex-1 min-h-[52px] rounded-2xl bg-ink font-body font-bold text-[15px] text-white hover:bg-ink-2 disabled:bg-secondary disabled:text-muted-foreground inline-flex items-center justify-center gap-2"
+            className="flex-1 min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink hover:brightness-105 disabled:bg-secondary disabled:text-muted-foreground inline-flex items-center justify-center gap-2"
           >
             {!nextOpen && <Lock className="w-4 h-4" aria-hidden />}
             {nextLabel}
@@ -389,10 +373,10 @@ export const ChatScreen = ({
       onKeyDown={onKeyDown}
       onFocus={onFocusIn}
       onBlur={onFocusOut}
-      className="group fixed inset-x-0 z-[70] flex flex-col bg-teal"
+      className="group fixed inset-x-0 z-[70] flex flex-col bg-ink"
       style={{ top: box.top, height: box.height, paddingTop: callBar ? "calc(44px + env(safe-area-inset-top))" : undefined }}
     >
-      <div className={`shrink-0 bg-teal text-white ${callBar ? "" : "pt-[env(safe-area-inset-top)]"}`}>
+      <div className={`shrink-0 bg-ink text-[#FAF6EE] ${callBar ? "" : "pt-[env(safe-area-inset-top)]"}`}>
         <div className={`mx-auto max-w-xl flex items-center gap-2 px-2 ${tight ? "h-11" : keyboard ? "h-12" : "h-16"}`}>
           <button type="button" data-chat-back onClick={onMap} aria-label="Back to map" className={`h-11 w-11 shrink-0 rounded-full flex items-center justify-center hover:bg-white/10 ${ring}`}>
             <ChevronLeft className="w-6 h-6" aria-hidden />
@@ -402,7 +386,7 @@ export const ChatScreen = ({
           </span>
           <div className="min-w-0 flex-1">
             <p className="font-body font-bold text-[16px] leading-tight truncate">{name}</p>
-            <p className={`${keyboard ? "hidden" : ""} font-body text-[11.5px] text-white/80 font-semibold tracking-wide truncate`}>
+            <p className={`${keyboard ? "hidden" : ""} font-body text-[11.5px] text-gold font-semibold tracking-wide truncate`}>
               STEP {index + 1}/{total} · CHAT
             </p>
           </div>
@@ -411,16 +395,16 @@ export const ChatScreen = ({
               type="button"
               onClick={() => toast({ title: "Calls open after payment", description: `Once EBAN confirms the payment you can call ${name} free from here. Until then, use the chat.` })}
               aria-label={`Call ${name}: opens after payment`}
-              className={`relative h-11 w-11 shrink-0 rounded-full border border-white/20 text-white/60 flex items-center justify-center ${ring}`}
+              className={`relative h-11 w-11 shrink-0 rounded-full border border-[#3A4150] text-[#8A8F9C] flex items-center justify-center ${ring}`}
             >
               <Phone className="w-5 h-5" aria-hidden />
-              <span aria-hidden className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-white/10 border border-white/20 flex items-center justify-center">
+              <span aria-hidden className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-[#1C222E] border border-[#3A4150] flex items-center justify-center">
                 <Lock className="w-3 h-3" />
               </span>
             </button>
           )}
           {onCall && (
-            <button type="button" onClick={onCall} aria-label={`Call ${name} free`} className={`h-11 w-11 shrink-0 rounded-full border border-white/20 text-gold flex items-center justify-center hover:bg-white/10 ${ring}`}>
+            <button type="button" onClick={onCall} aria-label={`Call ${name} free`} className={`h-11 w-11 shrink-0 rounded-full border border-[#3A4150] text-gold flex items-center justify-center hover:bg-white/10 ${ring}`}>
               <Phone className="w-5 h-5" aria-hidden />
             </button>
           )}
@@ -431,7 +415,7 @@ export const ChatScreen = ({
               disabled={!nextOpen}
               aria-describedby={!nextOpen && nextHint ? hintId : undefined}
               title={!nextOpen ? nextHint : undefined}
-              className={`h-11 shrink-0 pl-4 pr-2.5 rounded-full bg-gold text-ink font-body font-bold text-sm inline-flex items-center gap-0.5 disabled:bg-white/10 disabled:text-white/80 ${ring}`}
+              className={`h-11 shrink-0 pl-4 pr-2.5 rounded-full bg-gold text-ink font-body font-bold text-sm inline-flex items-center gap-0.5 disabled:bg-[#1C222E] disabled:text-[#D8D2C4] ${ring}`}
             >
               {!nextOpen && <Lock className="w-3.5 h-3.5 mr-1" aria-hidden />}
               Next
@@ -440,7 +424,7 @@ export const ChatScreen = ({
           )}
         </div>
         {!nextOpen && nextHint && !keyboard && (
-          <p id={hintId} className="mx-auto max-w-xl px-4 pb-1.5 -mt-1 text-right font-body text-[11.5px] text-white/80">
+          <p id={hintId} className="mx-auto max-w-xl px-4 pb-1.5 -mt-1 text-right font-body text-[11.5px] text-[#D8D2C4]">
             <Lock className="inline w-3 h-3 -mt-0.5 mr-1" aria-hidden />
             {nextHint}
           </p>
@@ -464,21 +448,21 @@ export const ChatScreen = ({
 
 /** Shown when the step you're on gets done: the next one has unlocked. */
 export const StepUnlocked = ({ title, nextTitle, onNext, onMap }: { title: string; nextTitle?: string; onNext?: () => void; onMap: () => void }) => (
-  <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[80] bg-ink text-white flex flex-col">
+  <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[80] bg-ink text-[#FAF6EE] flex flex-col">
     <div className="h-1.5" style={STRIPE} />
     <div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
-      <div className="w-24 h-24 rounded-full bg-gold flex items-center justify-center border-4 border-[#FFE3A3] journey-pop">
+      <div className="w-24 h-24 rounded-full bg-gold flex items-center justify-center border-4 border-[#F3D57A] journey-pop">
         <Check className="w-12 h-12 text-ink" strokeWidth={3} aria-hidden />
       </div>
       <h2 className="font-display text-3xl mt-6">{title}</h2>
       {nextTitle && (
-        <p className="font-body text-[15px] text-white/70 mt-3">
+        <p className="font-body text-[15px] text-[#B9B2A4] mt-3">
           Next up: <span className="text-gold font-semibold">{nextTitle}</span>
         </p>
       )}
     </div>
     <div className="mx-auto w-full max-w-xl px-5 pb-8 flex gap-3">
-      <button type="button" onClick={onMap} className="flex-1 min-h-[52px] rounded-2xl border border-white/20 font-body font-bold text-[15px]">
+      <button type="button" onClick={onMap} className="flex-1 min-h-[52px] rounded-2xl border border-[#3A4150] font-body font-bold text-[15px]">
         Back to map
       </button>
       {onNext && (
@@ -524,29 +508,29 @@ export const PriceSplit = ({
   const total = price != null ? Number(price) + fee + Number(handling || 0) : null;
   const { fmt } = useCurrency();
   return (
-    <div className="rounded-2xl bg-ink text-white p-5 font-body">
+    <div className="rounded-2xl bg-ink text-[#FAF6EE] p-5 font-body">
       <div className="flex justify-end mb-2">
         <CurrencySwitch dark />
       </div>
       <div className="flex justify-between text-sm py-1">
-        <span className="text-white/70">{view === "traveler" ? "You get" : `${travelerName ?? "The traveler"}'s price`}</span>
+        <span className="text-[#B9B2A4]">{view === "traveler" ? "You get" : `${travelerName ?? "The traveler"}'s price`}</span>
         <span className="font-semibold">{fmt(price)}</span>
       </div>
       <div className="flex justify-between text-sm py-1">
-        <span className="text-white/70">+ EBAN's fee <span className="text-xs">({feeNote})</span></span>
+        <span className="text-[#B9B2A4]">+ EBAN's fee <span className="text-xs">({feeNote})</span></span>
         <span className="font-semibold">{fmt(fee)}</span>
       </div>
       {handling ? (
         <div className="flex justify-between text-sm py-1">
-          <span className="text-white/70">+ EBAN handling</span>
+          <span className="text-[#B9B2A4]">+ EBAN handling</span>
           <span className="font-semibold">{fmt(handling)}</span>
         </div>
       ) : null}
-      <div className="border-t border-white/20 mt-2 pt-3 flex justify-between items-baseline">
+      <div className="border-t border-[#3A4150] mt-2 pt-3 flex justify-between items-baseline">
         <span className="font-semibold">{view === "traveler" ? `${senderName ?? "The sender"} pays` : "You pay"}</span>
         <span className="font-display text-3xl text-gold">{fmt(total)}</span>
       </div>
-      <UsdNote usd={total} className="text-white/70 text-right mt-1" />
+      <UsdNote usd={total} className="text-[#B9B2A4] text-right mt-1" />
     </div>
   );
 };
@@ -561,35 +545,35 @@ export const PayMethodCard = ({ total, price, fee, travelerName, reference, hand
   const Row = ({ label, value, big = false }: { label: string; value: string; big?: boolean }) => (
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <p className="text-xs text-white/70">{label}</p>
+        <p className="text-xs text-[#B9B2A4]">{label}</p>
         <p className={`${big ? "text-lg text-gold" : "text-base"} ${/\d/.test(value) ? "font-mono break-all" : "break-words"} font-bold mt-0.5`}>{value}</p>
       </div>
       <CopyButton value={value} label={label.toLowerCase()} />
     </div>
   );
   return (
-    <div className="rounded-3xl bg-ink text-white p-5 font-body space-y-4">
+    <div className="rounded-3xl bg-ink text-[#FAF6EE] p-5 font-body space-y-4">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-white/70">Send exactly</span>
+        <span className="text-sm text-[#B9B2A4]">Send exactly</span>
         <span className="font-display text-[34px] text-gold leading-none">{fmt(total)}</span>
       </div>
       <div className="flex items-center justify-between gap-3">
-        <UsdNote usd={total} className="text-white/70 min-w-0" />
+        <UsdNote usd={total} className="text-[#B9B2A4] min-w-0" />
         <CurrencySwitch dark className="shrink-0 ml-auto" />
       </div>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-white/70">
+        <p className="text-xs text-[#B9B2A4]">
           {travelerName ?? "The traveler"} {fmt(price)} + EBAN fee {fmt(fee)}{handling ? ` + handling ${fmt(handling)}` : ""}
         </p>
         <CopyButton value={amount} label="amount" />
       </div>
-      <div className="border-t border-white/20" />
+      <div className="border-t border-[#3A4150]" />
       {methods.length === 0 ? (
         <p className="text-sm text-[#F3B4AE]">EBAN's payment details haven't been added yet. Please message the EBAN team before sending anything.</p>
       ) : (
         <>
           {methods.length > 1 && (
-            <div role="tablist" aria-label="How you'll pay" className="flex gap-1 p-1 rounded-2xl bg-white/10">
+            <div role="tablist" aria-label="How you'll pay" className="flex gap-1 p-1 rounded-2xl bg-[#1C222E]">
               {methods.map((m, i) => (
                 <button
                   key={m.label}
@@ -597,16 +581,16 @@ export const PayMethodCard = ({ total, price, fee, travelerName, reference, hand
                   type="button"
                   aria-selected={i === pick}
                   onClick={() => setPick(i)}
-                  className={`flex-1 min-h-10 rounded-xl text-sm font-bold ${i === pick ? "bg-gold text-ink" : "text-white"}`}
+                  className={`flex-1 min-h-10 rounded-xl text-sm font-bold ${i === pick ? "bg-gold text-ink" : "text-[#FAF6EE]"}`}
                 >
                   {m.label.replace(/\s*\(.*\)$/, "")}
                 </button>
               ))}
             </div>
           )}
-          {methods.length === 1 && <p className="text-xs font-bold uppercase tracking-wider text-white/70">{method.label}</p>}
+          {methods.length === 1 && <p className="text-xs font-bold uppercase tracking-wider text-[#B9B2A4]">{method.label}</p>}
           <div className="space-y-3" role="tabpanel">
-            {methods.length > 1 && method.label.includes("(") && <p className="text-xs text-white/70">{method.label.match(/\((.*)\)/)?.[1]}</p>}
+            {methods.length > 1 && method.label.includes("(") && <p className="text-xs text-[#B9B2A4]">{method.label.match(/\((.*)\)/)?.[1]}</p>}
             {method.details.map((d) => {
               const { label, value } = detailParts(d);
               return <Row key={d} label={label || method.label} value={value} />;
@@ -614,9 +598,9 @@ export const PayMethodCard = ({ total, price, fee, travelerName, reference, hand
           </div>
         </>
       )}
-      <div className="border-t border-white/20" />
+      <div className="border-t border-[#3A4150]" />
       <Row label="Reference: put it in the payment note" value={reference} big />
-      <p className="text-xs text-white/70">
+      <p className="text-xs text-[#B9B2A4]">
         {isLocal
           ? `Rs at EBAN's rate (Rs ${rates.MUR} to $1). The price is ${usd(total)}.`
           : `If your app pays in another currency, send the equivalent of ${usd(total)}.`}

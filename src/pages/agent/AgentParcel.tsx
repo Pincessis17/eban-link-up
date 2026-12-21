@@ -32,9 +32,9 @@ const STAGE: Record<string, string> = {
   seal_problem: "SEAL PROBLEM",
 };
 
-const Light = ({ children }: { children: ReactNode }) => <div className="rounded-3xl bg-white text-ink p-4 space-y-3">{children}</div>;
+const Light = ({ children }: { children: ReactNode }) => <div className="rounded-3xl bg-[#FAF6EE] text-ink p-4 space-y-3">{children}</div>;
 const Label = ({ htmlFor, children }: { htmlFor: string; children: ReactNode }) => (
-  <label htmlFor={htmlFor} className="block font-body text-[13px] font-bold tracking-[.08em] text-slate mb-1">{children}</label>
+  <label htmlFor={htmlFor} className="block font-body text-[13px] font-bold tracking-[.08em] text-[#B9B2A4] mb-1">{children}</label>
 );
 
 const AgentParcel = () => {
@@ -89,7 +89,7 @@ const AgentParcel = () => {
   if (!req) {
     return (
       <AgentShell back={{ to: "/agent", label: "Jobs" }}>
-        <p className="font-body text-slate">Loading…</p>
+        <p className="font-body text-[#B9B2A4]">Loading…</p>
       </AgentShell>
     );
   }
@@ -107,10 +107,10 @@ const AgentParcel = () => {
 
   return (
     <AgentShell back={{ to: "/agent", label: "Jobs" }}>
-      <p className={`font-body text-[13px] font-bold tracking-[.12em] ${st === "seal_problem" || st === "refused" ? "text-[#F28B82]" : "text-brass-deep"}`}>{st ? STAGE[st] : "NOT PAID YET"}</p>
+      <p className={`font-body text-[13px] font-bold tracking-[.12em] ${st === "seal_problem" || st === "refused" ? "text-[#F28B82]" : "text-gold"}`}>{st ? STAGE[st] : "NOT PAID YET"}</p>
       <h1 className="font-display text-[34px] leading-tight mt-1 break-words">{req.item_type ?? "Parcel"} · {req.weight_kg} kg</h1>
-      {req.item_description && <p className="font-body text-[15px] text-slate mt-1">{req.item_description}</p>}
-      {check?.seal_number && <p className="font-body text-[15px] mt-2">Seal <strong className="text-brass-deep">{check.seal_number}</strong> · checked {when(check.checked_at)}</p>}
+      {req.item_description && <p className="font-body text-[15px] text-[#B9B2A4] mt-1">{req.item_description}</p>}
+      {check?.seal_number && <p className="font-body text-[15px] mt-2">Seal <strong className="text-gold">{check.seal_number}</strong> · checked {when(check.checked_at)}</p>}
 
       <div className="mt-6 space-y-4">
         {st === "awaiting_dropoff" && !refusing && (
@@ -122,7 +122,7 @@ const AgentParcel = () => {
             </div>
             <div className="flex gap-2" aria-label="Photos">
               {photos.map((k) => (
-                <span key={k} className={`flex-1 min-h-11 rounded-xl flex items-center justify-center gap-1 font-body text-[13px] font-bold ${kinds.includes(k) ? "bg-[#1F7A4D] text-white" : "bg-white shadow-[0_8px_24px_rgba(16,40,48,0.06)] text-slate"}`}>
+                <span key={k} className={`flex-1 min-h-11 rounded-xl flex items-center justify-center gap-1 font-body text-[13px] font-bold ${kinds.includes(k) ? "bg-[#1F7A4D] text-white" : "bg-white/5 text-[#B9B2A4]"}`}>
                   {kinds.includes(k) && <Check className="w-4 h-4" aria-hidden />} {photoInfo[k][0].split(".")[0]}
                 </span>
               ))}
@@ -137,7 +137,7 @@ const AgentParcel = () => {
               <input id="c-weight" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^\d.]/g, ""))} className={agentInput} placeholder={`Booked ${req.weight_kg}`} />
               {weight && tooHeavy && <p className="font-body text-sm text-[#F28B82] mt-1">Heavier than booked. Refuse it, or ask the sender to rebook.</p>}
             </div>
-            <label className="flex items-center gap-3 min-h-[52px] rounded-2xl bg-white shadow-[0_8px_24px_rgba(16,40,48,0.06)] border border-line px-4 cursor-pointer">
+            <label className="flex items-center gap-3 min-h-[52px] rounded-2xl bg-white/5 border border-white/15 px-4 cursor-pointer">
               <input type="checkbox" checked={match} onChange={(e) => setMatch(e.target.checked)} className="w-6 h-6 accent-[#1F7A4D]" />
               <span className="font-body text-[15px] font-semibold">Contents match the booking</span>
             </label>
@@ -163,7 +163,7 @@ const AgentParcel = () => {
               <Label htmlFor="c-reason">WHY? THE SENDER SEES THIS</Label>
               <textarea id="c-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={`${agentInput} py-3`} placeholder="For example: contains medicine without a prescription" />
             </div>
-            <p className="font-body text-sm text-slate">The booking is cancelled and EBAN refunds the sender.</p>
+            <p className="font-body text-sm text-[#B9B2A4]">The booking is cancelled and EBAN refunds the sender.</p>
             <button type="button" className="w-full min-h-[56px] rounded-2xl bg-[#B3261E] text-white font-body font-bold disabled:opacity-50" disabled={busy || reason.trim().length < 3}
               onClick={async () => { await run("agent_refuse", { p_request: req.id, p_reason: reason }, "Refused. Refund the sender."); setRefusing(false); }}>
               Refuse and refund
@@ -178,12 +178,12 @@ const AgentParcel = () => {
               <Label htmlFor="t-code">TRAVELER'S COLLECTION CODE</Label>
               <input id="t-code" inputMode="numeric" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className={`${agentInput} text-2xl tracking-[.3em] font-display`} placeholder="····" />
             </div>
-            <p className="font-body text-sm text-slate">Check their ID matches their EBAN profile, then hand over the sealed parcel.</p>
+            <p className="font-body text-sm text-[#B9B2A4]">Check their ID matches their EBAN profile, then hand over the sealed parcel.</p>
             <button type="button" className={agentBtnGold} disabled={busy || code.length !== 4} onClick={() => run("agent_hand_to_traveler", { p_request: req.id, p_code: code }, "Handed to the traveler")}>
               Hand it over
             </button>
             <Link to={`/slip/${req.id}`} className={`${agentBtnLine} inline-flex items-center justify-center gap-2`}><Printer className="w-5 h-5" aria-hidden /> Parcel slip</Link>
-            <button type="button" className="w-full min-h-11 font-body text-sm text-slate underline" onClick={() => setRefusing(true)}>Refuse it instead</button>
+            <button type="button" className="w-full min-h-11 font-body text-sm text-[#B9B2A4] underline" onClick={() => setRefusing(true)}>Refuse it instead</button>
           </>
         )}
 
@@ -201,10 +201,10 @@ const AgentParcel = () => {
               <input id="a-weight" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^\d.]/g, ""))} className={agentInput} placeholder={`Checked ${check?.weight_kg ?? req.weight_kg}`} />
             </div>
             <fieldset>
-              <legend className="font-body text-[13px] font-bold tracking-[.08em] text-slate mb-1">IS SEAL {check?.seal_number} INTACT?</legend>
+              <legend className="font-body text-[13px] font-bold tracking-[.08em] text-[#B9B2A4] mb-1">IS SEAL {check?.seal_number} INTACT?</legend>
               <div className="flex gap-2">
-                <button type="button" aria-pressed={sealOk === true} onClick={() => setSealOk(true)} className={`flex-1 min-h-[52px] rounded-2xl font-body font-bold ${sealOk === true ? "bg-[#1F7A4D] text-white" : "bg-white shadow-[0_8px_24px_rgba(16,40,48,0.06)] border border-line"}`}>Yes</button>
-                <button type="button" aria-pressed={sealOk === false} onClick={() => setSealOk(false)} className={`flex-1 min-h-[52px] rounded-2xl font-body font-bold ${sealOk === false ? "bg-[#B3261E] text-white" : "bg-white shadow-[0_8px_24px_rgba(16,40,48,0.06)] border border-line"}`}>No, broken</button>
+                <button type="button" aria-pressed={sealOk === true} onClick={() => setSealOk(true)} className={`flex-1 min-h-[52px] rounded-2xl font-body font-bold ${sealOk === true ? "bg-[#1F7A4D] text-white" : "bg-white/5 border border-white/15"}`}>Yes</button>
+                <button type="button" aria-pressed={sealOk === false} onClick={() => setSealOk(false)} className={`flex-1 min-h-[52px] rounded-2xl font-body font-bold ${sealOk === false ? "bg-[#B3261E] text-white" : "bg-white/5 border border-white/15"}`}>No, broken</button>
               </div>
             </fieldset>
             <button
@@ -247,7 +247,7 @@ const AgentParcel = () => {
         {st === "refused" && <p className="font-body text-[15px]">Refused: {check?.refused_reason}</p>}
         {st === "seal_problem" && <p className="font-body text-[15px]">Keep the parcel. EBAN admins are looking into it in Disputes.</p>}
 
-        <div className="rounded-3xl bg-white text-ink overflow-hidden">
+        <div className="rounded-3xl bg-[#FAF6EE] text-ink overflow-hidden">
           <EvidenceGallery requestId={req.id} refreshKey={kinds.join(",")} />
         </div>
       </div>

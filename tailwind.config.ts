@@ -14,8 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ['Fraunces', 'Georgia', 'serif'],
-        body: ['Montserrat', 'system-ui', 'sans-serif'],
+        display: ['Young Serif', 'Georgia', 'serif'],
+        body: ['Hanken Grotesk', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -69,7 +69,6 @@ export default {
         brass: { DEFAULT: "hsl(var(--brass))", deep: "hsl(var(--brass-deep))" },
         clay: "hsl(var(--clay))",
         kente: "hsl(var(--kente))",
-        teal: { DEFAULT: "hsl(var(--teal))", deep: "hsl(var(--teal-deep))" },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",

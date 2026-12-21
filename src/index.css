@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Montserrat:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Young+Serif&family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -10,19 +10,17 @@
 @layer base {
   :root {
     /* Raw palette */
-    --paper: 180 12% 96%;       /* #F3F6F6 page */
-    --paper2: 200 11% 94%;      /* #EEF1F2 subtle fill */
-    --ink: 213 13% 14%;         /* #1F2328 primary text, dark buttons */
-    --ink2: 210 13% 19%;        /* #2A3036 dark surface */
-    --slate: 214 8% 40%;        /* #5E6670 secondary text */
-    --line: 197 14% 90%;        /* #E3E8EA hairline */
-    --brass: 40 91% 56%;        /* #F5B229 EBAN gold */
-    --brass-deep: 39 100% 27%;  /* #8A5A00 gold text on white */
-    --forest: 145 61% 30%;      /* #1E7A46 trust, success */
+    --paper: 40 60% 96%;        /* #FBF7EF page */
+    --paper2: 40 47% 93%;       /* #F5EFE3 subtle fill */
+    --ink: 217 35% 7%;          /* #0C1119 primary text */
+    --ink2: 218 30% 15%;        /* #1A2230 dark surface */
+    --slate: 218 9% 41%;        /* #5F6672 secondary text */
+    --line: 41 32% 85%;         /* #E4DCCB hairline */
+    --brass: 43 70% 51%;        /* #D9A62A action fill */
+    --brass-deep: 38 71% 32%;   /* #8B6118 links / label text */
+    --forest: 153 49% 24%;      /* #1F5B40 trust, success */
     --clay: 16 71% 41%;         /* #B4471F attention */
     --kente: 6 61% 40%;         /* #A33327 destructive */
-    --teal: 186 82% 24%;        /* #0B6670 EBAN teal headers */
-    --teal-deep: 186 85% 18%;   /* #074B53 */
 
     /* shadcn roles */
     --background: var(--paper);
@@ -44,7 +42,7 @@
     --border: var(--line);
     --input: var(--line);
     --ring: var(--brass);
-    --radius: 0.875rem;
+    --radius: 0.625rem;
 
     /* Legacy names used across the app, mapped onto the new palette */
     --gold: var(--brass);
@@ -56,12 +54,12 @@
     --earth: var(--ink2);
     --kente-red: var(--kente);
 
-    --font-display: 'Fraunces', Georgia, serif;
-    --font-body: 'Montserrat', system-ui, sans-serif;
+    --font-display: 'Young Serif', Georgia, serif;
+    --font-body: 'Hanken Grotesk', sans-serif;
 
     /* No shadow unless it floats */
-    --shadow-card: 0 8px 24px rgba(16, 40, 48, 0.06);
-    --shadow-elevated: 0 16px 40px rgba(16, 40, 48, 0.10);
+    --shadow-card: 0 0 0 0 transparent;
+    --shadow-elevated: 0 18px 40px -16px rgba(12, 17, 25, 0.22);
     --shadow-gold-glow: 0 0 0 0 transparent;
 
     --sidebar-background: var(--ink);
@@ -112,18 +110,8 @@
 
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
-    font-weight: 700;
+    font-weight: 400;
     letter-spacing: -0.01em;
-  }
-  /* Smaller headings read better in the sans font, like the mockups. */
-  h3, h4, h5, h6 { font-family: var(--font-body); }
-
-  /* Taps feel physical: buttons and links press in slightly. */
-  button, a { transition: transform .16s cubic-bezier(.2,.8,.2,1), background-color .16s, color .16s, box-shadow .16s; }
-  button:active:not(:disabled), a:active { transform: scale(.97); }
-  @media (prefers-reduced-motion: reduce) {
-    button, a { transition: none; }
-    button:active:not(:disabled), a:active { transform: none; }
   }
 }
 
@@ -137,28 +125,6 @@
       repeating-linear-gradient(90deg, #1F5B40 0 18px, #A33327 18px 28px, #D9A62A 28px 50px, #0C1119 50px 66px, #D9A62A 66px 76px, #A33327 76px 96px) bottom / 100% 3px no-repeat;
   }
   .kente-band { height: 8px; background-size: 100% 4px, 100% 4px; }
-  /* Kente is switched off in the teal redesign for now. Remove these two lines to bring it back. */
-  .kente-band, .kente-rail { display: none; }
-
-  /* Teal header texture: soft dots and two faint rings, as in the mockups. */
-  .eban-dots {
-    background-image: radial-gradient(rgba(255,255,255,.22) 1.3px, transparent 1.7px);
-    background-size: 9px 9px;
-    -webkit-mask-image: radial-gradient(ellipse 70% 80% at 65% 35%, #000 35%, transparent 78%);
-    mask-image: radial-gradient(ellipse 70% 80% at 65% 35%, #000 35%, transparent 78%);
-  }
-  .eban-rings::before, .eban-rings::after {
-    content: ''; position: absolute; border-radius: 9999px; pointer-events: none;
-    border: 1.5px solid rgba(255,255,255,.09);
-  }
-  .eban-rings::before { right: -120px; top: -160px; width: 420px; height: 420px; }
-  .eban-rings::after { right: -60px; top: -100px; width: 300px; height: 300px; }
-
-  /* Cards slide up gently when a page opens. */
-  .rise { animation: eban-rise .55s cubic-bezier(.2,.8,.2,1) both; }
-  .rise-2 { animation: eban-rise .55s .08s cubic-bezier(.2,.8,.2,1) both; }
-  .rise-3 { animation: eban-rise .55s .16s cubic-bezier(.2,.8,.2,1) both; }
-  @media (prefers-reduced-motion: reduce) { .rise, .rise-2, .rise-3 { animation: none; } }
 
   /* Tile built from the Akan "Eban" (fence, safety, home) symbol. */
   .eban-weave {
@@ -232,10 +198,6 @@
   }
 }
 
-@keyframes eban-rise {
-  from { opacity: 0; transform: translateY(14px); }
-}
-
 @keyframes pulse-ring {
   0% { transform: scale(0.95); opacity: 0.8; }
   50% { transform: scale(1.1); opacity: 0.3; }
@@ -258,11 +220,11 @@
 
 /* Room for the phone tab bar so it never covers the end of a page. */
 @media (max-width: 1023px) {
-  body.has-tabbar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 
 /* In-app call shrunk to the green bar at the top: keep the page header visible below it. */
 body.has-callbar { padding-top: calc(44px + env(safe-area-inset-top)); }
 /* Mobile bottom tab bar height, used to lift things that sit at the bottom of the screen. */
-@media (max-width:1023px){ body.has-tabbar{ --tabbar-h: 84px; } }
+@media (max-width:1023px){ body.has-tabbar{ --tabbar-h: 64px; } }
 body.has-callbar header.sticky { top: calc(44px + env(safe-area-inset-top)); }

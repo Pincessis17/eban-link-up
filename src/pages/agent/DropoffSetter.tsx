@@ -60,17 +60,17 @@ export const DropoffSetter = ({
   };
 
   return (
-    <div className="rounded-2xl bg-white shadow-[0_8px_24px_rgba(16,40,48,0.06)] border border-line p-4 font-body">
-      <p className="text-[13px] text-slate">
-        Suits them: <strong className="text-ink">{slot ?? "No time picked"}</strong>
+    <div className="rounded-2xl bg-white/5 border border-white/10 p-4 font-body">
+      <p className="text-[13px] text-[#B9B2A4]">
+        Suits them: <strong className="text-[#FAF6EE]">{slot ?? "No time picked"}</strong>
       </p>
       {!open ? (
         dropoffAt ? (
           <div className="mt-2 flex items-center justify-between gap-3">
-            <p className="min-w-0 flex items-center gap-2 text-[15px] font-bold text-brass-deep">
+            <p className="min-w-0 flex items-center gap-2 text-[15px] font-bold text-gold">
               <CalendarClock className="w-5 h-5 shrink-0" aria-hidden /> {dropoffWhen(dropoffAt)}
             </p>
-            <button type="button" onClick={start} className="shrink-0 inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl border border-line text-sm font-bold">
+            <button type="button" onClick={start} className="shrink-0 inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl border border-white/20 text-sm font-bold">
               <Pencil className="w-4 h-4" aria-hidden /> Change
             </button>
           </div>
@@ -83,16 +83,16 @@ export const DropoffSetter = ({
         <form onSubmit={save} className="mt-3 space-y-3">
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <div className="min-w-0">
-              <label htmlFor={`${idPrefix}-date`} className="block text-[13px] font-bold tracking-[.08em] text-slate mb-1">DATE</label>
+              <label htmlFor={`${idPrefix}-date`} className="block text-[13px] font-bold tracking-[.08em] text-[#B9B2A4] mb-1">DATE</label>
               <input id={`${idPrefix}-date`} type="date" min={today} required value={date} onChange={(e) => setDate(e.target.value)} className={`${agentInput} px-3 [color-scheme:dark]`} />
             </div>
             <div className="min-w-0">
-              <label htmlFor={`${idPrefix}-time`} className="block text-[13px] font-bold tracking-[.08em] text-slate mb-1">TIME</label>
+              <label htmlFor={`${idPrefix}-time`} className="block text-[13px] font-bold tracking-[.08em] text-[#B9B2A4] mb-1">TIME</label>
               <input id={`${idPrefix}-time`} type="time" step={900} required value={time} onChange={(e) => setTime(e.target.value)} className={`${agentInput} px-3 [color-scheme:dark]`} />
             </div>
           </div>
           <div>
-            <label htmlFor={`${idPrefix}-note`} className="block text-[13px] font-bold tracking-[.08em] text-slate mb-1">NOTE (OPTIONAL)</label>
+            <label htmlFor={`${idPrefix}-note`} className="block text-[13px] font-bold tracking-[.08em] text-[#B9B2A4] mb-1">NOTE (OPTIONAL)</label>
             <input id={`${idPrefix}-note`} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} className={agentInput} placeholder="e.g. Ring the gate bell" />
           </div>
           <button type="submit" disabled={saving || !date || !time} className={agentBtnGold}>{saving ? "Saving…" : "Save"}</button>

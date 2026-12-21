@@ -36,8 +36,8 @@ export const EbanLogo = ({ to = HOME_PAGE, sub, dark = false }: { to?: string; s
   <Link to={to} onClick={toTop} className="flex items-center gap-2.5 shrink-0" aria-label="EBAN homepage">
     <img src={ebanSymbol} alt="" className="w-9 h-9 object-contain scale-125" />
     <span className="leading-none">
-      <span className={`block font-display text-[19px] font-bold tracking-[0.04em] ${dark ? "text-white" : "text-ink"}`}>EBAN</span>
-      {sub && <span className={`block mt-1 text-[9px] font-body font-bold uppercase tracking-[0.18em] ${dark ? "text-brass" : "text-brass-deep"}`}>{sub}</span>}
+      <span className={`block font-display text-[19px] tracking-[0.04em] ${dark ? "text-paper" : "text-ink"}`}>EBAN</span>
+      {sub && <span className="block mt-1 text-[9px] font-body font-semibold uppercase tracking-[0.18em] text-brass-deep">{sub}</span>}
     </span>
   </Link>
 );
@@ -54,7 +54,7 @@ export const AppNav = ({ home, sub, items }: { home: string; sub: string; items:
       key={i.to}
       to={i.to}
       className={`whitespace-nowrap px-1 py-2 text-[13px] font-body transition-colors ${
-        active(i) ? "text-white font-bold" : "text-white/75 hover:text-white"
+        active(i) ? "text-ink font-semibold" : "text-slate hover:text-ink"
       }`}
       aria-current={active(i) ? "page" : undefined}
     >
@@ -65,23 +65,22 @@ export const AppNav = ({ home, sub, items }: { home: string; sub: string; items:
   return (
     <>
       <AdminViewSwitcher />
-      <header className="sticky top-0 z-40 bg-teal text-white">
-        <div aria-hidden className="eban-dots pointer-events-none absolute inset-0" />
-        <div className="container relative mx-auto flex h-16 items-center justify-between gap-4">
-          <EbanLogo sub={sub} dark />
+      <header className="sticky top-0 z-40 bg-paper/95 backdrop-blur">
+        <div className="container mx-auto flex h-16 items-center justify-between gap-4">
+          <EbanLogo sub={sub} />
           <nav className="hidden lg:flex items-center gap-6" aria-label="Main">{items.map(link)}</nav>
           <div className="flex items-center gap-2 sm:gap-3">
-            <ModeSwitcher dark />
-            <NotificationBell dark />
+            <ModeSwitcher />
+            <NotificationBell />
             <Link
               to="/profile"
               title="Your profile"
               aria-label="Your profile"
-              className="relative after:absolute after:-inset-1.5 after:content-[''] w-9 h-9 rounded-full bg-brass border-2 border-white/45 flex items-center justify-center text-[12px] font-body font-extrabold text-ink hover:border-white transition-colors"
+              className="relative after:absolute after:-inset-1.5 after:content-[''] w-8 h-8 rounded-full bg-paper-2 border border-line flex items-center justify-center text-[11px] font-body font-bold text-brass-deep hover:border-brass transition-colors"
             >
               {initials(profile?.full_name, user?.email)}
             </Link>
-            <button onClick={signOut} title="Sign out" className="hidden lg:inline-flex p-3 text-white/75 hover:text-white transition-colors" aria-label="Sign out">
+            <button onClick={signOut} title="Sign out" className="hidden lg:inline-flex p-3 text-slate hover:text-kente transition-colors" aria-label="Sign out">
               <LogOut className="w-4 h-4" />
             </button>
           </div>
@@ -101,10 +100,10 @@ const TabBar = ({ items, active }: { items: NavItem[]; active: (i: NavItem) => b
   }, []);
   return (
     <nav
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 rounded-t-3xl bg-white shadow-[0_-6px_24px_rgba(16,40,48,0.08)] pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-line bg-paper/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
       aria-label="Main"
     >
-      <ul className="grid px-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((i) => {
           const on = active(i);
           const Icon = i.icon;
@@ -113,16 +112,16 @@ const TabBar = ({ items, active }: { items: NavItem[]; active: (i: NavItem) => b
               <Link
                 to={i.to}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-[72px] flex-col items-center justify-center gap-1 px-1 pb-1 font-body text-[11px] leading-none ${
-                  on ? "text-brass-deep font-extrabold" : i.primary ? "text-ink font-bold" : "text-slate font-semibold"
+                className={`flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 font-body text-[11px] leading-none ${
+                  on ? "text-ink font-semibold" : "text-slate"
                 }`}
               >
                 {i.primary ? (
-                  <span className="-mt-8 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-brass text-ink shadow-[0_10px_24px_rgba(245,178,41,0.45)] ring-[5px] ring-white">
-                    {Icon && <Icon className="h-6 w-6" strokeWidth={2.6} aria-hidden />}
+                  <span className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-brass text-ink shadow-[0_8px_20px_-6px_rgba(139,97,24,0.6)] ring-4 ring-paper">
+                    {Icon && <Icon className="h-5 w-5" aria-hidden />}
                   </span>
                 ) : (
-                  Icon && <Icon className={`h-[22px] w-[22px] ${on ? "text-brass-deep" : ""}`} strokeWidth={on ? 2.4 : 2} aria-hidden />
+                  Icon && <Icon className={`h-5 w-5 ${on ? "text-brass-deep" : ""}`} aria-hidden />
                 )}
                 <span className="truncate max-w-full">{i.short ?? i.label}</span>
               </Link>

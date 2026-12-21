@@ -173,7 +173,7 @@ export const NotificationBell = ({ dark = false }: { dark?: boolean }) => {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
-          className={`relative p-2 rounded-full transition-colors after:absolute after:-inset-[5px] after:content-[''] ${dark ? "text-white/85 hover:text-white hover:bg-white/10" : "text-slate hover:text-ink"}`}
+          className={`relative p-2 rounded-full transition-colors after:absolute after:-inset-[5px] after:content-[''] ${dark ? "text-paper/70 hover:text-paper hover:bg-white/5" : "text-slate hover:text-ink"}`}
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
           title="Notifications"
         >
