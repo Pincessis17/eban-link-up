@@ -32,7 +32,7 @@ import { quote, usePricing } from "@/lib/pricing";
 import { SENDER_DELETABLE, IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { SenderHandoverCard } from "@/components/HandoverCard";
-import { useParcelCheck, SenderDropoff, CheckedReport, CollectionInfo, CheckedBadge } from "@/components/ParcelCheck";
+import { useParcelCheck, SenderDropoff, CheckedReport, CollectionInfo, CheckedBadge, dropoffWhen } from "@/components/ParcelCheck";
 import { VerificationNudge } from "@/components/VerificationNudge";
 import { useVerification } from "@/hooks/useVerification";
 import { useCurrency } from "@/lib/currency";
@@ -293,7 +293,7 @@ const SenderRequestDetail = () => {
     { key: "agree", title: `Agree with ${TName}`, sub: `Price: ${fmt(total)}`, done: !!payment || PAID_PLUS.includes(s), soft: true, icon: MessageCircle },
     { key: "pay", title: "Pay for your parcel", sub: payment?.status === "pending" ? "EBAN is checking it" : "EBAN holds the money", done: PAID_PLUS.includes(s), icon: Wallet },
     { key: "handover", title: "Hand over the parcel", sub: "Meet where you agreed", done: COLLECTED.includes(s), icon: PackageCheck },
-    { key: "dropoff", title: "Drop off at EBAN", sub: check?.dropoff_slot ?? "Bring it open", done: DROPPED.includes(s), icon: Store },
+    { key: "dropoff", title: "Drop off at EBAN", sub: check?.dropoff_at ? dropoffWhen(check.dropoff_at) : "EBAN sets the time", done: DROPPED.includes(s), icon: Store },
     { key: "checked", title: "EBAN checked it", sub: check?.seal_number ? `Seal ${check.seal_number}` : "Photos, weight, seal", done: COLLECTED.includes(s), icon: ShieldCheck },
     { key: "flight", title: "In flight", sub: checkedMode ? "Sealed, with your traveler" : "Follow it to the door", done: DELIVERED.includes(s), icon: Plane },
     { key: "arrived", title: "It arrived", sub: "Confirm and you're done", done: s === "completed", icon: Gift, finish: true },

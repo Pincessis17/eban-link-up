@@ -11,6 +11,7 @@ import { type ParcelCheck, when } from "@/components/ParcelCheck";
 import { useAuth } from "@/hooks/useAuth";
 import { AgentShell, agentInput, agentBtnGold, agentBtnGreen, agentBtnLine } from "./AgentShell";
 import { CodeLockPanel } from "./CodeLockPanel";
+import { DropoffSetter } from "./DropoffSetter";
 
 interface Req {
   id: string;
@@ -114,6 +115,7 @@ const AgentParcel = () => {
       <div className="mt-6 space-y-4">
         {st === "awaiting_dropoff" && !refusing && (
           <>
+            <DropoffSetter requestId={req.id} dropoffAt={check?.dropoff_at} dropoffNote={check?.dropoff_note} slot={check?.dropoff_slot} onSaved={load} />
             <div>
               <Label htmlFor="c-code">SENDER'S DROP-OFF CODE</Label>
               <input id="c-code" inputMode="numeric" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className={`${agentInput} text-2xl tracking-[.3em] font-display`} placeholder="····" />

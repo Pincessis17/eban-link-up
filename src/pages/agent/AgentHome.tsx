@@ -7,6 +7,8 @@ import { toast } from "@/hooks/use-toast";
 import { errMsg, formatDate } from "@/lib/marketplace";
 import { Photo } from "@/components/Photo";
 import { AgentShell, agentInput, agentBtnGold, agentBtnLine, useIsAgent } from "./AgentShell";
+import { DropoffSetter } from "./DropoffSetter";
+import { dropoffWhen } from "@/components/ParcelCheck";
 
 interface Job {
   request_id: string;
@@ -23,11 +25,12 @@ interface Job {
   seal_number: string | null;
   code_locked?: boolean | null;
   dropoff_at?: string | null;
+  dropoff_note?: string | null;
 }
 
 const GROUPS: { key: string; title: string; hint: (j: Job) => string }[] = [
   { key: "seal_problem", title: "Seal problems", hint: () => "Look into it now" },
-  { key: "awaiting_dropoff", title: "Drop-offs to check", hint: (j) => `${j.sender_name ?? "Sender"} · ${j.dropoff_slot ?? "No time picked"}` },
+  { key: "awaiting_dropoff", title: "Drop-offs to check", hint: (j) => `${j.sender_name ?? "Sender"} · ${j.dropoff_at ? dropoffWhen(j.dropoff_at) : "Time not set"}` },
   { key: "checked", title: "Hand to travelers", hint: (j) => `${j.traveler_name ?? "Traveler"} flies ${formatDate(j.departure_date)}` },
   { key: "with_traveler", title: "Flying in", hint: (j) => `${j.traveler_name ?? "Traveler"} · seal ${j.seal_number ?? "?"}` },
   { key: "at_arrivals", title: "Waiting for collection", hint: () => "Recipient brings the 4-digit code" },
@@ -96,6 +99,8 @@ const AgentHome = () => {
       ) : (
         GROUPS.map((g) => {
           const list = jobs.filter((j) => j.check_status === g.key);
+          // Booked drop-offs first, soonest first.
+          if (g.key === "awaiting_dropoff") list.sort((a, b) => (a.dropoff_at ?? "~").localeCompare(b.dropoff_at ?? "~"));
           if (!list.length) return null;
           return (
             <section key={g.key} className="mt-8">
@@ -117,6 +122,18 @@ const AgentHome = () => {
                       </div>
                       <ChevronRight className="w-5 h-5 text-gold shrink-0" aria-hidden />
                     </Link>
+                    {g.key === "awaiting_dropoff" && (
+                      <div className="mt-1.5">
+                        <DropoffSetter
+                          requestId={j.request_id}
+                          dropoffAt={j.dropoff_at}
+                          dropoffNote={j.dropoff_note}
+                          slot={j.dropoff_slot}
+                          onSaved={load}
+                          idPrefix={`do-${j.request_id}`}
+                        />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

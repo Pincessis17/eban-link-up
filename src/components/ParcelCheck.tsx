@@ -60,6 +60,15 @@ export const NOT_ALLOWED = "No cash, gold, medicines without a prescription, bat
 export const when = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 
+/** "Tue 23 Dec · 10:00", in Accra time (where drop-offs happen). */
+export const dropoffWhen = (iso?: string | null) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Accra" }).replace(",", "");
+  const t = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Accra" });
+  return `${day} · ${t}`;
+};
+
 /** The parcel's check, as this person may see it. null while loading or before the parcel is paid. */
 export function useParcelCheck(requestId: string | undefined, on: boolean, refreshKey?: unknown) {
   const [check, setCheck] = useState<ParcelCheck | null>(null);
@@ -123,6 +132,51 @@ export const SenderDropoff = ({ requestId, check, onChange }: { requestId: strin
       </div>
     );
   }
+  const slots = (
+    <div className="flex flex-wrap gap-2 mt-1.5">
+      {(pts.dropoff.slots ?? []).map((slot) => {
+        const on = check?.dropoff_slot === slot;
+        return (
+          <button
+            key={slot}
+            type="button"
+            aria-pressed={on}
+            disabled={!!saving || check?.status !== "awaiting_dropoff"}
+            onClick={() => pick(slot)}
+            className={`min-h-11 px-3.5 rounded-xl border font-body text-sm font-semibold ${on ? "bg-ink text-[#FAF6EE] border-ink" : "bg-card text-ink border-border hover:bg-secondary"} disabled:opacity-60`}
+          >
+            {saving === slot ? "Saving…" : slot}
+          </button>
+        );
+      })}
+    </div>
+  );
+  if (check?.dropoff_at) {
+    return (
+      <>
+        <section aria-label="Your drop-off" className="rounded-3xl bg-ink text-[#FAF6EE] p-5">
+          <p className="font-body text-[12px] font-bold tracking-[.12em] text-gold">DROP IT OFF</p>
+          <p className="font-display text-[34px] leading-tight mt-2">{dropoffWhen(check.dropoff_at)}</p>
+          <p className="font-body text-[15px] mt-2 flex items-start gap-2">
+            <MapPin className="w-5 h-5 text-gold shrink-0 mt-0.5" aria-hidden />
+            <span className="min-w-0 break-words"><strong>{pts.dropoff.name}</strong>{pts.dropoff.address ? <><br /><span className="text-[#B9B2A4]">{pts.dropoff.address}</span></> : null}</span>
+          </p>
+          {check.dropoff_note && <p className="font-body text-sm text-[#B9B2A4] mt-2">{check.dropoff_note}</p>}
+          <div className="mt-4 pt-4 border-t border-white/10">
+            <p className="font-body text-[12px] font-bold tracking-[.12em] text-gold">YOUR DROP-OFF CODE</p>
+            <p className="font-display text-[52px] leading-none tracking-[.18em] mt-2 tabular-nums" aria-label={check.dropoff_code ? check.dropoff_code.split("").join(" ") : "Not ready yet"}>
+              {check.dropoff_code ?? "····"}
+            </p>
+            <p className="font-body text-sm text-[#B9B2A4] mt-2">Show this at the EBAN point.</p>
+          </div>
+        </section>
+        <p className="font-body text-sm text-muted-foreground">
+          <strong className="text-ink">Leave it open.</strong> EBAN checks it, then seals it. {NOT_ALLOWED}
+        </p>
+        <p className="font-body text-sm text-muted-foreground">Can't make it? Message EBAN and we'll move it.</p>
+      </>
+    );
+  }
   return (
     <>
       <Photo name="sealed-parcel-scale" className="aspect-[16/7]" />
@@ -133,24 +187,9 @@ export const SenderDropoff = ({ requestId, check, onChange }: { requestId: strin
           <br />
           {pts.dropoff.address}
         </Row>
-        <Row icon={Clock} label="PICK A TIME">
-          <div className="flex flex-wrap gap-2 mt-1.5">
-            {(pts.dropoff.slots ?? []).map((slot) => {
-              const on = check?.dropoff_slot === slot;
-              return (
-                <button
-                  key={slot}
-                  type="button"
-                  aria-pressed={on}
-                  disabled={!!saving || check?.status !== "awaiting_dropoff"}
-                  onClick={() => pick(slot)}
-                  className={`min-h-11 px-3.5 rounded-xl border font-body text-sm font-semibold ${on ? "bg-ink text-[#FAF6EE] border-ink" : "bg-card text-ink border-border hover:bg-secondary"} disabled:opacity-60`}
-                >
-                  {saving === slot ? "Saving…" : slot}
-                </button>
-              );
-            })}
-          </div>
+        <Row icon={Clock} label="TIMES THAT SUIT YOU">
+          <p className="text-[15px]">EBAN will set your drop-off time. Pick times that suit you:</p>
+          {slots}
         </Row>
       </div>
       <p className="font-body text-sm text-muted-foreground">
