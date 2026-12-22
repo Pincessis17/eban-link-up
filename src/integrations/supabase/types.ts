@@ -902,6 +902,9 @@ export type Database = {
           traveller_deliveries: number
           traveller_verified: boolean
           is_mine: boolean
+          eban_checked_only: boolean
+          capacity_kg: number
+          traveller_last_initial: string | null
         }[]
       }
       browse_open_requests: {

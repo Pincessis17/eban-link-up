@@ -1,307 +1,331 @@
-import { useEffect, useMemo, useState } from "react";
-import { EmptyIllustration } from "@/components/EmptyIllustration";
-import { Photo } from "@/components/Photo";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Calendar, Weight, ShieldCheck, ShieldAlert, Star, Search, PackageCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, Calendar, Check, Minus, Plane, Plus, ShieldCheck, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { toast } from "@/hooks/use-toast";
 import { SenderNav } from "@/components/SenderNav";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { errMsg, formatDate, money } from "@/lib/marketplace";
-import { quote as priceQuote, usePricing, type HandoverMode } from "@/lib/pricing";
+import { EmptyIllustration } from "@/components/EmptyIllustration";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { errMsg } from "@/lib/marketplace";
+import { quote as priceQuote, usePricing } from "@/lib/pricing";
+import { formatMoney, useCurrency } from "@/lib/currency";
 import { useLiveTick } from "@/lib/liveRefresh";
+import { useVerification } from "@/hooks/useVerification";
 
-type OpenTrip = Database["public"]["Functions"]["browse_open_trips"]["Returns"][number] & { eban_checked_only?: boolean };
+type OpenTrip = Database["public"]["Functions"]["browse_open_trips"]["Returns"][number];
+type Who = "me" | "other";
 
-const ITEM_TYPES = ["Documents", "Clothing", "Gifts", "Food (packaged)", "Electronics", "Cosmetics", "Other"];
-const HANDLING_FLAGS = ["fragile", "high_value"] as const;
+const ITEM_TYPES = ["Clothing", "Cosmetics", "Documents", "Electronics", "Food (packaged)", "Gifts", "Other"];
+const field =
+  "w-full h-12 bg-white border border-line rounded-xl px-4 font-body text-[15px] text-ink placeholder:text-slate/60 focus:outline-none focus:border-brass focus:ring-2 focus:ring-brass/25";
+const smallCaps = "font-body text-[12px] font-bold tracking-[0.12em] uppercase text-slate";
 
-const fieldClasses =
-  "w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/20 transition-all";
+const shortDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+const travelerName = (t: OpenTrip) => `${t.traveller_first_name}${t.traveller_last_initial ? ` ${t.traveller_last_initial}.` : ""}`;
+const initials = (t: OpenTrip) => `${t.traveller_first_name?.[0] ?? "T"}${t.traveller_last_initial ?? ""}`.toUpperCase();
+const code = (city: string) => ({ Accra: "ACC", "Port Louis": "MRU" } as Record<string, string>)[city] ?? city.slice(0, 3).toUpperCase();
+const phoneOk = (p: string) => p.replace(/\D/g, "").length >= 7;
+
+/** "Me / someone else" for one end of the trip, with name and phone when it's someone else. */
+const PersonPicker = ({ title, meLabel, help, who, setWho, person, setPerson, idp }: {
+  title: string; meLabel: string; help: string; who: Who; setWho: (w: Who) => void;
+  person: { name: string; phone: string }; setPerson: (p: { name: string; phone: string }) => void; idp: string;
+}) => (
+  <fieldset className="rounded-2xl border border-line bg-white p-4">
+    <legend className="sr-only">{title}</legend>
+    <p className={smallCaps} aria-hidden>{title}</p>
+    <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-paper-2 p-1">
+      {([["me", meLabel], ["other", "Someone else"]] as const).map(([k, l]) => (
+        <button key={k} type="button" aria-pressed={who === k} onClick={() => setWho(k)}
+          className={`min-h-11 rounded-lg font-body text-[14px] font-bold ${who === k ? "bg-ink text-paper" : "text-ink"}`}>{l}</button>
+      ))}
+    </div>
+    {who === "me" ? (
+      <p className="mt-2 font-body text-[13px] text-slate">{help}</p>
+    ) : (
+      <div className="mt-3 space-y-3">
+        <div>
+          <label htmlFor={`${idp}-name`} className={smallCaps}>Their full name</label>
+          <input id={`${idp}-name`} className={`${field} mt-1`} autoComplete="off" value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} />
+        </div>
+        <div>
+          <label htmlFor={`${idp}-phone`} className={smallCaps}>Their phone (with country code)</label>
+          <input id={`${idp}-phone`} type="tel" inputMode="tel" className={`${field} mt-1`} placeholder="+230 5xxx xxxx" value={person.phone} onChange={(e) => setPerson({ ...person, phone: e.target.value })} />
+        </div>
+      </div>
+    )}
+  </fieldset>
+);
 
 const SenderBrowseTrips = () => {
   const navigate = useNavigate();
+  const pricing = usePricing();
+  const { rates, usd } = useCurrency();
+  const verification = useVerification();
   const [trips, setTrips] = useState<OpenTrip[]>([]);
   const [loading, setLoading] = useState(true);
-  const [params] = useSearchParams();
-  void params;
-  const pricing = usePricing();
-  const [mode, setMode] = useState<HandoverMode>("eban_checked");
   const [booking, setBooking] = useState<OpenTrip | null>(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ itemType: "Gifts", description: "", weight: "1", value: "50", flags: [] as string[] });
+  const [sent, setSent] = useState<{ id: string; trip: OpenTrip; kg: number; type: string; total: number } | null>(null);
+  const [form, setForm] = useState({ itemType: "Clothing", description: "", weight: 1, value: "" });
+  const [dropWho, setDropWho] = useState<Who>("me");
+  const [dropPerson, setDropPerson] = useState({ name: "", phone: "" });
+  const [pickWho, setPickWho] = useState<Who>("other");
+  const [pickPerson, setPickPerson] = useState({ name: "", phone: "" });
+  const [error, setError] = useState<string | null>(null);
 
   const live = useLiveTick();
   useEffect(() => {
-    const load = async () => {
-      const { data, error } = await supabase.rpc("browse_open_trips");
+    supabase.rpc("browse_open_trips").then(({ data, error }) => {
       if (error) toast({ title: "Couldn't load trips", description: errMsg(error), variant: "destructive" });
       setTrips(data ?? []);
       setLoading(false);
-    };
-    load();
+    });
   }, [live]);
 
-  const visible = useMemo(() => trips, [trips]);
-
-  const weight = parseFloat(form.weight) || 0;
-  const onlyChecked = !!booking?.eban_checked_only;
-  const bookMode: HandoverMode = onlyChecked ? "eban_checked" : mode;
-  const quote = weight > 0 ? priceQuote(weight, bookMode, pricing) : null;
-  const total = quote?.total ?? null;
   const fromPrice = priceQuote(1, "eban_checked", pricing).total;
+  const kg = form.weight;
+  const total = kg > 0 ? priceQuote(kg, "eban_checked", pricing).total : 0;
+  const maxForTrip = booking ? Math.min(Number(booking.available_kg), pricing.maxKg) : pricing.maxKg;
 
   const blockedReason = (t: OpenTrip) => {
-    if (t.is_mine) return "This is your own trip";
-    if (!t.traveller_verified) return "Traveler not ID-verified yet";
-    if (pricing.allowPriceChanges && t.price_per_kg == null) return "Traveler hasn't set a price yet";
+    if (t.is_mine) return "Your own trip";
+    if (!t.traveller_verified) return "Can't book yet";
     return null;
   };
 
-  const submitBooking = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!booking) return;
-    if (weight > pricing.maxKg) {
-      toast({ title: "Too heavy", description: `EBAN takes parcels up to ${pricing.maxKg} kg.`, variant: "destructive" });
-      return;
-    }
-    if (weight <= 0 || weight > Number(booking.available_kg)) {
-      toast({ title: "Check the weight", description: `This trip has ${booking.available_kg} kg left.`, variant: "destructive" });
-      return;
-    }
-    setSaving(true);
-    const { data, error } = await (supabase as any).rpc("book_trip", {
-      p_trip_id: booking.id,
-      p_item_type: form.itemType,
-      p_item_description: form.description,
-      p_weight_kg: weight,
-      p_item_value: parseFloat(form.value) || 0,
-      p_flags: form.flags,
-      p_handover_mode: bookMode,
-    });
-    setSaving(false);
-    if (error) {
-      toast({ title: "Couldn't book this trip", description: errMsg(error), variant: "destructive" });
-      return;
-    }
-    toast({ title: "Request sent", description: "The traveler will confirm. You pay once they accept." });
-    setBooking(null);
-    navigate(`/sender/requests/${data}`);
+  const open = (t: OpenTrip) => {
+    setError(null);
+    setForm((f) => ({ ...f, weight: Math.min(f.weight || 1, Number(t.available_kg)) }));
+    setBooking(t);
   };
 
+  const step = (d: number) => setForm((f) => ({ ...f, weight: Math.max(0.5, Math.min(maxForTrip, Math.round((f.weight + d) * 2) / 2)) }));
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!booking) return;
+    setError(null);
+    if (form.description.trim().length < 3) return setError("Say what's inside the parcel.");
+    if (form.value === "" || Number(form.value) < 0) return setError("Add what the parcel is worth in dollars.");
+    if (kg <= 0 || kg > maxForTrip) return setError(`This trip has ${booking.available_kg} kg left.`);
+    if (dropWho === "other" && (dropPerson.name.trim().length < 2 || !phoneOk(dropPerson.phone))) return setError("Add the name and phone of the person dropping it off.");
+    if (pickWho === "other" && (pickPerson.name.trim().length < 2 || !phoneOk(pickPerson.phone))) return setError("Add the name and phone of the person collecting it.");
+    setSaving(true);
+    const { data, error: be } = await (supabase as any).rpc("book_trip", {
+      p_trip_id: booking.id,
+      p_item_type: form.itemType,
+      p_item_description: form.description.trim(),
+      p_weight_kg: kg,
+      p_item_value: Number(form.value) || 0,
+      p_flags: [],
+      p_handover_mode: "eban_checked",
+    });
+    if (be || !data) {
+      setSaving(false);
+      return setError(errMsg(be, "We couldn't send the booking. Please try again."));
+    }
+    const { error: he } = await (supabase as any).rpc("save_handover_people", {
+      p_request_id: data,
+      p_dropoff_by: dropWho, p_dropoff_name: dropPerson.name, p_dropoff_phone: dropPerson.phone,
+      p_pickup_by: pickWho, p_recipient_name: pickPerson.name, p_recipient_phone: pickPerson.phone,
+      p_pickup_note: null,
+    });
+    setSaving(false);
+    if (he) toast({ title: "Booking sent, but the hand-over details didn't save", description: "Add them on the parcel page.", variant: "destructive" });
+    setSent({ id: data, trip: booking, kg, type: form.itemType, total });
+    setBooking(null);
+    window.scrollTo({ top: 0 });
+  };
+
+  // 8b · Request sent
+  if (sent) {
+    const name = sent.trip.traveller_first_name;
+    return (
+      <div className="min-h-screen bg-paper">
+        <SenderNav />
+        <main className="mx-auto max-w-md px-5 py-8">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-brass"><Plane className="h-9 w-9 text-ink" aria-hidden /></div>
+          <h1 className="mt-5 font-display text-[30px] leading-tight text-ink">Request sent to {name}.</h1>
+          <p className="mt-2 font-body text-[15px] text-slate">{name} will confirm if they can carry it. You pay once they accept, and EBAN holds the money until it lands.</p>
+          <div className="mt-6 rounded-2xl border border-line bg-white p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-body text-[16px] font-bold text-ink">{sent.type} · {sent.kg} kg</p>
+                <p className="font-body text-[12px] text-slate">{code(sent.trip.origin_city)} → {code(sent.trip.destination_city)} · {shortDate(sent.trip.departure_date)} · EBAN-checked</p>
+              </div>
+              <span className="font-display text-[30px] leading-none text-ink">{usd(sent.total)}</span>
+            </div>
+            <p className="mt-3 flex items-center gap-2 border-t border-line pt-3 font-body text-[14px] font-bold text-ink">
+              <span className="h-2.5 w-2.5 rounded-full bg-brass ring-4 ring-brass/25" aria-hidden /> Waiting for {name} to accept
+            </p>
+          </div>
+          <p className={`${smallCaps} mt-7`}>What happens next</p>
+          <ol className="mt-2">
+            {[[`${name} accepts`, "We'll send you a notification."], ["You pay EBAN", `${usd(sent.total)}, held until it lands.`], ["Drop it at EBAN", "We check it, seal it and hand it over."]].map(([t, s], i) => (
+              <li key={t} className="flex gap-3 border-b border-line py-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink font-body text-[12px] font-bold text-brass">{i + 1}</span>
+                <span><span className="block font-body text-[16px] font-bold text-ink">{t}</span><span className="font-body text-[14px] text-slate">{s}</span></span>
+              </li>
+            ))}
+          </ol>
+          <button onClick={() => navigate(`/sender/requests/${sent.id}`)} className="mt-6 h-14 w-full rounded-xl bg-ink font-body text-[16px] font-bold text-paper">See my parcel</button>
+        </main>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-paper">
       <SenderNav />
-      <div className="container mx-auto px-6 py-10 max-w-5xl">
-        <div className="mb-8">
-          <p className="font-body text-[12px] font-bold tracking-[0.14em] text-brass-deep">{pricing.route.origin_city.toUpperCase()} → {pricing.route.destination_country.toUpperCase()}</p>
-          <h1 className="font-display text-[36px] md:text-[44px] leading-tight text-ink mt-1">Who's flying?</h1>
-          <p className="font-body text-sm text-slate mt-1">Parcels from {money(fromPrice)}, all in.</p>
-          <Photo name="accra-street" className="mt-5 aspect-[16/6]" />
-        </div>
+      <main className="mx-auto max-w-5xl px-5 py-8">
+        <h1 className="font-display text-[42px] leading-tight text-ink">Who's flying?</h1>
+        <p className="font-body text-[15px] text-slate">Book space on a trip that's already going. Parcels from {usd(fromPrice)}, all in.</p>
 
-        <div className="mb-6">
-          <Link
-            to="/sender/new-request"
-            className="inline-flex min-h-11 items-center justify-center gap-2 border border-border text-foreground font-body font-semibold text-sm px-5 rounded-xl hover:bg-secondary transition-colors"
-          >
-            <Search className="w-4 h-4" aria-hidden /> No date that suits? Post your parcel
-          </Link>
-        </div>
+        {loading && <p className="py-16 text-center font-body text-slate">Loading trips…</p>}
 
-        {loading && <div className="text-center py-16 font-body text-muted-foreground">Loading trips...</div>}
-
-        {!loading && visible.length === 0 && (
-          <div className="text-center py-16 bg-card rounded-2xl border border-border/80">
+        {!loading && trips.length === 0 && (
+          <div className="mt-6 rounded-2xl border border-line bg-white py-12 text-center">
             <EmptyIllustration kind="plane" />
-            <p className="font-display text-xl font-semibold text-foreground mb-1">No trips yet</p>
-            <p className="font-body text-sm text-muted-foreground mb-5">Post your parcel. The next traveler can take it.</p>
-            <Link
-              to="/sender/new-request"
-              className="inline-flex bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl hover:opacity-90"
-            >
-              Send a parcel
-            </Link>
+            <p className="font-display text-[20px] text-ink">No trips yet</p>
+            <p className="mb-5 font-body text-[14px] text-slate">Post your parcel. The next traveler can take it.</p>
           </div>
         )}
 
-        <div className="grid sm:grid-cols-2 gap-5">
-          {visible.map((t) => {
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          {trips.map((t) => {
             const blocked = blockedReason(t);
+            const cap = Number(t.capacity_kg) || Number(t.available_kg);
+            const left = Number(t.available_kg);
             return (
-              <div key={t.id} className="bg-card rounded-2xl border border-border/80 overflow-hidden flex flex-col">
-                <div className="bg-charcoal px-5 py-3 flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-2 text-gold-light uppercase tracking-widest font-medium">
-                    <Calendar className="w-3.5 h-3.5 text-gold" /> {formatDate(t.departure_date)}
-                  </span>
-                  {t.traveller_verified ? (
-                    <span className="flex items-center gap-1 text-[10px] uppercase font-semibold text-emerald-400">
-                      <ShieldCheck className="w-3 h-3" /> ID verified
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1 text-[10px] uppercase font-semibold text-amber-400">
-                      <ShieldAlert className="w-3 h-3" /> Not verified
-                    </span>
-                  )}
-                </div>
-                <div className="p-5 flex-1">
-                  <div className="flex items-center gap-2 font-display text-xl font-bold text-foreground mb-1">
-                    {t.origin_city} <ArrowRight className="w-4 h-4 text-gold-dark" /> {t.destination_city}
+              <article key={t.id} className="rounded-2xl border border-line bg-white p-4 shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brass font-body text-[15px] font-bold text-ink" aria-hidden>{initials(t)}</span>
+                  <div>
+                    <p className="font-body text-[16px] font-bold text-ink">{travelerName(t)}</p>
+                    {t.traveller_verified ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-forest/10 px-2 py-0.5 font-body text-[12px] font-bold text-forest"><Check className="h-3 w-3" aria-hidden /> ID verified</span>
+                    ) : (
+                      <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 font-body text-[12px] font-bold text-red-800">ID not verified yet</span>
+                    )}
                   </div>
-                  <p className="font-body text-xs text-muted-foreground mb-3">
-                    {t.origin_country} to {t.destination_country}
-                  </p>
-                  {t.eban_checked_only && (
-                    <span className="inline-flex items-center gap-1.5 mb-4 rounded-full bg-emerald-600 text-white font-body text-[12px] font-bold px-3 py-1">
-                      <PackageCheck className="w-3.5 h-3.5" aria-hidden /> EBAN-checked only
-                    </span>
-                  )}
-                  <div className="grid grid-cols-2 gap-3 mb-4 font-body text-xs">
-                    <div className="bg-secondary/60 rounded-xl p-3">
-                      <span className="text-muted-foreground flex items-center gap-1 mb-0.5"><Weight className="w-3.5 h-3.5" /> Space left</span>
-                      <strong className="text-foreground text-sm">{Number(t.available_kg)} kg</strong>
-                    </div>
-                    <div className="bg-secondary/60 rounded-xl p-3">
-                      <span className="text-muted-foreground block mb-0.5">1 kg parcel</span>
-                      <strong className="text-foreground text-sm">{money(fromPrice)} all in</strong>
-                    </div>
-                  </div>
-                  <p className="font-body text-xs text-muted-foreground flex items-center gap-1.5">
-                    <Star className="w-3.5 h-3.5 text-gold" />
-                    {t.traveller_first_name} &middot; {Number(t.traveller_rating).toFixed(1)} rating &middot; {t.traveller_deliveries}{" "}
-                    {t.traveller_deliveries === 1 ? "delivery" : "deliveries"}
-                  </p>
-                  {t.restricted_item_preferences && (
-                    <p className="font-body text-xs text-muted-foreground mt-2">Won't carry: {t.restricted_item_preferences}</p>
-                  )}
                 </div>
-                <div className="px-5 pb-5">
-                  <button
-                    disabled={!!blocked}
-                    onClick={() => setBooking(t)}
-                    className="w-full bg-gradient-gold text-accent-foreground font-body text-xs font-semibold py-3 rounded-xl hover:opacity-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
+                <div className="mt-4 flex items-end justify-between">
+                  <p className="font-body text-[20px] font-bold text-ink">{code(t.origin_city)} <span className="text-brass">→</span> {code(t.destination_city)}</p>
+                  <p className="flex items-center gap-1 font-body text-[14px] text-slate"><Calendar className="h-3.5 w-3.5" aria-hidden />{shortDate(t.departure_date)}</p>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-paper-2" role="img" aria-label={`${left} kg of ${cap} kg left`}>
+                  <div className="h-full rounded-full bg-forest" style={{ width: `${Math.max(4, Math.min(100, (left / cap) * 100))}%` }} />
+                </div>
+                <div className="mt-1.5 flex justify-between font-body text-[13px] text-slate">
+                  <span>{left} kg of {cap} kg left</span><span>1 kg from {usd(fromPrice)}</span>
+                </div>
+                {t.restricted_item_preferences && <p className="mt-2 font-body text-[13px] text-slate">Won't carry: {t.restricted_item_preferences}</p>}
+                <div className="mt-3 flex justify-end">
+                  <button disabled={!!blocked} onClick={() => open(t)}
+                    className="h-11 rounded-xl bg-brass px-5 font-body text-[15px] font-bold text-ink disabled:bg-paper-2 disabled:text-slate">
                     {blocked ?? "Book space"}
                   </button>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
-      </div>
 
-      <Dialog open={!!booking} onOpenChange={(o) => !o && setBooking(null)}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="font-display">
-              {booking?.origin_city} to {booking?.destination_city}
-            </DialogTitle>
-            <DialogDescription>Tell {booking?.traveller_first_name} what's inside. You're responsible for it.</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={submitBooking} className="space-y-4">
-            <fieldset>
-            <legend className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">What is it?</legend>
-            <div className="flex flex-wrap gap-2">
-              {ITEM_TYPES.map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  aria-pressed={form.itemType === type}
-                  onClick={() => setForm({ ...form, itemType: type })}
-                  className={`min-h-11 px-3.5 rounded-xl font-body text-xs font-semibold border transition-all ${
-                    form.itemType === type ? "bg-gradient-gold text-accent-foreground border-transparent" : "bg-card border-border text-muted-foreground"
-                  }`}
-                >
-                  {type}
-                </button>
-              ))}
+        <div className="mt-5 rounded-2xl border-2 border-dashed border-brass bg-brass/5 p-4">
+          <p className="font-body text-[16px] font-bold text-ink">No trip that fits?</p>
+          <p className="font-body text-[14px] text-slate">Post your parcel. The next traveler can take it.</p>
+          <Link to="/sender/new-request" className="mt-3 flex h-12 items-center justify-center gap-2 rounded-xl bg-ink font-body text-[15px] font-bold text-paper">
+            Post a parcel request <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
+      </main>
+
+      <Sheet open={!!booking} onOpenChange={(o) => !o && setBooking(null)}>
+        <SheetContent side="bottom" className="mx-auto max-h-[92vh] max-w-lg overflow-y-auto rounded-t-3xl bg-paper px-5 pb-8">
+          {booking && !verification.submitted && verification.loaded ? (
+            // 9a · checks needed before booking
+            <div className="pt-4">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-brass/20"><Lock className="h-6 w-6 text-brass-deep" aria-hidden /></span>
+              <SheetTitle className="mt-4 font-display text-[26px] text-ink">One quick check first</SheetTitle>
+              <SheetDescription className="mt-1 font-body text-[15px] text-slate">
+                Before you book, send in your passport or ID and a short face check. It takes about 2 minutes, and you can book while we review it.
+              </SheetDescription>
+              <Link to="/verify" className="mt-6 flex h-14 items-center justify-center rounded-xl bg-ink font-body text-[16px] font-bold text-paper">Verify my ID</Link>
+              <button type="button" onClick={() => setBooking(null)} className="mt-2 h-12 w-full font-body text-[14px] font-bold text-slate">Not now</button>
             </div>
-            </fieldset>
-            <div>
-            <label htmlFor="bk-desc" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">What's inside</label>
-            <textarea
-              id="bk-desc"
-              required
-              rows={3}
-              className={`${fieldClasses} resize-none`}
-              placeholder="e.g. Three dresses and sealed packets of biscuits, packed in one box"
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-            />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="bk-kg" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Weight (kg)</label>
-                <input id="bk-kg" inputMode="decimal" type="number" step="0.1" min="0.1" max={Number(booking?.available_kg ?? 0)} required className={fieldClasses} value={form.weight} onChange={(e) => setForm({ ...form, weight: e.target.value })} />
+          ) : booking && (
+            // 8a · Book space
+            <form onSubmit={submit} className="space-y-5 pt-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brass font-body text-[15px] font-bold text-ink" aria-hidden>{initials(booking)}</span>
+                <div>
+                  <p className={smallCaps}>Book space with</p>
+                  <SheetTitle className="font-body text-[17px] font-bold text-ink">{travelerName(booking)} · {shortDate(booking.departure_date)}</SheetTitle>
+                  <SheetDescription className="font-body text-[13px] text-slate">{code(booking.origin_city)} → {code(booking.destination_city)} · {booking.available_kg} kg left</SheetDescription>
+                </div>
               </div>
-              <div>
-                <label htmlFor="bk-val" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Item value (USD)</label>
-                <input id="bk-val" inputMode="decimal" type="number" step="1" min="0" required className={fieldClasses} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {HANDLING_FLAGS.map((flag) => (
-                <button
-                  key={flag}
-                  type="button"
-                  aria-pressed={form.flags.includes(flag)}
-                  onClick={() =>
-                    setForm((f) => ({ ...f, flags: f.flags.includes(flag) ? f.flags.filter((x) => x !== flag) : [...f.flags, flag] }))
-                  }
-                  className={`min-h-11 px-3.5 rounded-xl font-body text-xs font-semibold capitalize border transition-all ${
-                    form.flags.includes(flag) ? "bg-earth text-gold-light border-gold/40" : "bg-card border-border text-muted-foreground"
-                  }`}
-                >
-                  + {flag.replace("_", " ")}
-                </button>
-              ))}
-            </div>
-            {onlyChecked ? (
-              <p className="flex items-center gap-2 rounded-xl bg-emerald-600/10 border border-emerald-600/30 px-3 py-2.5 font-body text-sm text-emerald-800">
-                <PackageCheck className="w-4 h-4 shrink-0" aria-hidden /> EBAN checks and seals it, then hands it to {booking?.traveller_first_name}.
-              </p>
-            ) : (
+
               <fieldset>
-                <legend className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">How should it travel?</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {([["eban_checked", "EBAN-checked", "We check and seal it"], ["direct", "Direct", "You meet the traveler"]] as const).map(([k, t, l]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      aria-pressed={mode === k}
-                      onClick={() => setMode(k)}
-                      className={`min-h-14 rounded-xl border-2 px-3 py-2 text-left font-body ${mode === k ? "bg-ink text-paper border-brass" : "bg-card border-border text-foreground"}`}
-                    >
-                      <span className="block text-sm font-bold">{t}</span>
-                      <span className={`block text-[11px] ${mode === k ? "text-paper/70" : "text-muted-foreground"}`}>{l}</span>
-                    </button>
+                <legend className={smallCaps}>What is it?</legend>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {ITEM_TYPES.map((type) => (
+                    <button key={type} type="button" aria-pressed={form.itemType === type} onClick={() => setForm({ ...form, itemType: type })}
+                      className={`min-h-11 rounded-full px-4 font-body text-[14px] font-semibold ${form.itemType === type ? "bg-ink text-paper" : "bg-paper-2 text-ink"}`}>{type}</button>
                   ))}
                 </div>
               </fieldset>
-            )}
-            <div className="rounded-2xl bg-ink text-paper p-4 font-body">
-              <div className="flex items-end justify-between gap-3">
-                <span className="text-[12px] font-bold tracking-[0.12em] text-brass">YOU PAY</span>
-                <span className="font-display text-4xl text-brass leading-none">{money(total)}</span>
+
+              <div>
+                <label htmlFor="bk-desc" className={smallCaps}>What's inside</label>
+                <input id="bk-desc" className={`${field} mt-1`} placeholder="e.g. 2 dresses, 1 pair of shoes" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </div>
-              {quote && (
-                <p className="text-[12px] text-paper/70 mt-2">
-                  {booking?.traveller_first_name} {money(quote.traveler)} · EBAN fee {money(quote.fee)}{quote.handling ? ` · Handling ${money(quote.handling)}` : ""}
-                </p>
-              )}
-            </div>
-            <p className="font-body text-xs text-muted-foreground">Nothing is charged yet. You pay once {booking?.traveller_first_name} accepts.</p>
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full bg-gradient-gold text-accent-foreground font-body font-semibold text-xs py-3.5 rounded-xl hover:opacity-90 disabled:opacity-50"
-            >
-              {saving ? "Sending..." : "Send booking request"}
-            </button>
-          </form>
-        </DialogContent>
-      </Dialog>
+
+              <div className="flex gap-3">
+                <div>
+                  <p className={smallCaps} id="bk-kg-l">Weight</p>
+                  <div className="mt-1 flex items-center gap-2" role="group" aria-labelledby="bk-kg-l">
+                    <button type="button" aria-label="Less" onClick={() => step(-0.5)} className="flex h-12 w-12 items-center justify-center rounded-xl bg-paper-2 text-ink"><Minus className="h-4 w-4" /></button>
+                    <span className="flex h-12 min-w-[64px] items-center justify-center rounded-xl border-2 border-ink bg-white px-2 font-body text-[18px] font-bold text-ink" aria-live="polite">{kg} kg</span>
+                    <button type="button" aria-label="More" onClick={() => step(0.5)} className="flex h-12 w-12 items-center justify-center rounded-xl bg-paper-2 text-ink"><Plus className="h-4 w-4" /></button>
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <label htmlFor="bk-val" className={smallCaps}>Value (USD)</label>
+                  <input id="bk-val" inputMode="decimal" type="number" min="0" step="1" className={`${field} mt-1`} placeholder="60" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
+                </div>
+              </div>
+
+              <div className="flex gap-3 rounded-2xl bg-paper-2 p-4">
+                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brass-deep" aria-hidden />
+                <p className="font-body text-[14px] text-ink"><b>EBAN checks and seals every parcel.</b> <span className="text-slate">Drop it at EBAN. We check it, seal it and hand it to the traveler.</span></p>
+              </div>
+
+              <PersonPicker idp="drop" title="Drop-off in Accra" meLabel="I'll drop it off" help="Bring your ID. EBAN sets the time and place."
+                who={dropWho} setWho={setDropWho} person={dropPerson} setPerson={setDropPerson} />
+              <PersonPicker idp="pick" title="Pick-up in Mauritius" meLabel="I'll collect it" help="Bring your ID. EBAN shares the pick-up point when it lands."
+                who={pickWho} setWho={setPickWho} person={pickPerson} setPerson={setPickPerson} />
+              <p className="-mt-2 flex items-center gap-2 font-body text-[13px] text-slate"><Lock className="h-3.5 w-3.5" aria-hidden /> Only EBAN sees these details, never the traveler.</p>
+
+              <div className="flex items-end justify-between rounded-2xl bg-ink p-4">
+                <div>
+                  <p className="font-body text-[12px] font-bold tracking-[0.12em] text-brass">YOU PAY</p>
+                  <p className="font-display text-[34px] leading-none text-paper">{usd(total)}</p>
+                </div>
+                <p className="text-right font-body text-[13px] text-paper/80">≈ {formatMoney(total, "MUR", rates)}<br />all in, held by EBAN</p>
+              </div>
+
+              {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 font-body text-[14px] text-red-800">{error}</p>}
+
+              <button type="submit" disabled={saving} className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-bold text-ink disabled:opacity-60">
+                {saving ? "Sending…" : <>Send booking request <ArrowRight className="h-4 w-4" aria-hidden /></>}
+              </button>
+              <p className="text-center font-body text-[13px] text-slate">The traveler will confirm. You pay once they accept.</p>
+            </form>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 };

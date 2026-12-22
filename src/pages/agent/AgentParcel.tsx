@@ -12,6 +12,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { AgentShell, agentInput, agentBtnGold, agentBtnGreen, agentBtnLine } from "./AgentShell";
 import { CodeLockPanel } from "./CodeLockPanel";
 import { DropoffSetter } from "./DropoffSetter";
+import { PickupSetter } from "./PickupSetter";
+import { AgentChat } from "./AgentChat";
+import { useHandoverPeople } from "@/components/EbanContact";
 
 interface Req {
   id: string;
@@ -20,6 +23,8 @@ interface Req {
   weight_kg: number;
   status: string;
   handover_mode?: string | null;
+  sender_id: string;
+  matched_traveller_id: string | null;
 }
 
 const STAGE: Record<string, string> = {
@@ -53,6 +58,12 @@ const AgentParcel = () => {
   const [lockedNow, setLockedNow] = useState(false);
   const { profile } = useAuth();
   const isAdmin = profile?.role === "Admin";
+  const people = useHandoverPeople(id);
+  const [travUser, setTravUser] = useState<string | null>(null);
+  useEffect(() => {
+    if (!req?.matched_traveller_id) return;
+    (supabase as any).from("traveller_profiles").select("user_id").eq("id", req.matched_traveller_id).maybeSingle().then(({ data }: any) => setTravUser(data?.user_id ?? null));
+  }, [req?.matched_traveller_id]);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -112,6 +123,12 @@ const AgentParcel = () => {
       {req.item_description && <p className="font-body text-[15px] text-[#B9B2A4] mt-1">{req.item_description}</p>}
       {check?.seal_number && <p className="font-body text-[15px] mt-2">Seal <strong className="text-gold">{check.seal_number}</strong> · checked {when(check.checked_at)}</p>}
 
+      {people && (
+        <div className="mt-3 rounded-2xl bg-white/5 border border-white/10 p-3 font-body text-[14px] space-y-1">
+          <p><span className="text-[#B9B2A4]">Drops off in Accra:</span> <strong>{people.dropoff_by === "me" ? "The sender (check their ID)" : `${people.dropoff_name} · ${people.dropoff_phone}`}</strong></p>
+          <p><span className="text-[#B9B2A4]">Collects in Mauritius:</span> <strong>{people.pickup_by === "me" ? "The sender" : people.recipient_name}{people.recipient_phone ? ` · ${people.recipient_phone}` : ""}</strong></p>
+        </div>
+      )}
       <div className="mt-6 space-y-4">
         {st === "awaiting_dropoff" && !refusing && (
           <>
@@ -187,6 +204,10 @@ const AgentParcel = () => {
           </>
         )}
 
+        {(st === "with_traveler" || st === "at_arrivals") && (
+          <PickupSetter requestId={req.id} pickupAt={check?.pickup_at} pickupPlace={check?.pickup_place} pickupNote={check?.pickup_note} onSaved={load} />
+        )}
+
         {st === "with_traveler" && (
           <>
             {!kinds.includes("arrival_photo") ? (
@@ -246,6 +267,8 @@ const AgentParcel = () => {
         {st === "collected" && <p className="font-display text-2xl text-[#4CC38A]">Collected {when(check?.collected_at)}</p>}
         {st === "refused" && <p className="font-body text-[15px]">Refused: {check?.refused_reason}</p>}
         {st === "seal_problem" && <p className="font-body text-[15px]">Keep the parcel. EBAN admins are looking into it in Disputes.</p>}
+
+        <AgentChat requestId={req.id} senderId={req.sender_id} travelerUserId={travUser} />
 
         <div className="rounded-3xl bg-[#FAF6EE] text-ink overflow-hidden">
           <EvidenceGallery requestId={req.id} refreshKey={kinds.join(",")} />

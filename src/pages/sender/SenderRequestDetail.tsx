@@ -32,10 +32,12 @@ import { quote, usePricing } from "@/lib/pricing";
 import { SENDER_DELETABLE, IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { SenderHandoverCard } from "@/components/HandoverCard";
-import { useParcelCheck, SenderDropoff, CheckedReport, CollectionInfo, CheckedBadge, dropoffWhen } from "@/components/ParcelCheck";
+import { useParcelCheck, SenderDropoff, CheckedReport, CollectionInfo, CheckedBadge, dropoffWhen, pointsOf } from "@/components/ParcelCheck";
 import { VerificationNudge } from "@/components/VerificationNudge";
 import { useVerification } from "@/hooks/useVerification";
 import { useCurrency } from "@/lib/currency";
+import { EbanAgentBar, EbanChatSheet, DropoffPerson, PickupCard } from "@/components/EbanContact";
+import { CheckedParcel } from "@/pages/sender/CheckedParcel";
 import { JourneyMap, StepPage, StepUnlocked, ChatScreen, useJustDone, journeyStates, PriceSplit, PayMethodCard, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
 
 /** Asks once before an action that can't be undone (releasing payment, cancelling). */
@@ -172,6 +174,12 @@ const SenderRequestDetail = () => {
   const [withdrawal, setWithdrawal] = useState<{ reason: string; note: string | null; was_paid: boolean; created_at: string } | null>(null);
   const verification = useVerification();
   const { startCall } = useCalls();
+  const [ebanChat, setEbanChat] = useState(false);
+  const [travInitial, setTravInitial] = useState<string | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    (supabase as any).rpc("request_traveler_initial", { p_request_id: id }).then(({ data }: { data: string | null }) => setTravInitial(data ?? null));
+  }, [id, request?.matched_traveller_id]);
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
@@ -200,6 +208,9 @@ const SenderRequestDetail = () => {
   useEffect(() => {
     load();
   }, [load]);
+  useEffect(() => {
+    if (params.get("chat") === "eban") setEbanChat(true);
+  }, [params]);
 
   const startEditing = () => {
     if (!request) return;
@@ -297,10 +308,10 @@ const SenderRequestDetail = () => {
     { key: "checked", title: "EBAN checked it", sub: check?.seal_number ? `Seal ${check.seal_number}` : "Photos, weight, seal", done: COLLECTED.includes(s), icon: ShieldCheck },
     { key: "flight", title: "In flight", sub: checkedMode ? "Sealed, with your traveler" : "Follow it to the door", done: DELIVERED.includes(s), icon: Plane },
     { key: "arrived", title: "It arrived", sub: "Confirm and you're done", done: s === "completed", icon: Gift, finish: true },
-    { key: "collect", title: "Collect at arrivals", sub: "Recipient brings the code", done: s === "completed", icon: Gift, finish: true },
+    { key: "collect", title: "Pick up from EBAN", sub: check?.pickup_at ? dropoffWhen(check.pickup_at) : "EBAN sets the time and place", done: s === "completed", icon: Gift, finish: true },
   ];
   const steps = allSteps.filter((x) =>
-    checkedMode ? !["handover", "arrived"].includes(x.key) : !["dropoff", "checked", "collect"].includes(x.key),
+    checkedMode ? !["agree", "handover", "arrived"].includes(x.key) : !["dropoff", "checked", "collect"].includes(x.key),
   );
   const { states, current: currentIdx } = journeyStates(steps);
   const stepParam = params.get("step");
@@ -371,7 +382,9 @@ const SenderRequestDetail = () => {
   const canPay = verification.submitted || verification.verified;
 
   // In the corner on every page except the chat step itself; tapping it opens the chat step.
-  const chat = hasTraveler && viewing !== 1 ? (
+  const agentBar = checkedMode && hasTraveler ? <EbanAgentBar onChat={() => setEbanChat(true)} /> : null;
+  const ebanSheet = checkedMode ? <EbanChatSheet requestId={request.id} open={ebanChat} onOpenChange={setEbanChat} /> : null;
+  const chat = hasTraveler && !checkedMode && steps[viewing]?.key !== "agree" ? (
     <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} raised={viewing >= 0} onOpenPage={() => goTo(1)} />
   ) : null;
 
@@ -396,7 +409,7 @@ const SenderRequestDetail = () => {
         <p className="text-xs text-muted-foreground">Your traveler</p>
         <p className="font-display text-lg text-ink">{counterparty.first_name}</p>
         <ProfileLink requestId={request.id} name={counterparty.first_name} />
-        <div className="mt-2"><CallButton requestId={request.id} status={request.status} name={counterparty.first_name} /></div>
+        {!checkedMode && <div className="mt-2"><CallButton requestId={request.id} status={request.status} name={counterparty.first_name} /></div>}
       </div>
       <div className="text-right text-xs text-muted-foreground">
         <p className="flex items-center justify-end gap-1">
@@ -414,6 +427,33 @@ const SenderRequestDetail = () => {
   const reportIssue = IN_FLIGHT.includes(request.status) && (
     <div className="text-center pt-2"><ReportIssueButton requestId={request.id} onDone={load} /></div>
   );
+
+  // EBAN-checked parcels: one screen per stage, as in the mockups.
+  if (checkedMode) {
+    return (
+      <div className="min-h-screen bg-[#FBF7EF]">
+        <CheckedParcel
+          request={request}
+          traveler={counterparty && counterparty.counterparty_role === "traveller" ? { first_name: counterparty.first_name, last_initial: travInitial, verified: counterparty.verified, my_rating: counterparty.my_rating } : null}
+          tripDate={request.preferred_date}
+          payment={payment}
+          rejection={rejection}
+          check={check}
+          total={total}
+          price={price}
+          handling={handling}
+          fee={serviceFee}
+          canPay={canPay}
+          payBy={payBy}
+          onReported={reportPayment}
+          onCancel={() => { if (window.confirm(`Cancel this booking? ${TName} will no longer carry it.`)) cancelRequest(); }}
+          onChat={() => setEbanChat(true)}
+          reload={() => { load(); reloadCheck(); }}
+        />
+        {ebanSheet}
+      </div>
+    );
+  }
 
   // ----- The map -----
   if (viewing < 0) {
@@ -443,7 +483,7 @@ const SenderRequestDetail = () => {
           title={request.item_type}
           photo="parcel-contents"
           subtitle={`${request.weight_kg} kg · ${request.origin_city} → ${request.destination_city}${counterparty ? ` · with ${counterparty.first_name}` : ""}`}
-          banner={banner}
+          banner={banner || agentBar ? <div className="space-y-3">{banner}{agentBar}</div> : null}
           steps={steps}
           onOpen={(i) => goTo(i)}
           footer={
@@ -467,6 +507,7 @@ const SenderRequestDetail = () => {
           }
         />
         {chat}
+        {ebanSheet}
       </div>
     );
   }
@@ -647,6 +688,7 @@ const SenderRequestDetail = () => {
             )
           }
         >
+          {agentBar}
           {reported && (
             <Note tone="gold" title="Payment reported">
               Reference <span className="font-mono font-semibold text-ink">{paymentReference(request.id)}</span> · {money(payment!.amount)}. Once confirmed, {tName} can collect your parcel.
@@ -717,7 +759,8 @@ const SenderRequestDetail = () => {
           title="Drop it at EBAN"
           intro={step.done ? <>EBAN has your parcel.</> : <>Bring it open. EBAN checks it, then seals it.</>}
         >
-          {step.done ? <CheckedReport check={check} slipFor={request.id} /> : <SenderDropoff requestId={request.id} check={check} onChange={reloadCheck} />}
+          {agentBar}
+          {step.done ? <CheckedReport check={check} slipFor={request.id} /> : <><SenderDropoff requestId={request.id} check={check} onChange={reloadCheck} /><DropoffPerson requestId={request.id} check={check} place={pointsOf(check).dropoff.name ?? "the EBAN point"} /></>}
           {reportIssue}
         </StepPage>
       );
@@ -729,6 +772,7 @@ const SenderRequestDetail = () => {
           title="EBAN checked it"
           intro={step.done ? <>Sealed and with {tName}.</> : <>Sealed. {TName} collects it from EBAN at the airport.</>}
         >
+          {agentBar}
           <CheckedReport check={check} slipFor={request.id} />
           <EvidenceGallery requestId={request.id} refreshKey={request.status} title="EBAN's photos" />
           {reportIssue}
@@ -739,12 +783,12 @@ const SenderRequestDetail = () => {
       page = (
         <StepPage
           {...common}
-          title={step.done ? "Collected!" : "Collect at arrivals"}
-          intro={step.done ? <>Your recipient has it. Thanks for sending with EBAN.</> : request.status === "delivered" ? <>It's in Mauritius, seal intact. Your recipient brings the 4-digit code.</> : <>Your recipient collects it from EBAN with the 4-digit code.</>}
+          title={step.done ? "Collected!" : checkedMode ? "Pick up from EBAN" : "Collect at arrivals"}
+          intro={step.done ? <>Collected. Thanks for sending with EBAN.</> : request.status === "delivered" ? <>It's in Mauritius, seal intact. Collect it from EBAN with the 4-digit code.</> : <>Collect it from EBAN in Mauritius with the 4-digit code.</>}
         >
+          {agentBar}
           {request.status === "delivered" && <CheckedBadge label="SEAL INTACT AT ARRIVALS" />}
-          <CollectionInfo check={check} />
-          <SenderHandoverCard requestId={request.id} status={request.status} />
+          {checkedMode ? <PickupCard requestId={request.id} check={check} status={request.status} /> : <><CollectionInfo check={check} /><SenderHandoverCard requestId={request.id} status={request.status} /></>}
           <EvidenceGallery requestId={request.id} refreshKey={request.status} />
           {request.status === "completed" && (
             <RateCounterparty requestId={request.id} existingRating={counterparty?.my_rating ?? null} who={counterparty?.first_name ?? "the traveler"} onDone={load} />
@@ -762,7 +806,8 @@ const SenderRequestDetail = () => {
             checkedMode ? (step.done ? <>EBAN has it in Mauritius.</> : <>Sealed and with {tName}. EBAN takes it back at arrivals.</>) : step.done ? <>{TName} says it's delivered.</> : request.status === "in_transit" ? <>{TName} is on the way. Give the recipient the code below: they share it only when they have the parcel.</> : <>{TName} has your parcel and will tell you when they set off.</>
           }
         >
-          <SenderHandoverCard requestId={request.id} status={request.status} />
+          {agentBar}
+          {!checkedMode && <SenderHandoverCard requestId={request.id} status={request.status} />}
           <EvidenceGallery requestId={request.id} refreshKey={request.status} />
           {checkedMode && <CheckedReport check={check} />}
           {!checkedMode && ["handed_to_traveller", "in_transit"].includes(request.status) && (
@@ -802,6 +847,7 @@ const SenderRequestDetail = () => {
       <SenderNav />
       {page}
       {chat}
+      {ebanSheet}
       {justDone && (
         <StepUnlocked
           title={`${step.title}: done`}

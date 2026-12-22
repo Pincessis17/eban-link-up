@@ -38,6 +38,9 @@ export interface ParcelCheck {
   code_attempts_left?: number | null;
   dropoff_at?: string | null;
   dropoff_note?: string | null;
+  pickup_at?: string | null;
+  pickup_place?: string | null;
+  pickup_note?: string | null;
   points?: EbanPoints | null;
 }
 
