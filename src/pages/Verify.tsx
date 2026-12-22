@@ -1,14 +1,13 @@
 import { FN } from "@/lib/functionNames";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ShieldCheck, ScanFace, Check, Clock, BookOpen, IdCard, Loader2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
+import { Check, Loader2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useVerification } from "@/hooks/useVerification";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { takeNext } from "@/lib/nextPage";
-import { SenderNav } from "@/components/SenderNav";
-import { TravelerNav } from "@/components/TravelerNav";
 
 type Session = { status: string; reason: string | null; document_type: string | null; created_at: string };
 type StartState = "idle" | "starting" | "not_configured" | "too_many" | "error";
@@ -61,114 +60,114 @@ const Verify = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [returned]);
 
-  const start = async () => {
+  const waiting = returned && !v.verified && !v.submitted && (!session || ["Not Started", "In Progress"].includes(session.status));
+  const declined = !v.verified && !v.submitted && session?.status === "Declined";
+  const role = profile?.role === "Traveller" ? "Traveller" : "Sender";
+  const onward = role === "Sender" ? "/sender/trips" : takeNext("Traveller");
+  const idSent = v.id === "pending" || v.id === "approved";
+  const faceSent = v.face === "pending" || v.face === "approved";
+  const chip = (st: string) =>
+    st === "approved" ? <span className="rounded-full bg-forest/10 px-2.5 py-1 font-body text-[12px] font-bold text-forest">Verified</span>
+    : st === "pending" ? <span className="rounded-full bg-[#FFF3D6] px-2.5 py-1 font-body text-[12px] font-bold text-brass-deep">In review</span>
+    : st === "rejected" ? <span className="rounded-full bg-red-50 px-2.5 py-1 font-body text-[12px] font-bold text-red-800">Try again</span>
+    : <span className="rounded-full bg-[#F5EFE3] px-2.5 py-1 font-body text-[12px] font-bold text-slate">Not sent</span>;
+
+  // Step 1: Didit does the ID and the face together when it's set up; otherwise the photo page.
+  const startStep1 = async () => {
+    if (state === "not_configured") return navigate("/verify-id");
     setState("starting");
     setMessage("");
     const { data, error } = await supabase.functions.invoke(FN.kycStart, { body: {} });
-    if (error || !data) {
-      setState("error");
-      setMessage("The check couldn't start. Please try again in a minute.");
-      return;
-    }
+    if (error || !data) { setState("error"); setMessage("The check couldn't start. Please try again in a minute."); return; }
     if (data.state === "ok" && data.url) { setCheckUrl(data.url); setState("idle"); return; }
     if (data.state === "verified" || data.state === "in_review") { await v.reload(); setState("idle"); return; }
-    if (data.state === "not_configured") { setState("not_configured"); return; }
+    if (data.state === "not_configured") { setState("not_configured"); navigate("/verify-id"); return; }
     if (data.state === "too_many") { setState("too_many"); return; }
     setState("error");
     setMessage(data.error ?? "The check couldn't start. Please try again in a minute.");
   };
 
-  const Nav = profile?.role === "Traveller" ? TravelerNav : SenderNav;
-  const waiting = returned && !v.verified && !v.submitted && (!session || ["Not Started", "In Progress"].includes(session.status));
-  const declined = !v.verified && !v.submitted && session?.status === "Declined";
+  const done = v.loaded && (v.verified || v.submitted);
 
   return (
-    <div className="min-h-screen bg-background">
-      <Nav />
-      <main className="container mx-auto px-4 sm:px-6 py-10 max-w-xl">
-        <h1 className="font-display text-3xl text-ink">Verify your identity</h1>
-        <p className="font-body text-slate mt-2">
-          Everyone on EBAN is verified, so senders know who carries their parcel and travelers know who they're carrying for.
-        </p>
-
-        {!v.loaded ? (
-          <p className="mt-8 font-body text-sm text-slate" role="status">Loading...</p>
-        ) : v.verified ? (
-          <section className="mt-8 rounded-2xl border border-forest/30 bg-forest/10 p-6" role="status">
-            <p className="font-display text-xl text-ink flex items-center gap-2"><Check className="w-5 h-5 text-forest" aria-hidden /> You're verified</p>
-            <p className="font-body text-sm text-slate mt-2">Your document and face check have passed. You can use everything on EBAN.</p>
-            <button
-              type="button"
-              onClick={() => navigate(takeNext(profile?.role === "Traveller" ? "Traveller" : "Sender"))}
-              className="mt-4 h-11 px-5 rounded-xl bg-ink text-paper font-body text-sm font-semibold"
-            >
-              Continue
+    <div className="min-h-screen bg-[#FBF7EF]">
+      <div className="mx-auto max-w-md">
+        <div aria-hidden className="h-1.5" style={{ background: "repeating-linear-gradient(90deg,#A33327 0 18px,#D9A62A 18px 30px,#1F5B40 30px 44px,#0C1119 44px 50px)" }} />
+        {done ? (
+          // 6 · Both checks are in
+          <main className="px-[22px] pb-8 text-center">
+            <div className="py-3.5 text-left"><span className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</span></div>
+            <span className="mx-auto mb-[22px] mt-8 flex h-24 w-24 items-center justify-center rounded-full bg-forest text-paper"><Check className="h-11 w-11" strokeWidth={3} aria-hidden /></span>
+            <h1 className="font-display text-[32px] leading-tight text-ink">{v.verified ? "You're verified." : "Both checks are in."}</h1>
+            <p className="mb-6 mt-2.5 font-body text-[15px] text-slate">{v.verified ? "Your ID and face check have passed. A badge shows on your profile." : "A person at EBAN reviews them, usually within a day. You'll get a notification, and a badge shows on your profile."}</p>
+            <div className="mb-6 rounded-2xl border border-line bg-white p-3.5 text-left shadow-[0_1px_0_#E4DCCB,0_12px_28px_-18px_rgba(12,17,25,.35)]">
+              <div className="flex items-center justify-between py-1.5"><b className="font-body text-[15px] text-ink">Passport or ID</b>{chip(v.id)}</div>
+              <div className="flex items-center justify-between border-t border-line py-1.5"><b className="font-body text-[15px] text-ink">Face check</b>{chip(v.face)}</div>
+            </div>
+            <button type="button" onClick={() => navigate(onward)} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">
+              {role === "Sender" ? "See who's flying" : "Continue"} <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
-          </section>
-        ) : v.submitted ? (
-          <section className="mt-8 rounded-2xl border border-line bg-paper-2 p-6" role="status">
-            <p className="font-display text-xl text-ink flex items-center gap-2"><Clock className="w-5 h-5 text-brass-deep" aria-hidden /> A person at EBAN is finishing your check</p>
-            <p className="font-body text-sm text-slate mt-2">You'll get a notification when it's done. You don't need to do anything else.</p>
-          </section>
-        ) : waiting ? (
-          <section className="mt-8 rounded-2xl border border-line bg-paper-2 p-6" role="status" aria-live="polite">
-            <p className="font-display text-xl text-ink flex items-center gap-2"><Loader2 className="w-5 h-5 text-brass-deep motion-safe:animate-spin" aria-hidden /> Checking your result</p>
-            <p className="font-body text-sm text-slate mt-2">
-              Thanks for finishing. This usually takes under a minute, and you can leave this page: you'll get a notification either way.
-            </p>
-          </section>
+            {!v.verified && <p className="mt-3 font-body text-[13px] text-slate">You can look around and plan your parcel while we check.</p>}
+          </main>
         ) : (
-          <section className="mt-8 rounded-2xl border border-brass/40 bg-brass/10 p-6">
-            {declined && (
-              <div role="alert" className="mb-5 rounded-xl border border-kente/30 bg-kente/10 p-4 font-body text-sm text-ink">
-                <p className="font-semibold">Your last check didn't pass.</p>
-                <p className="mt-1 text-slate">{session?.reason ?? "Please try again in good light, with your whole passport or ID card in view."}</p>
-              </div>
-            )}
-            <p className="font-display text-xl text-ink">It takes about 2 minutes</p>
-            <ol className="mt-4 space-y-3 font-body text-sm text-ink">
-              <li className="flex gap-3"><IdCard className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Take a photo of your passport or national ID card.</strong></span></li>
-              <li className="flex gap-3"><ScanFace className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>Do a short face check.</strong> No talking, just your face on camera.</span></li>
-              <li className="flex gap-3"><ShieldCheck className="w-5 h-5 text-brass-deep shrink-0" aria-hidden /><span><strong>EBAN confirms it</strong> and sends you a notification.</span></li>
-            </ol>
-            <p className="mt-4 font-body text-xs text-slate">
-              Use the name on your EBAN profile, the same as on your document. Your documents are used only to confirm who you are.
-              See our <Link to="/privacy" className="underline">Privacy Policy</Link>.
-            </p>
+          // 3 · Verify your identity
+          <main className="pb-8">
+            <div className="flex items-center justify-between px-5 pb-1.5 pt-3">
+              <button type="button" onClick={() => navigate(-1)} aria-label="Back" className="-ml-2 flex h-11 w-11 items-center justify-center text-ink"><ArrowLeft className="h-6 w-6" /></button>
+              <Link to={onward} className="inline-flex min-h-11 items-center font-body text-[14px] font-bold text-ink underline">Skip for now</Link>
+            </div>
+            <div className="px-5">
+              <h1 className="mb-1 mt-1.5 font-display text-[30px] leading-[1.1] text-ink">Verify your identity.</h1>
+              <p className="mb-[18px] mt-1.5 font-body text-[15px] text-slate">You need this before you post or book. Two quick steps, one after the other. It protects you and the traveler. A person at EBAN checks them, usually within a day.</p>
 
-            {state === "not_configured" ? (
-              <div className="mt-5 rounded-xl border border-line bg-paper p-4 font-body text-sm text-ink">
-                <p>Two quick steps, one after the other. A person at EBAN checks them, usually within a day.</p>
-                {(() => {
-                  const idSent = v.id === "pending" || v.id === "approved";
-                  return (
-                    <Link
-                      to={idSent ? "/verify-identity" : "/verify-id"}
-                      className="mt-3 w-full h-12 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-ink text-paper font-semibold"
-                    >
-                      {idSent ? <><ScanFace className="w-4 h-4" aria-hidden /> Continue: face check</> : <><BookOpen className="w-4 h-4" aria-hidden /> Start: upload passport or ID</>}
-                    </Link>
-                  );
-                })()}
-              </div>
-            ) : state === "too_many" ? (
-              <p role="alert" className="mt-5 font-body text-sm text-kente">You've tried 3 times today. Please try again tomorrow, or contact EBAN if something isn't working.</p>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={start}
-                  disabled={state === "starting"}
-                  className="mt-5 w-full h-12 rounded-xl bg-ink text-paper font-body font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60"
-                >
-                  {state === "starting" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden /> Opening...</> : declined ? "Try again" : "Start my ID check"}
-                </button>
-                {state === "error" && <p role="alert" className="mt-3 font-body text-sm text-kente">{message}</p>}
-              </>
-            )}
-          </section>
+              {!v.loaded ? <p role="status" className="font-body text-[14px] text-slate">Loading…</p> : (
+                <>
+                  {(declined || v.id === "rejected" || v.face === "rejected") && (
+                    <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 font-body text-[14px] text-red-800">
+                      Your last check didn't pass. {session?.reason ?? "Try again in good light, with your whole passport or ID card in view."}
+                    </p>
+                  )}
+                  {waiting && <p role="status" className="mb-3 flex items-center gap-2 rounded-xl bg-[#F5EFE3] p-3 font-body text-[14px] text-ink"><Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> Checking your result. You can leave this page.</p>}
+
+                  {[
+                    { n: 1, title: "Passport or ID card", sub: "Take a photo of your passport or national ID card.", sent: idSent, label: declined ? "Try again" : "Start: upload passport or ID", go: startStep1 },
+                    { n: 2, title: "Short face check", sub: "Opens by itself after your ID. 12 seconds, no talking.", sent: faceSent, label: "Start: face check", go: () => navigate("/verify-identity") },
+                  ].map((st) => {
+                    const now = st.n === 1 ? !idSent : idSent && !faceSent;
+                    return (
+                      <div key={st.n} className={`mb-3 rounded-2xl bg-white p-4 ${now ? "border-2 border-ink shadow-[0_0_0_3px_#F2D27E]" : "border border-line opacity-65"}`}>
+                        <div className="flex items-start gap-3">
+                          <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full font-body font-extrabold ${st.sent ? "bg-forest text-paper" : now ? "bg-brass text-ink" : "bg-[#EFE7D6] text-slate"}`}>
+                            {st.sent ? <Check className="h-4 w-4" aria-hidden /> : now ? st.n : <Lock className="h-4 w-4" aria-hidden />}
+                          </span>
+                          <div>
+                            <p className={`font-body text-[11px] font-extrabold uppercase tracking-[0.12em] ${now ? "text-brass-deep" : "text-slate"}`}>Step {st.n} · {st.sent ? "Sent" : now ? "Now" : "Next"}</p>
+                            <b className="font-body text-[16px] text-ink">{st.title}</b>
+                            <p className="font-body text-[13px] text-slate">{st.sent ? "Sent. EBAN is reviewing it." : st.sub}</p>
+                          </div>
+                        </div>
+                        {now && (
+                          <button type="button" onClick={st.go} disabled={state === "starting" || state === "too_many"}
+                            className="mt-3.5 flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">
+                            {state === "starting" && st.n === 1 ? <><Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> Opening…</> : <>{st.label} <ArrowRight className="h-4 w-4" aria-hidden /></>}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {state === "too_many" && <p role="alert" className="font-body text-[14px] text-red-800">You've tried 3 times today. Please try again tomorrow, or message EBAN if something isn't working.</p>}
+                  {state === "error" && <p role="alert" className="font-body text-[14px] text-red-800">{message}</p>}
+
+                  <p className="mt-[18px] flex items-start gap-2.5 rounded-[14px] bg-[#F5EFE3] p-3.5 font-body text-[14px] text-ink">
+                    <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    <span>Only the EBAN team sees your ID and video. <Link to="/privacy" className="font-bold underline decoration-brass decoration-[1.5px] underline-offset-2">Privacy Policy</Link></span>
+                  </p>
+                </>
+              )}
+            </div>
+          </main>
         )}
-      </main>
+      </div>
 
       {checkUrl && (
         <div role="dialog" aria-modal="true" aria-label="Verify your identity" className="fixed inset-0 z-[150] bg-paper flex flex-col">

@@ -8,7 +8,7 @@ export const resetRedirect = () => `${window.location.origin}/reset-password`;
 export const friendlyAuthError = (message: string): string => {
   const m = message.toLowerCase();
   if (m.includes("invalid login credentials")) return "Wrong email or password.";
-  if (m.includes("email not confirmed")) return "Please confirm your email first. Check your inbox (and spam) for the link from EBAN.";
+  if (m.includes("email not confirmed")) return "Please confirm your email first with the 6-digit code we sent you.";
   if (m.includes("already registered") || m.includes("already been registered")) return "There's already an account with this email. Sign in instead, or reset your password.";
   if (m.includes("rate limit") || m.includes("too many")) return "Too many attempts. Wait a few minutes and try again.";
   if (m.includes("should be at least") || m.includes("password should")) return "Use at least 8 characters, with letters and numbers.";

@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Video, CheckCircle2, Clock, XCircle, RotateCcw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, XCircle, RotateCcw, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { errMsg } from "@/lib/marketplace";
-import { SenderNav } from "@/components/SenderNav";
-import { TravelerNav } from "@/components/TravelerNav";
-import { AdminNav } from "@/components/AdminNav";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { useVerification } from "@/hooks/useVerification";
-import { VerifySteps } from "@/components/VerifySteps";
 
 const SECONDS = 12;
 const TICKS = 72;
@@ -236,29 +232,30 @@ const VerifyIdentity = () => {
   const lit = Math.floor((elapsedMs / (SECONDS * 1000)) * TICKS);
   const ringOn = phase === "recording" || phase === "done";
 
-  const Nav = profile?.role === "Admin" ? AdminNav : profile?.role === "Traveller" ? TravelerNav : SenderNav;
   const canStart = !latest || latest.status === "rejected";
 
   return (
-    <div className="min-h-screen bg-background">
-      <Nav />
-      <div className="container mx-auto px-6 py-10 max-w-xl">
-        {v.loaded && <VerifySteps current={2} id={v.id} face={v.face} />}
-        <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink flex items-center gap-3">
-          <Video className="w-7 h-7 text-gold-dark" /> Face check
-        </h1>
-        <p className="font-body text-sm text-muted-foreground mt-2">
-          A 12-second video so the EBAN team can confirm you are a real person. You don't need to say anything. Senders and travelers both do this. A member of the team reviews every video by hand.
-        </p>
-
+    <div className="min-h-screen bg-ink text-paper">
+      <div className="mx-auto max-w-md px-6 pb-10">
+        <div className="-mx-1 flex items-center justify-between pb-1.5 pt-3">
+          <button type="button" onClick={() => navigate("/verify")} aria-label="Back" className="-ml-2 flex h-11 w-11 items-center justify-center"><ArrowLeft className="h-6 w-6" /></button>
+          <span className="font-body text-[14px] font-bold">Face check</span>
+          <span className="w-11" />
+        </div>
+        {phase === "idle" && (
+          <>
+            <h1 className="mt-6 text-center font-display text-[28px] leading-tight">A 12-second face check</h1>
+            <p className="mt-2 text-center font-body text-[14px] text-[#A9AFB8]">So EBAN knows you're a real person. No talking. A person at EBAN reviews every video.</p>
+          </>
+        )}
         {latest && (
-          <div className={`mt-6 rounded-2xl border p-5 font-body text-sm flex items-start gap-3 ${latest.status === "approved" ? "border-emerald-500/40 bg-emerald-500/10" : latest.status === "rejected" ? "border-destructive/40 bg-destructive/10" : "border-gold/40 bg-gold/10"}`}>
+          <div className={`mt-6 rounded-2xl border p-5 font-body text-sm flex items-start gap-3 ${latest.status === "approved" ? "border-emerald-500/40 bg-emerald-500/15" : latest.status === "rejected" ? "border-red-400/40 bg-red-900/30" : "border-brass/40 bg-brass/10"}`}>
             {latest.status === "approved" ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" /> : latest.status === "rejected" ? <XCircle className="w-5 h-5 text-destructive shrink-0" /> : <Clock className="w-5 h-5 text-gold-dark shrink-0" />}
             <div>
-              <p className="font-semibold text-foreground">
+              <p className="font-semibold text-paper">
                 {latest.status === "approved" ? "Your face check is approved" : latest.status === "rejected" ? "Your last video was not accepted" : "Your video is waiting for review"}
               </p>
-              <p className="text-muted-foreground text-xs mt-1">
+              <p className="text-[#A9AFB8] text-xs mt-1">
                 {latest.status === "pending" && "We usually review within a day. You will see a badge on your profile once it is approved."}
                 {latest.status === "approved" && "A badge shows on your profile so other people know you are verified."}
                 {latest.status === "rejected" && (latest.reviewer_note ? `Reason: ${latest.reviewer_note}. You can record a new one below.` : "You can record a new one below.")}
@@ -268,19 +265,19 @@ const VerifyIdentity = () => {
         )}
 
         {(canStart || phase === "done") && (
-          <div className="mt-6 bg-card rounded-2xl border border-border/80 p-6">
+          <div className={`mt-6 rounded-2xl p-6 ${phase === "idle" ? "border border-white/10 bg-white/5" : ""}`}>
             {phase === "idle" && (
               <>
-                <ol className="font-body text-sm text-foreground list-decimal pl-5 space-y-1.5 mb-5">
+                <ol className="font-body text-[15px] text-paper list-decimal pl-5 space-y-1.5 mb-5">
                   <li>Find good light and take off glasses or a hat.</li>
                   <li>Fit your face inside the circle and look at the camera.</li>
                   <li>Turn your head slowly when we tell you. It takes 12 seconds and sends by itself.</li>
                 </ol>
-                <label className="flex items-start gap-3 font-body text-xs text-muted-foreground mb-5 cursor-pointer">
-                  <input id="kyc-consent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />
+                <label className="flex items-start gap-3 font-body text-[13px] text-[#A9AFB8] mb-5 cursor-pointer">
+                  <input id="kyc-consent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#D9A62A]" />
                   <span>I agree to record a short video of my face. Only the EBAN team can watch it, and it is used only to check that I am a real person.</span>
                 </label>
-                <button disabled={!consent} onClick={openCamera} className="bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl disabled:opacity-50">
+                <button disabled={!consent} onClick={openCamera} className="flex h-[52px] w-full items-center justify-center rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-50">
                   Open camera
                 </button>
               </>
@@ -320,7 +317,7 @@ const VerifyIdentity = () => {
                 </div>
 
                 <div role="status" aria-live="polite" className="mt-5 min-h-[56px]">
-                  <p className="font-body text-lg font-semibold text-paper">
+                  <p className="font-display text-[26px] leading-tight text-paper">
                     {phase === "ready" && "Fit your face inside the circle"}
                     {phase === "recording" && step.title}
                     {phase === "sending" && "Sending your face check…"}
@@ -329,7 +326,7 @@ const VerifyIdentity = () => {
                   </p>
                   <p className="font-body text-sm text-paper/70 mt-1">
                     {phase === "ready" && "Good light, face clearly visible. Press start when you're ready."}
-                    {phase === "recording" && step.sub}
+                    {phase === "recording" && `${step.sub}. ${Math.max(0, SECONDS - elapsed)} seconds left.`}
                     {phase === "sending" && "Keep this page open"}
                     {phase === "done" && "EBAN will review it and let you know, usually within a day."}
                   </p>
@@ -349,7 +346,7 @@ const VerifyIdentity = () => {
                 )}
               </div>
             )}
-            {error && <p role="alert" className="font-body text-sm text-destructive mt-4">{error}</p>}
+            {error && <p role="alert" className="font-body text-sm text-red-300 mt-4">{error}</p>}
           </div>
         )}
 

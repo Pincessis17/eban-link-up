@@ -1,162 +1,150 @@
+// Sign up (mockup 1) and the 6-digit email code (mockup 2). After the code, senders go to the ID check.
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Mail, X } from "lucide-react";
+import signupHead from "@/assets/signup-head.jpg";
+import { supabase } from "@/integrations/supabase/client";
 import { rememberNext, takeNext } from "@/lib/nextPage";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowRight, CheckCircle2, Plane, Send } from "lucide-react";
-import { AuthShell, authInput, authLabel } from "@/components/AuthShell";
-import { resendConfirmation } from "@/lib/authEmails";
-import { AgreeLabel, CountrySelect } from "@/components/LegalGate";
+import { friendlyAuthError } from "@/lib/authEmails";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
+import { CodeBoxes, GoogleButton, IconField, Kente, OrLine, PasswordField } from "@/components/AuthParts";
+
+const RESEND_SECONDS = 60;
+const strongEnough = (p: string) => p.length >= 8 && /[A-Za-z]/.test(p) && /\d/.test(p);
+
+/** Where a new account goes once the email is confirmed: senders verify their ID first (they can skip). */
+const afterSignup = (role: "Sender" | "Traveller") => (role === "Sender" ? "/verify?welcome=1" : takeNext("Traveller"));
 
 const Signup = () => {
   const { signUp } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const role: "Sender" | "Traveller" = (params.get("as") ?? "").toLowerCase().startsWith("travel") ? "Traveller" : "Sender";
+  useEffect(() => { rememberNext(params.get("next")); }, [params]);
 
-  const routeOrigin = searchParams.get("originCity");
-  const routeDestination = searchParams.get("destinationCity");
-  const [fullName, setFullName] = useState("");
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"Sender" | "Traveller">(() =>
-    (searchParams.get("as") ?? "").toLowerCase().startsWith("travel") ? "Traveller" : "Sender",
-  );
-  // Where they were heading (e.g. "Post a request"): go there once the account is ready.
-  useEffect(() => { rememberNext(searchParams.get("next")); }, [searchParams]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [needsConfirmation, setNeedsConfirmation] = useState(false);
-  const [resendMsg, setResendMsg] = useState<string | null>(null);
-  const [country, setCountry] = useState("");
-  const [agree, setAgree] = useState(false);
+  const [codeFor, setCodeFor] = useState<string | null>(() => params.get("confirm"));
+  const [code, setCode] = useState("");
+  const [wait, setWait] = useState(() => (params.get("confirm") ? RESEND_SECONDS : 0));
+  const [note, setNote] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = window.setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [wait]);
+
+  const create = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError(null);
-    const { error, needsConfirmation } = await signUp(email, password, fullName, role, {
-      country,
-      termsVersion: TERMS_VERSION,
-      privacyVersion: PRIVACY_VERSION,
+    if (first.trim().length < 1 || last.trim().length < 1) return setError("Add your first and last name, as on your ID.");
+    if (!strongEnough(password)) return setError("Use at least 8 characters, with letters and numbers.");
+    setLoading(true);
+    const { error: err, needsConfirmation } = await signUp(email.trim(), password, `${first.trim()} ${last.trim()}`, role, {
+      country: "", termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION,
     });
     setLoading(false);
-    if (error) {
-      setError(error);
-      return;
-    }
+    if (err) return setError(err);
     if (needsConfirmation) {
-      setNeedsConfirmation(true);
+      setCodeFor(email.trim());
+      setCode("");
+      setWait(RESEND_SECONDS);
+      window.scrollTo(0, 0);
       return;
     }
-    if (role === "Sender" && routeOrigin && routeDestination) {
-      navigate(`/sender/new-request?${searchParams.toString()}`);
-      return;
-    }
-    navigate(takeNext(role));
+    navigate(afterSignup(role), { replace: true });
   };
 
-  if (needsConfirmation) {
+  const confirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!codeFor || code.length !== 6) return;
+    setLoading(true);
+    setError(null);
+    const { error: err } = await supabase.auth.verifyOtp({ email: codeFor, token: code, type: "signup" });
+    setLoading(false);
+    if (err) return setError(/expired|invalid/i.test(err.message) ? "That code is wrong or has expired. Check the latest email, or send a new code." : friendlyAuthError(err.message));
+    navigate(afterSignup(role), { replace: true });
+  };
+
+  const resend = async () => {
+    if (!codeFor || wait > 0) return;
+    setError(null);
+    const { error: err } = await supabase.auth.resend({ type: "signup", email: codeFor });
+    if (err) return setError(friendlyAuthError(err.message));
+    setNote("New code sent. Check your inbox.");
+    setWait(RESEND_SECONDS);
+  };
+
+  // 2 · Check your email
+  if (codeFor) {
     return (
-      <AuthShell headline="One account. Send or carry.">
-        <div className="w-12 h-12 rounded-full bg-forest/10 flex items-center justify-center mb-6">
-          <CheckCircle2 className="w-6 h-6 text-forest" />
+      <div className="min-h-screen bg-[#FBF7EF]">
+        <div className="mx-auto max-w-md">
+          <Kente />
+          <div className="flex items-center justify-between px-5 py-3">
+            <button type="button" onClick={() => { setCodeFor(null); setError(null); }} aria-label="Back" className="-ml-2 flex h-11 w-11 items-center justify-center text-ink"><ArrowLeft className="h-6 w-6" /></button>
+            <span className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</span>
+            <span className="w-11" />
+          </div>
+          <form onSubmit={confirm} className="px-5 pb-10 text-center">
+            <span className="mx-auto mt-4 flex h-[76px] w-[76px] items-center justify-center rounded-full bg-brass text-ink"><Mail className="h-8 w-8" aria-hidden /></span>
+            <h1 className="mt-5 font-display text-[32px] leading-tight text-ink">Check your email.</h1>
+            <p className="mt-1 font-body text-[15px] text-slate">We sent a 6-digit code to<br /><b className="text-ink">{codeFor}</b></p>
+            <p className="mb-2 mt-7 text-left font-body text-[12px] font-extrabold tracking-[0.12em] text-slate">CODE FROM THE EMAIL</p>
+            <CodeBoxes value={code} onChange={setCode} />
+            {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-left font-body text-[14px] text-red-800">{error}</p>}
+            {note && !error && <p role="status" className="mt-3 font-body text-[14px] text-forest">{note}</p>}
+            <button type="submit" disabled={loading || code.length !== 6} className="mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">
+              {loading ? "Checking…" : <>Confirm and continue <ArrowRight className="h-4 w-4" aria-hidden /></>}
+            </button>
+            <p className="mt-4 font-body text-[14px] text-slate">
+              No email? Check spam, or{" "}
+              {wait > 0 ? <>send a new code in <b className="text-ink">{Math.floor(wait / 60)}:{String(wait % 60).padStart(2, "0")}</b></> : <button type="button" onClick={resend} className="min-h-11 font-bold text-ink underline">send a new code</button>}
+            </p>
+            <button type="button" onClick={() => { setCodeFor(null); setError(null); setNote(null); }} className="mt-1 min-h-11 font-body text-[14px] font-bold text-brass-deep underline">Use a different email</button>
+          </form>
         </div>
-        <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Check your email.</h1>
-        <p className="font-body text-sm text-slate mt-3 mb-8 leading-relaxed">
-          We sent a link to <strong className="text-ink">{email}</strong> from <strong className="text-ink">EBAN</strong>. Tap it to confirm your email and you're in.
-          Not there after a few minutes? Check your spam folder.
-        </p>
-        <button
-          type="button"
-          onClick={async () => setResendMsg((await resendConfirmation(email)) ?? "Sent again. Check your inbox.")}
-          className="font-body text-sm text-brass-deep hover:text-ink underline mb-6"
-        >
-          Send the link again
-        </button>
-        {resendMsg && <p className="font-body text-xs text-slate -mt-4 mb-6">{resendMsg}</p>}
-        <Link to="/login" className="w-full h-11 bg-brass text-ink font-body font-semibold text-sm rounded-lg hover:bg-[#CB9A22] flex items-center justify-center gap-2">
-          Go to sign in <ArrowRight className="w-4 h-4" />
-        </Link>
-      </AuthShell>
+      </div>
     );
   }
 
-  const roleBtn = (r: "Sender" | "Traveller", label: string, Icon: typeof Send) => (
-    <button
-      type="button"
-      onClick={() => setRole(r)}
-      aria-pressed={role === r}
-      className={`h-10 rounded-md font-body text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors ${
-        role === r ? "bg-ink text-paper" : "text-slate hover:text-ink"
-      }`}
-    >
-      <Icon className="w-3.5 h-3.5" /> {label}
-    </button>
-  );
-
+  // 1 · Create your account
   return (
-    <AuthShell headline="One account. Send or carry.">
-      <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Create your account.</h1>
-      <p className="font-body text-sm text-slate mt-2 mb-7">You can switch between sending and traveling any time.</p>
-
-      {routeOrigin && routeDestination && (
-        <p className="font-body text-sm text-brass-deep bg-brass/10 border border-brass/30 rounded-lg px-3 py-2 mb-5">
-          Your request will start with <strong>{routeOrigin}</strong> → <strong>{routeDestination}</strong>.
-        </p>
-      )}
-
-      {error && (
-        <div className="bg-kente/10 border border-kente/30 text-kente rounded-lg p-3 mb-5 text-sm font-body">{error}</div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <span className={authLabel}>Start as</span>
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-paper-2 border border-line">
-            {roleBtn("Sender", "Sending", Send)}
-            {roleBtn("Traveller", "Traveling", Plane)}
+    <div className="min-h-screen bg-[#FFFDF8]">
+      <div className="relative mx-auto max-w-md">
+        <img src={signupHead} alt="EBAN. Create your account. Join EBAN to send items or travel and earn." className="block aspect-[390/202] w-full object-cover" />
+        <Link to="/?view=site" aria-label="Close" className="absolute right-3 top-3.5 flex h-11 w-11 items-center justify-center rounded-full bg-white/70 text-ink"><X className="h-4 w-4" /></Link>
+        <form onSubmit={create} className="relative -mt-[26px] min-h-[600px] rounded-t-[32px] bg-[#FFFDF8] px-[22px] pb-8 pt-[26px] shadow-[0_-8px_24px_-18px_rgba(12,17,25,.4)]">
+          <GoogleButton label={role === "Traveller" ? "Sign up with Google" : "Sign up with Google"} onError={setError} />
+          <OrLine />
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <IconField icon="user" label="First name" autoComplete="given-name" required value={first} onChange={(e) => setFirst(e.target.value)} />
+              <IconField icon="user" label="Last name" autoComplete="family-name" required value={last} onChange={(e) => setLast(e.target.value)} />
+            </div>
+            <IconField icon="mail" label="Email address" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <PasswordField id="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <p className="font-body text-[12px] text-slate">At least 8 characters, with letters and numbers. Use the name on your ID.</p>
           </div>
-        </div>
-        <div>
-          <label className={authLabel} htmlFor="name">Full legal name</label>
-          <input id="name" type="text" required autoComplete="name" className={authInput} placeholder="As it appears on your ID" value={fullName} onChange={(e) => setFullName(e.target.value)} />
-        </div>
-        <div>
-          <label className={authLabel} htmlFor="email">Email address</label>
-          <input id="email" type="email" required autoComplete="email" className={authInput} placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div>
-          <label className={authLabel} htmlFor="password">Password</label>
-          <input
-            id="password" type="password" required minLength={8} autoComplete="new-password" className={authInput}
-            placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)}
-            pattern="(?=.*[A-Za-z])(?=.*\d).{8,}" title="At least 8 characters, with at least one letter and one number"
-          />
-          <p className="font-body text-xs text-slate mt-1.5">At least 8 characters, with letters and numbers.</p>
-        </div>
-        <div>
-          <label className={authLabel} htmlFor="country">Country you live in</label>
-          <CountrySelect id="country" value={country} onChange={setCountry} />
-        </div>
-        <label className="flex items-start gap-3 font-body text-sm text-ink">
-          <input type="checkbox" required checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#B07D22]" />
-          <span><AgreeLabel /></span>
-        </label>
-        {/* Country and the agreement box are both required: the browser points to whichever is missing, instead of a silently greyed-out button. */}
-        <button type="submit" disabled={loading} className="w-full h-11 bg-brass text-ink font-body font-semibold text-sm rounded-lg hover:bg-[#CB9A22] disabled:opacity-60 flex items-center justify-center gap-2 mt-2">
-          {loading ? "Creating account..." : "Create account"} <ArrowRight className="w-4 h-4" />
-        </button>
-      </form>
-
-      <p className="font-body text-xs text-slate mt-5 leading-relaxed">
-        EBAN is a marketplace: senders and travelers are responsible for what they send and carry.
-      </p>
-      <p className="font-body text-sm text-slate mt-4">
-        Already have an account? <Link to="/login" className="inline-flex min-h-[44px] items-center font-semibold text-brass-deep hover:underline">Log in</Link>
-      </p>
-    </AuthShell>
+          {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 font-body text-[14px] text-red-800">{error}</p>}
+          <button type="submit" disabled={loading} className="mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">
+            {loading ? "Creating account…" : <>Create account <ArrowRight className="h-4 w-4" aria-hidden /></>}
+          </button>
+          <p className="mt-4 text-center font-body text-[12px] text-slate">
+            By creating an account, you agree to EBAN's<br />
+            <Link to="/terms" className="font-bold text-ink underline">Terms of Service</Link> and <Link to="/privacy" className="font-bold text-ink underline">Privacy Policy</Link>.
+          </p>
+          <p className="mt-4 text-center font-body text-[14px] text-ink">Already have an account? <Link to="/login" className="inline-flex min-h-11 items-center font-bold underline">Log in</Link></p>
+        </form>
+      </div>
+    </div>
   );
 };
 
 export default Signup;
-

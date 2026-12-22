@@ -1,18 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Upload, ShieldCheck, CheckCircle2, Clock, XCircle, ScanFace, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { errMsg } from "@/lib/marketplace";
-import { SenderNav } from "@/components/SenderNav";
-import { TravelerNav } from "@/components/TravelerNav";
-import { AdminNav } from "@/components/AdminNav";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { useVerification } from "@/hooks/useVerification";
-import { VerifySteps } from "@/components/VerifySteps";
 
-const DOCUMENT_TYPES = ["Passport", "National ID", "Driver's License", "Student ID"];
+const DOCUMENT_TYPES = ["Passport", "National ID"];
 type Doc = { id: string; status: string; id_document_type: string; reviewer_note: string | null; created_at: string };
 
 const VerifyId = () => {
@@ -69,82 +65,87 @@ const VerifyId = () => {
     }
   };
 
-  const Nav = profile?.role === "Admin" ? AdminNav : profile?.role === "Traveller" ? TravelerNav : SenderNav;
-  const Icon = latest?.status === "approved" ? CheckCircle2 : latest?.status === "pending" ? Clock : latest?.status === "rejected" ? XCircle : ShieldCheck;
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file || !file.type.startsWith("image/")) { setPreview(null); return; }
+    const u = URL.createObjectURL(file);
+    setPreview(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  const corner = "absolute h-[34px] w-[34px] border-brass";
 
   return (
-    <div className="min-h-screen bg-background">
-      <Nav />
-      <div className="container mx-auto px-4 sm:px-6 py-10 max-w-2xl">
-        {v.loaded && <VerifySteps current={1} id={v.id} face={v.face} />}
-        <div className="flex items-center gap-4 mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-gold flex items-center justify-center">
-            <Icon className="w-6 h-6 text-accent-foreground" />
-          </div>
-          <div>
-            <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Upload your ID</h1>
-            <p className="font-body text-sm text-slate mt-2">
-              Everyone on EBAN, senders and travelers, shows an ID. Only the EBAN team can see it.
-            </p>
-          </div>
+    <div className="min-h-screen bg-ink text-paper">
+      <div className="mx-auto max-w-md pb-10">
+        <div className="flex items-center justify-between px-5 pb-1.5 pt-3">
+          <button type="button" onClick={() => navigate("/verify")} aria-label="Back" className="-ml-2 flex h-11 w-11 items-center justify-center"><ArrowLeft className="h-6 w-6" /></button>
+          <span className="font-body text-[14px] font-bold">Passport or ID card</span>
+          <span className="w-11" />
         </div>
 
-        {latest?.status === "approved" && (
-          <div className="mb-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 font-body text-sm text-emerald-800">Your ID is verified. Nothing more to do here.</div>
-        )}
-        {latest?.status === "pending" && (
-          <div className="mb-6 rounded-2xl border border-gold/30 bg-gold/10 p-5 font-body text-sm text-foreground">Your ID is with our team for review.</div>
-        )}
-        {latest?.status === "rejected" && (
-          <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-5 font-body text-sm text-destructive">
-            Your last ID was not accepted{latest.reviewer_note ? `: ${latest.reviewer_note}` : "."} Please upload a clearer one.
+        {blocked ? (
+          <div className="px-[22px] pt-10 text-center">
+            <p className="font-display text-[26px]">{latest.status === "approved" ? "Your ID is verified" : "Your ID is with EBAN"}</p>
+            <p className="mt-2 font-body text-[14px] text-[#A9AFB8]">{latest.status === "approved" ? "Nothing more to do here." : "A person at EBAN reviews it, usually within a day."}</p>
+            <Link to={faceSent ? "/verify" : "/verify-identity"} className="mt-8 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">
+              {faceSent ? "See your status" : <>Next: face check <ArrowRight className="h-4 w-4" aria-hidden /></>}
+            </Link>
           </div>
-        )}
-
-        {blocked && v.loaded && !faceSent && (
-          <Link to="/verify-identity" className="mb-6 w-full h-12 rounded-xl bg-ink text-paper font-body font-semibold inline-flex items-center justify-center gap-2">
-            <ScanFace className="w-4 h-4" aria-hidden /> Next: face check <ArrowRight className="w-4 h-4" aria-hidden />
-          </Link>
-        )}
-
-        {!blocked && (
-          <form onSubmit={submit} className="bg-card rounded-2xl p-6 sm:p-8 border border-border/80 space-y-6">
-            <div>
-              <label htmlFor="id-doc-type" className="font-body text-xs font-semibold uppercase tracking-wider text-foreground mb-2 block">Document type</label>
-              <select id="id-doc-type" value={docType} onChange={(e) => setDocType(e.target.value)}
-                className="w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/20">
-                {DOCUMENT_TYPES.map((t) => <option key={t}>{t}</option>)}
-              </select>
+        ) : (
+          <form onSubmit={submit} className="px-[22px] pt-[26px] text-center">
+            <p className="font-display text-[26px]">{file ? "Check your photo" : "Fit your ID in the frame"}</p>
+            <p className="mb-[26px] mt-1.5 font-body text-[14px] text-[#A9AFB8]">{file ? "Can you read every word? Is the whole card in view?" : "Good light, whole card in view, no glare."}</p>
+            {latest?.status === "rejected" && !file && (
+              <p role="alert" className="mb-4 rounded-xl bg-red-900/40 p-3 text-left font-body text-[14px]">Your last ID wasn't accepted{latest.reviewer_note ? `: ${latest.reviewer_note}` : "."} Take a clearer photo.</p>
+            )}
+            <div className="relative mx-1.5 h-[220px] overflow-hidden rounded-[18px]" style={{ background: "linear-gradient(135deg,#2A3342,#1A2230)" }}>
+              {preview ? (
+                <img src={preview} alt="Your ID photo" className="h-full w-full object-contain" />
+              ) : file ? (
+                <p className="flex h-full items-center justify-center px-10 font-body text-[14px] break-all">{file.name}</p>
+              ) : (
+                <>
+                  <span aria-hidden className="absolute left-10 top-[58px] h-[100px] w-20 rounded-[10px] border-2 border-dashed border-[#5F6672]" />
+                  <span aria-hidden className="absolute left-[140px] right-10 top-[70px] grid gap-3">{[0, 1, 2, 3].map((k) => <span key={k} className="h-2.5 rounded-full bg-[#3B4252]" />)}</span>
+                </>
+              )}
+              <span aria-hidden className={`${corner} left-3.5 top-3.5 rounded-tl-lg border-l-4 border-t-4`} />
+              <span aria-hidden className={`${corner} right-3.5 top-3.5 rounded-tr-lg border-r-4 border-t-4`} />
+              <span aria-hidden className={`${corner} bottom-3.5 left-3.5 rounded-bl-lg border-b-4 border-l-4`} />
+              <span aria-hidden className={`${corner} bottom-3.5 right-3.5 rounded-br-lg border-b-4 border-r-4`} />
             </div>
-            <div>
-              <label htmlFor="id-doc-file" className="font-body text-xs font-semibold uppercase tracking-wider text-foreground mb-2 block">Photo or scan</label>
-              {/* The real file input is invisible over the drop zone, so show its keyboard focus on the zone itself. */}
-              <div className="border-2 border-dashed border-border/80 rounded-2xl p-8 text-center bg-secondary/30 relative focus-within:border-gold focus-within:ring-2 focus-within:ring-ring">
-                <input id="id-doc-file" type="file" accept="image/*,.pdf" required aria-describedby="id-doc-file-help" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-                <Upload className="w-9 h-9 text-gold-dark/60 mx-auto mb-3" />
-                <p className="font-body text-sm font-semibold text-foreground break-all">{file ? file.name : "Tap to choose a photo or PDF"}</p>
-                <p id="id-doc-file-help" className="font-body text-sm text-slate mt-2">PNG, JPG or PDF, up to 10MB. All four corners visible.</p>
-              </div>
-            </div>
-            <button type="submit" disabled={uploading || !file}
-              className="w-full bg-gradient-gold text-accent-foreground font-body font-semibold text-xs py-4 rounded-xl hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2">
-              <Upload className="w-4 h-4" /> {uploading ? "Submitting..." : "Submit ID for review"}
-            </button>
-          </form>
-        )}
 
-        {docs.length > 1 && (
-          <div className="mt-8">
-            <h3 className="font-display text-xl font-light mb-3">History</h3>
-            <div className="grid gap-2">
-              {docs.map((d) => (
-                <div key={d.id} className="flex justify-between p-4 rounded-xl border border-border/80 bg-card font-body text-sm">
-                  <span>{d.id_document_type} · {new Date(d.created_at).toLocaleDateString()}</span>
-                  <span className="uppercase text-xs font-semibold tracking-wider">{d.status}</span>
-                </div>
+            <div className="mt-[22px] flex justify-center gap-2.5" role="group" aria-label="Document type">
+              {["Passport", "National ID"].map((t) => (
+                <button key={t} type="button" aria-pressed={docType === t} onClick={() => setDocType(t)}
+                  className={`min-h-11 rounded-full px-4 font-body text-[13px] font-bold ${docType === t ? "bg-brass text-ink" : "bg-[#1A2230] text-paper"}`}>{t}</button>
               ))}
             </div>
-          </div>
+
+            {file ? (
+              <div className="mt-8 space-y-2.5">
+                <button type="submit" disabled={uploading} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">
+                  {uploading ? "Sending…" : <>Looks good, send <ArrowRight className="h-4 w-4" aria-hidden /></>}
+                </button>
+                <label className="flex h-[52px] w-full cursor-pointer items-center justify-center rounded-xl border-[1.5px] border-white/25 font-body text-[15px] font-bold">
+                  Retake
+                  <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                </label>
+              </div>
+            ) : (
+              <>
+                <label className="mx-auto mt-[30px] flex h-[76px] w-[76px] cursor-pointer items-center justify-center rounded-full border-4 border-paper focus-within:ring-2 focus-within:ring-brass" aria-label="Take the photo">
+                  <span className="h-[60px] w-[60px] rounded-full bg-brass" aria-hidden />
+                  <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take the photo" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                </label>
+                <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center font-body text-[13px] font-bold text-brass underline">
+                  Or choose a photo or PDF
+                  <input type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                </label>
+                <p className="mt-2 font-body text-[13px] text-[#A9AFB8]">The face check opens straight after.</p>
+              </>
+            )}
+          </form>
         )}
       </div>
     </div>

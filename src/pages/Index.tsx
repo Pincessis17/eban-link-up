@@ -1,449 +1,330 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Check, X, ShieldCheck, Lock, FileSignature, Menu } from "lucide-react";
+// Public homepage, direction B from the mockups: photo hero with a booking card, open trips,
+// how it works, "Safe by design" photo section, price converter, FAQ with WhatsApp support.
+import { useEffect, useState } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowRight, ArrowLeftRight, Check, Minus, Plus } from "lucide-react";
 import ebanSymbol from "@/assets/eban-symbol.png";
-import studentsPhoto from "@/assets/hero-students.jpg";
+import heroArt from "@/assets/landing-hero.jpg";
+import safePhoto from "@/assets/landing-safe.jpg";
+import { supabase } from "@/integrations/supabase/client";
 import { SUPPORT_WHATSAPP_URL } from "@/lib/siteConfig";
-import { AvailableTrips, RouteCodes, codeOf, shortDate, useOpenRoutes } from "@/components/AvailableTrips";
-import { FeedbackWall } from "@/components/FeedbackWall";
-import { FaqSection } from "@/components/FaqSection";
-import { EbanLogo } from "@/components/AppNav";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useAuth } from "@/hooks/useAuth";
-import { usePlatformFee } from "@/lib/fees";
-import { Photo } from "@/components/Photo";
+import { quote, usePricing } from "@/lib/pricing";
+import { formatMoney, useCurrency } from "@/lib/currency";
 
-const Reveal = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+const KENTE = { background: "repeating-linear-gradient(90deg,#A33327 0 18px,#D9A62A 18px 30px,#1F5B40 30px 44px,#0C1119 44px 50px)" };
+const card = "rounded-2xl border border-line bg-white shadow-[0_1px_0_#E4DCCB,0_12px_28px_-18px_rgba(12,17,25,.35)]";
+const eyebrow = "font-body text-[11px] font-extrabold uppercase tracking-[0.16em] text-brass-deep";
+const code3 = (city: string) => ({ Accra: "ACC", "Port Louis": "MRU" } as Record<string, string>)[city] ?? city.slice(0, 3).toUpperCase();
+
+/** Price for any weight. Over the one-parcel limit it goes as several parcels, one checked bag each. */
+function usePriceFor(kgText: string) {
+  const pricing = usePricing();
+  const kg = Math.max(0, parseFloat(kgText) || 0);
+  const max = pricing.maxKg;
+  const n = kg > max ? Math.ceil(kg / max) : 1;
+  const parts = n > 1 ? [...Array(n - 1).fill(max), Math.round((kg - max * (n - 1)) * 100) / 100] : [kg];
+  const sum = parts.reduce((a, k) => {
+    if (!(k > 0)) return a;
+    const q = quote(k, "eban_checked", pricing);
+    return { total: a.total + Math.round(q.total), traveler: a.traveler + q.traveler };
+  }, { total: 0, traveler: 0 });
+  return { kg, n, max, ...sum, pricing };
+}
+
+const startLink = (signedIn: boolean, to: string) => (signedIn ? to : `/signup?next=${encodeURIComponent(to)}`);
+
+type Trip = { origin_city: string; destination_city: string; departure_date: string; available_kg: number };
+
+const useOpenTrips = () => {
+  const [trips, setTrips] = useState<Trip[] | null>(null);
   useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.12 }
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
+    supabase.from("trips").select("origin_city, destination_city, departure_date, available_kg")
+      .eq("status", "open").gte("departure_date", new Date().toISOString().slice(0, 10)).gt("available_kg", 0)
+      .order("departure_date").limit(50)
+      .then(({ data }) => setTrips((data as Trip[]) ?? []));
   }, []);
-  return (
-    <div ref={ref} className={`transition-all duration-700 ease-out motion-reduce:transition-none ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"} ${className}`}>
-      {children}
-    </div>
-  );
+  return trips;
 };
 
-const NAV_LINKS = [
-  { href: "#how-it-works", label: "How it works" },
-  { href: "#routes", label: "Routes" },
-  { href: "#safety", label: "Safety" },
-  { href: "#pricing", label: "Pricing" },
-];
-
-const Navbar = () => {
-  const { user, profile, signOut } = useAuth();
-  const [open, setOpen] = useState(false);
+const Header = () => {
+  const { user, profile } = useAuth();
   const home = profile?.role === "Admin" ? "/admin/bookings" : profile?.role === "Traveller" ? "/traveler" : "/sender/requests";
-
   return (
-    <header className="sticky top-0 z-50 bg-paper/95 backdrop-blur">
-      <div className="kente-rail" />
-      <div className="container mx-auto flex h-16 items-center justify-between gap-4">
-        <EbanLogo to="/?view=site" sub="Peer delivery" />
-        <nav className="hidden md:flex items-center gap-8" aria-label="Main">
-          {NAV_LINKS.map((l) => (
-            <a key={l.href} href={l.href} className="font-body text-[14px] text-ink/80 hover:text-ink transition-colors">{l.label}</a>
-          ))}
-        </nav>
-        <div className="flex items-center gap-2">
-          {user ? (
-            <>
-              <Link to={home} className="hidden sm:inline-flex h-10 items-center px-4 rounded-lg font-body text-sm font-semibold text-ink hover:bg-paper-2">
-                {profile?.role === "Admin" ? "Admin" : "My account"}
-              </Link>
-              <button onClick={signOut} className="h-10 px-4 rounded-lg border border-line bg-white font-body text-sm font-semibold text-ink hover:bg-paper-2">Sign out</button>
-            </>
-          ) : (
-            <>
-              <Link to="/login" className="hidden sm:inline-flex h-10 items-center px-4 rounded-lg font-body text-sm font-semibold text-ink hover:bg-paper-2">Log in</Link>
-              <Link to="/signup?next=/sender/new-request" className="inline-flex h-11 items-center px-4 rounded-lg bg-brass font-body text-sm font-semibold text-ink whitespace-nowrap hover:bg-[#CB9A22]">Send a parcel</Link>
-            </>
-          )}
-          <button className="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink hover:bg-paper-2" onClick={() => setOpen((o) => !o)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-menu">
-            {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
-      </div>
-      {open && (
-        <nav id="mobile-menu" className="md:hidden container mx-auto flex flex-col pb-3" aria-label="Main">
-          {[...NAV_LINKS, { href: "#faq", label: "Questions" }].map((l) => (
-            <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="flex min-h-[44px] items-center font-body text-[15px] text-ink border-b border-line">{l.label}</a>
-          ))}
-          {user ? (
-            <Link to={home} onClick={() => setOpen(false)} className="flex min-h-[44px] items-center font-body text-[15px] font-semibold text-ink">
-              {profile?.role === "Admin" ? "Admin" : "My account"}
-            </Link>
-          ) : (
-            <Link to="/login" onClick={() => setOpen(false)} className="flex min-h-[44px] items-center font-body text-[15px] font-semibold text-ink">
-              Log in
-            </Link>
-          )}
-        </nav>
-      )}
-      <div className="kente-rail" />
-    </header>
+    <div className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
+      <Link to="/?view=site" className="flex min-h-11 items-center" aria-label="EBAN homepage">
+        <span className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</span>
+      </Link>
+      <nav className="flex items-center gap-2" aria-label="Main">
+        <a href="#how" className="hidden min-h-11 items-center px-3 font-body text-[14px] font-bold text-ink md:inline-flex">How it works</a>
+        <a href="#prices" className="hidden min-h-11 items-center px-3 font-body text-[14px] font-bold text-ink md:inline-flex">Prices</a>
+        {user ? (
+          <Link to={home} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink px-4 font-body text-[13px] font-bold text-ink">My account</Link>
+        ) : (
+          <>
+            <Link to="/login" className="hidden min-h-11 items-center px-3 font-body text-[14px] font-bold text-ink sm:inline-flex">Log in</Link>
+            <Link to="/signup?as=traveler&next=/traveler/new-trip" className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink px-4 font-body text-[13px] font-bold text-ink">Become a traveler</Link>
+          </>
+        )}
+      </nav>
+    </div>
   );
 };
 
-const HeroCard = () => {
-  const { routes, loading } = useOpenRoutes();
-  const r = routes[0];
+const BookingCard = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [kgText, setKgText] = useState("2");
+  const p = usePriceFor(kgText);
+  const r = p.pricing.route;
   return (
-    <div className="absolute -bottom-10 left-4 right-4 sm:left-auto sm:right-6 sm:w-[330px] bg-white rounded-2xl border border-line p-5 shadow-[var(--shadow-elevated)]">
-      <div className="flex items-center justify-between mb-4">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-forest/10 px-2.5 py-1 font-body text-[12px] font-medium text-forest">
-          <span className="w-1.5 h-1.5 rounded-full bg-forest" /> {r ? "Space open" : "How a trip looks"}
-        </span>
-        <span className="inline-flex items-center gap-1 font-body text-[12px] text-forest"><ShieldCheck className="w-3.5 h-3.5" /> ID checked</span>
+    <div className={`${card} p-[18px]`}>
+      <div className="flex items-center gap-2.5">
+        <div className="flex-1 rounded-xl bg-[#F5EFE3] px-3 py-2.5">
+          <p className="font-body text-[11px] font-extrabold tracking-[0.1em] text-slate">FROM</p>
+          <p className="font-body text-[26px] font-extrabold leading-tight text-ink">{code3(r.origin_city)}</p>
+          <p className="font-body text-[12px] text-slate">{r.origin_city}</p>
+        </div>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-brass" aria-hidden><ArrowLeftRight className="h-4 w-4" /></span>
+        <div className="flex-1 rounded-xl bg-[#F5EFE3] px-3 py-2.5 text-right">
+          <p className="font-body text-[11px] font-extrabold tracking-[0.1em] text-slate">TO</p>
+          <p className="font-body text-[26px] font-extrabold leading-tight text-ink">{code3(r.destination_city)}</p>
+          <p className="font-body text-[12px] text-slate">{r.destination_city}</p>
+        </div>
       </div>
-      {loading ? (
-        <div className="h-20 rounded-lg bg-paper-2 animate-pulse" />
-      ) : (
-        <>
-          <RouteCodes from={r ? codeOf(r.origin_city) : "ACC"} to={r ? codeOf(r.destination_city) : "LHR"} size="lg" />
-          <div className="grid grid-cols-3 gap-3 mt-5 pt-4 border-t border-line">
-            <div><p className="text-[10px] font-body font-semibold uppercase tracking-[0.12em] text-slate">Departs</p><p className="font-body text-sm font-semibold text-ink mt-1">{r ? shortDate(r.next) : "Your date"}</p></div>
-            <div><p className="text-[10px] font-body font-semibold uppercase tracking-[0.12em] text-slate">Space</p><p className="font-body text-sm font-semibold text-ink mt-1">{r ? `${r.kg} kg` : "Up to 23 kg"}</p></div>
-            <div><p className="text-[10px] font-body font-semibold uppercase tracking-[0.12em] text-slate">Trips</p><p className="font-body text-sm font-semibold text-ink mt-1">{r ? r.trips : "Open"}</p></div>
-          </div>
-        </>
+      <div className="mt-3 flex gap-2.5">
+        <label className="block flex-1 rounded-xl border-[1.5px] border-ink px-3 py-2.5">
+          <span className="block font-body text-[11px] font-extrabold tracking-[0.1em] text-slate">PARCEL WEIGHT</span>
+          <span className="flex items-baseline gap-1">
+            <input type="number" min="0.5" step="0.5" inputMode="decimal" value={kgText} onChange={(e) => setKgText(e.target.value)} aria-label="Parcel weight in kilograms"
+              className="w-[70px] border-0 bg-transparent p-0 font-body text-[20px] font-extrabold text-ink outline-none" />
+            <b className="font-body text-ink">kg</b>
+          </span>
+        </label>
+        <div className="flex-1 rounded-xl bg-ink px-3 py-2.5 text-paper">
+          <p className="font-body text-[11px] font-extrabold tracking-[0.1em] text-brass">YOU PAY</p>
+          <p className="font-body text-[20px] font-extrabold">{p.kg > 0 ? `$${p.total.toLocaleString("en-US")}` : "—"}</p>
+          <p className="font-body text-[11px] text-[#C9CED6]">all in, EBAN-checked</p>
+        </div>
+      </div>
+      <button type="button" onClick={() => navigate(startLink(!!user, "/sender/trips"))}
+        className="mt-3.5 flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">
+        Find a traveler <ArrowRight className="h-4 w-4" aria-hidden />
+      </button>
+      {tripsThisMonth != null && tripsThisMonth > 0 && (
+        <p className="mt-2.5 text-center font-body text-[13px] text-slate">{tripsThisMonth} {tripsThisMonth === 1 ? "trip" : "trips"} leaving this month</p>
       )}
     </div>
   );
 };
 
-const Hero = () => (
-  <section className="bg-paper">
-    <div className="container mx-auto grid lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-16 items-center pt-12 pb-24 md:pt-20 md:pb-28">
-      <div className="animate-fade-up">
-        <p className="eyebrow mb-5">Accra → Mauritius</p>
-        <h1 className="font-display text-[44px] leading-[1.02] sm:text-6xl lg:text-[72px] text-ink">
-          Send it with someone already flying.
-        </h1>
-        <p className="font-body text-lg text-slate leading-relaxed mt-5 max-w-[520px]">
-          EBAN checks it, seals it, and holds your money till it lands.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-3 mt-8">
-          <Link to="/signup?next=/sender/new-request" className="inline-flex h-12 items-center justify-center gap-2 px-6 rounded-lg bg-brass font-body text-[15px] font-semibold text-ink hover:bg-[#CB9A22]">
-            Send a parcel <ArrowRight className="w-4 h-4" />
-          </Link>
-          <a href="#routes" className="inline-flex h-12 items-center justify-center px-6 rounded-lg border border-line bg-white font-body text-[15px] font-semibold text-ink hover:bg-paper-2">
-            Browse open trips
-          </a>
+const Hero = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => (
+  <section>
+    <div className="relative overflow-hidden" style={{ background: "linear-gradient(180deg,#FBF7EF 0%,#FDEAC5 45%,#F6D9A6 100%)" }}>
+      <div aria-hidden className="h-1.5" style={KENTE} />
+      <Header />
+      <div className="relative mx-auto max-w-6xl lg:grid lg:grid-cols-[1fr_1fr] lg:items-end lg:gap-10">
+        <div className="relative z-10 px-5 pt-7 lg:pb-40 lg:pt-16">
+          <p className={eyebrow}>Accra ⇄ Mauritius</p>
+          <h1 className="mt-2.5 font-display text-[42px] leading-[1.05] text-ink md:text-[60px] lg:text-[68px]">Send it with someone already flying.</h1>
+          <p className="mt-3 max-w-[300px] font-body text-[15px] text-slate md:max-w-[440px] md:text-[18px]">EBAN checks it, seals it, and holds your money till it lands.</p>
+          <div className="mt-8 hidden max-w-[440px] lg:block"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
         </div>
-        <ul className="flex flex-wrap gap-x-6 gap-y-2 mt-8 font-body text-sm text-slate">
-          {["ID-checked travelers", "Checked and sealed by EBAN", "Money held till it lands"].map((t) => (
-            <li key={t} className="flex items-center gap-1.5"><Check className="w-4 h-4 text-brass-deep" /> {t}</li>
-          ))}
-        </ul>
+        <div className="relative h-[490px] md:h-[560px] lg:h-[640px]">
+          <img src={heroArt} alt="A plane climbing above a stack of sealed parcels" className="hero-art absolute bottom-[30px] left-1/2 h-[457px] w-[390px] max-w-none -translate-x-1/2 object-cover md:h-[540px] md:w-[460px] lg:h-[610px] lg:w-[520px]" />
+          <style>{`.hero-art{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%);mask-image:linear-gradient(180deg,transparent 0,#000 16%)}
+@media (min-width:430px){.hero-art{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(180deg,transparent 0,#000 16%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);mask-composite:intersect}}`}</style>
+        </div>
       </div>
-      <div className="relative">
-        <Photo name="parcel-contents" fallbackSrc="/images/hero-bg.jpg" alt="A parcel of shito, sneakers and kente, ready to fly" className="aspect-[4/3.4]" priority />
-        <HeroCard />
-      </div>
+      <div aria-hidden className="absolute inset-x-0 bottom-0 h-[31px] bg-[#F6CF8B]" />
     </div>
+    <div className="relative mx-auto -mt-[90px] max-w-md px-4 lg:hidden"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
   </section>
 );
 
-const senderSteps = [
-  { title: "Book a traveler", desc: "Pick a flight. Fixed price, from $25 all in." },
-  { title: "Pay EBAN", desc: "We hold the money until it lands." },
-  { title: "Drop it at EBAN", desc: "Bring it open. We check it and seal it." },
-  { title: "Collect at arrivals", desc: "Your recipient picks it up with a 4-digit code." },
-];
-const travellerSteps = [
-  { title: "Get verified", desc: "Your ID and a short face check." },
-  { title: "Post your trip", desc: "Add your flight. You get from $15 a parcel." },
-  { title: "Carry it sealed", desc: "Collect it from EBAN at the airport. Nothing to check yourself." },
-  { title: "Get paid", desc: "Hand it to EBAN when you land. We pay you." },
-];
-
-/** The 20-second launch video, in a split layout: words on the left, a video card on the right.
- *  Plays only when tapped, with sound; never autoplays. */
-const Showreel = () => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [started, setStarted] = useState(false);
-  const play = () => {
-    setStarted(true);
-    videoRef.current?.play().catch(() => {});
-  };
+const OpenTrips = ({ trips }: { trips: Trip[] | null }) => {
+  const { user } = useAuth();
+  if (!trips || trips.length === 0) return null;
   return (
-    <section id="watch" className="py-16 md:py-24 bg-paper border-t border-line overflow-hidden">
-      <div className="container mx-auto grid gap-10 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-14 items-center">
-        <div className="max-w-md">
-          <p className="eyebrow mb-3">Watch how it works</p>
-          <h2 className="font-display text-4xl md:text-[60px] leading-[1.04] text-ink">See EBAN in 20 seconds.</h2>
-          <p className="font-body text-slate text-[17px] md:text-[19px] leading-relaxed mt-5">
-            Press play to follow a parcel from booking a traveler to the photo at delivery.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={play}
-              className="inline-flex h-[52px] items-center gap-2.5 px-6 rounded-full bg-ink font-body text-base font-semibold text-paper hover:bg-ink-2"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-brass" aria-hidden>
-                <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
-              </svg>
-              Play the video
-            </button>
-            <span className="font-body text-[15px] text-slate">0:20 · sound on</span>
-          </div>
-        </div>
-
-        <div className="relative">
-          <div aria-hidden className="absolute -inset-6 md:-inset-10 rounded-[40px] bg-brass/15 blur-3xl" />
-          <div className="relative rounded-[28px] overflow-hidden bg-ink shadow-[0_30px_80px_-30px_rgba(12,17,25,0.45)] ring-1 ring-ink/10">
-            <video
-              ref={videoRef}
-              className="w-full aspect-video block"
-              src="/videos/eban-in-20-seconds.mp4"
-              poster="/videos/eban-in-20-seconds.jpg"
-              controls={started}
-              playsInline
-              preload="none"
-              onPlay={() => setStarted(true)}
-              aria-label="EBAN in 20 seconds: how sending a parcel with a traveler works"
-            />
-            {!started && (
-              <button
-                type="button"
-                onClick={play}
-                aria-label="Play the video"
-                className="group absolute inset-0 flex items-center justify-center bg-ink/20 hover:bg-ink/10 transition-colors"
-              >
-                <span className="absolute left-4 top-4 md:left-5 md:top-5 rounded-full bg-ink/75 backdrop-blur px-3 py-1 font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-paper">
-                  Video · 0:20
-                </span>
-                <span className="flex h-16 w-16 md:h-20 md:w-20 items-center justify-center rounded-full bg-paper/90 shadow-lg transition-transform group-hover:scale-105">
-                  <svg viewBox="0 0 24 24" className="ml-1 h-7 w-7 md:h-8 md:w-8 fill-brass-deep" aria-hidden>
-                    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
-                  </svg>
-                </span>
-              </button>
-            )}
-          </div>
-        </div>
+    <section className="mx-auto max-w-6xl px-5 pb-10 pt-7">
+      <div className="mb-2.5 flex items-center justify-between">
+        <p className={eyebrow}>Open trips</p>
+        <Link to={startLink(!!user, "/sender/trips")} className="min-h-11 inline-flex items-center font-body text-[13px] font-bold text-ink">See all →</Link>
       </div>
-    </section>
-  );
-};
-
-const HowItWorks = () => {
-  const [role, setRole] = useState<"sender" | "traveller">("sender");
-  const steps = role === "sender" ? senderSteps : travellerSteps;
-  return (
-    <section id="how-it-works" className="py-20 md:py-24 bg-paper border-t border-line">
-      <div className="container mx-auto">
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12">
-          <div>
-            <p className="eyebrow mb-3">How it works</p>
-            <h2 className="font-display text-3xl md:text-[40px] leading-tight text-ink">Four steps, one handover.</h2>
-          </div>
-          <div role="tablist" aria-label="How it works for" className="inline-flex self-start p-1 rounded-lg bg-paper-2 border border-line">
-            {([["sender", "I'm sending"], ["traveller", "I'm traveling"]] as const).map(([id, label]) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={role === id}
-                onClick={() => setRole(id)}
-                className={`min-h-[44px] px-4 py-2 rounded-md font-body text-sm font-semibold transition-colors ${role === id ? "bg-ink text-paper" : "text-slate hover:text-ink"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <ol key={role} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-10 animate-fade-up">
-          {steps.map((s, i) => (
-            <li key={s.title} className="border-t border-line pt-5">
-              <span className="font-display text-[32px] leading-none text-brass">{String(i + 1).padStart(2, "0")}</span>
-              <h3 className="font-display text-xl text-ink mt-4 mb-2">{s.title}</h3>
-              <p className="font-body text-sm text-slate leading-relaxed">{s.desc}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-};
-
-const Escrow = () => {
-  const fee = usePlatformFee();
-  return (
-  <section id="pricing" className="bg-ink-2 text-paper">
-    <div className="container mx-auto py-20 md:py-24">
-      <div className="grid lg:grid-cols-[1fr_1.4fr] gap-12">
-        <div>
-          <p className="font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-brass mb-3">Escrow and pricing</p>
-          <h2 className="font-display text-3xl md:text-[40px] leading-tight">Money moves only when the parcel does.</h2>
-          <p className="font-body text-paper/70 mt-5 leading-relaxed max-w-md">
-            One price by weight, shown before you book. The traveler keeps their full share; EBAN adds {fee.percent}% (at least USD {fee.minimum}). Nothing is charged until a traveler accepts.
-          </p>
-        </div>
-        <Reveal className="grid sm:grid-cols-3 gap-8">
-          {[
-            { n: "01", t: "You pay EBAN", d: "With your request reference, after the traveler accepts." },
-            { n: "02", t: "We hold it", d: "The money sits in escrow while the parcel travels." },
-            { n: "03", t: "Released on receipt", d: "You confirm it arrived, or it releases itself 72 hours after delivery. If something is wrong, report it and the payment stays frozen." },
-          ].map((s) => (
-            <div key={s.n} className="border-t border-white/15 pt-5">
-              <span className="font-display text-2xl text-brass">{s.n}</span>
-              <h3 className="font-display text-xl mt-3 mb-2">{s.t}</h3>
-              <p className="font-body text-sm text-paper/65 leading-relaxed">{s.d}</p>
+      <div className="grid gap-2.5 md:grid-cols-3">
+        {trips.slice(0, 3).map((t, i) => (
+          <div key={i} className={`${card} flex items-center justify-between p-3.5`}>
+            <div>
+              <p className="font-body text-[15px] font-extrabold text-ink">{code3(t.origin_city)} → {code3(t.destination_city)}</p>
+              <p className="font-body text-[13px] text-slate">{new Date(t.departure_date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · {Number(t.available_kg)} kg free</p>
             </div>
-          ))}
-        </Reveal>
-      </div>
-    </div>
-  </section>
-  );
-};
-
-const Fence = () => (
-  <section id="safety" className="py-20 md:py-24 bg-paper-2">
-    <div className="container mx-auto grid md:grid-cols-2 gap-12 items-center">
-      <div className="relative mb-8 md:mb-0">
-        <div className="rounded-3xl overflow-hidden aspect-[5/4] bg-ink-2">
-          <img src={studentsPhoto} alt="Students walking together on campus" loading="lazy" className="w-full h-full object-cover" />
-        </div>
-        <div className="absolute -bottom-6 left-4 sm:left-6 inline-flex items-center gap-3 bg-white rounded-2xl border border-line px-4 py-3 shadow-[var(--shadow-elevated)]">
-          <img src={ebanSymbol} alt="" className="w-10 h-10 object-contain scale-150" />
-          <div>
-            <p className="font-display text-lg leading-none text-ink">EBAN</p>
-            <p className="font-body text-xs text-slate mt-1">A fence around your parcel</p>
-          </div>
-        </div>
-      </div>
-      <div>
-        <p className="eyebrow mb-3">Why “EBAN”</p>
-        <h2 className="font-display text-3xl md:text-[40px] leading-tight text-ink">A fence around your parcel.</h2>
-        <p className="font-body text-slate leading-relaxed mt-5">
-          EBAN is the Akan Adinkra symbol for a fence: safety, security and home. That is the promise. Every step between you and the person carrying your parcel is checked.
-        </p>
-        <ul className="mt-8 space-y-5">
-          {[
-            { icon: ShieldCheck, t: "Everyone is verified", d: "Senders and travelers upload an ID and record a short face check. A person on our team reviews both." },
-            { icon: Lock, t: "Payment held in escrow", d: "The traveler is paid only after you confirm the parcel arrived." },
-            { icon: FileSignature, t: "Signed handover and ratings", d: "The traveler signs at pickup, and both sides rate each other after delivery." },
-          ].map((p) => (
-            <li key={p.t} className="flex gap-4">
-              <span className="w-9 h-9 shrink-0 rounded-full bg-white border border-line flex items-center justify-center"><p.icon className="w-4 h-4 text-forest" /></span>
-              <div>
-                <h3 className="font-body text-[15px] font-semibold text-ink">{p.t}</h3>
-                <p className="font-body text-sm text-slate leading-relaxed mt-1">{p.d}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  </section>
-);
-
-const eligibleItems = [
-  "Documents, certificates and legal papers",
-  "Clothing, shoes and accessories",
-  "Sealed cosmetics and personal care",
-  "Packaged, non-perishable foodstuffs",
-  "Small electronics and gadgets",
-  "Gifts that meet customs rules",
-];
-const prohibitedItems = [
-  "Cash, cheques or bearer bonds",
-  "Weapons, explosives or flammables",
-  "Unprescribed medicine or controlled substances",
-  "Fresh meat, produce or unsealed food",
-  "Restricted goods over customs limits",
-  "Anything the airline or customs prohibits",
-];
-
-const Rules = () => (
-  <section id="what-we-carry" className="py-20 md:py-24 bg-paper">
-    <div className="container mx-auto">
-      <p className="eyebrow mb-3">Item rules</p>
-      <h2 className="font-display text-3xl md:text-[40px] leading-tight text-ink max-w-xl">Clear rules, shared responsibility.</h2>
-      <Reveal className="grid md:grid-cols-2 gap-6 mt-10">
-        {[
-          { title: "What travelers carry", items: eligibleItems, Icon: Check, tone: "text-forest", ring: "bg-forest/10" },
-          { title: "What we never carry", items: prohibitedItems, Icon: X, tone: "text-kente", ring: "bg-kente/10" },
-        ].map((col) => (
-          <div key={col.title} className="rounded-xl border border-line bg-white p-6 md:p-8">
-            <h3 className="font-display text-xl text-ink mb-5 flex items-center gap-3">
-              <span className={`w-7 h-7 rounded-full ${col.ring} flex items-center justify-center`}><col.Icon className={`w-4 h-4 ${col.tone}`} /></span>
-              {col.title}
-            </h3>
-            <ul>
-              {col.items.map((it) => (
-                <li key={it} className="flex gap-3 py-3 border-t border-line font-body text-sm text-ink/85">
-                  <col.Icon className={`w-4 h-4 mt-0.5 shrink-0 ${col.tone}`} /> {it}
-                </li>
-              ))}
-            </ul>
+            <span className="rounded-full bg-forest px-2.5 py-1 font-body text-[12px] font-bold text-white">Space open</span>
           </div>
         ))}
-      </Reveal>
-      <p className="font-body text-sm text-slate mt-6">EBAN is a marketplace. Senders and travelers are responsible for what they send and carry.</p>
+      </div>
+    </section>
+  );
+};
+
+const STEPS = {
+  Sending: [
+    ["Book a traveler", "Pick a flight. Fixed price, all in."],
+    ["Pay EBAN", "Your money is held until the parcel lands."],
+    ["Drop it at EBAN", "We check it, seal it and hand it over."],
+    ["Collect from EBAN", "Show your code and your ID, and it's yours."],
+  ],
+  Carrying: [
+    ["Post your trip", "Your flight date and how many kg you can spare."],
+    ["Accept a parcel", "See what it is before you say yes."],
+    ["Collect it sealed", "EBAN hands it to you at the airport, checked and sealed."],
+    ["Hand it to EBAN and get paid", "At arrivals in Mauritius. We pay you by bank transfer."],
+  ],
+} as const;
+
+const HowItWorks = ({ fromPrice }: { fromPrice: number }) => {
+  const [tab, setTab] = useState<keyof typeof STEPS>("Sending");
+  return (
+    <section id="how" className="mx-auto max-w-3xl scroll-mt-4 px-5 py-10">
+      <p className={eyebrow}>How it works</p>
+      <div className="mb-1.5 mt-3 flex rounded-full bg-[#F5EFE3] p-1" role="tablist" aria-label="How it works">
+        {(Object.keys(STEPS) as (keyof typeof STEPS)[]).map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`min-h-11 flex-1 rounded-full font-body text-[14px] font-extrabold ${tab === k ? "bg-ink text-paper" : "text-ink"}`}>{k}</button>
+        ))}
+      </div>
+      <ol>
+        {STEPS[tab].map(([t, s], i) => (
+          <li key={t} className="flex gap-3.5 border-b border-line py-3.5 last:border-0">
+            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-ink font-body text-[14px] font-extrabold text-brass">{i + 1}</span>
+            <span><b className="block font-body text-[16px] text-ink">{t}</b><span className="font-body text-[15px] text-slate">{i === 0 && tab === "Sending" ? `Pick a flight. Fixed price, from $${Math.round(fromPrice)} all in.` : s}</span></span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+};
+
+const SafeByDesign = () => (
+  <section id="safety" className="relative flex min-h-[844px] flex-col justify-end overflow-hidden bg-ink bg-no-repeat lg:min-h-[720px]"
+    style={{ backgroundImage: `url(${safePhoto})`, backgroundSize: "cover", backgroundPosition: "62% top" }}>
+    <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(12,17,25,.15) 0%,rgba(12,17,25,.2) 40%,rgba(12,17,25,.8) 58%,rgba(12,17,25,.92) 100%)" }} />
+    <div className="relative mx-auto w-full max-w-6xl px-5 pb-11 pt-14 text-paper">
+      <p className="font-body text-[11px] font-extrabold uppercase tracking-[0.16em] text-brass">Safe by design</p>
+      <h2 className="mb-3 mt-2 font-display text-[30px] leading-[1.1] md:text-[44px]">A fence around your parcel.</h2>
+      <ul className="max-w-xl">
+        {[["ID-checked travelers", "Every traveler passes an ID and face check."], ["Checked and sealed by EBAN", "We open, check and seal each parcel."], ["Money held till it lands", "EBAN pays the traveler only after the parcel lands."]].map(([t, s]) => (
+          <li key={t} className="flex items-start gap-3 py-2.5">
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-forest text-white"><Check className="h-3 w-3" aria-hidden /></span>
+            <span><b className="block font-body text-[16px]">{t}</b><span className="font-body text-[14px] text-[#A9AFB8]">{s}</span></span>
+          </li>
+        ))}
+      </ul>
     </div>
   </section>
 );
 
-const Cta = () => (
-  <section className="bg-brass">
-    <div className="container mx-auto py-16 md:py-20 flex flex-col md:flex-row md:items-center md:justify-between gap-8">
-      <div>
-        <h2 className="font-display text-3xl md:text-[40px] leading-tight text-ink">Someone is already flying your way.</h2>
-        <p className="font-body text-ink/75 mt-3">Book in two minutes. Pay only when a traveler accepts.</p>
+const Prices = () => {
+  const { user } = useAuth();
+  const { rates } = useCurrency();
+  const [kgText, setKgText] = useState("2");
+  const p = usePriceFor(kgText);
+  const r = p.pricing.route;
+  const set = (v: number) => setKgText(String(Math.max(0.5, Math.round(v * 2) / 2)));
+  return (
+    <section id="prices" className="mx-auto max-w-3xl scroll-mt-4 px-5 py-10">
+      <p className={eyebrow}>Prices</p>
+      <h2 className="mb-3 mt-2 font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Checkout our prices.</h2>
+      <p className="mb-3.5 font-body text-[15px] text-slate">Type any weight. The price is fixed: no bidding, no hidden fees.</p>
+      <div className={`${card} p-[18px]`}>
+        <div className="flex items-center justify-between">
+          <b className="font-body text-[15px] text-ink">Price converter</b>
+          <span className="rounded-full bg-[#F5EFE3] px-2.5 py-1 font-body text-[12px] font-bold text-ink">{code3(r.origin_city)} → {code3(r.destination_city)}</span>
+        </div>
+        <label htmlFor="kg2" className="mb-1.5 mt-3.5 block font-body text-[13px] font-bold text-slate">Parcel weight</label>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => set((parseFloat(kgText) || 1) - 0.5)} aria-label="Less weight" className="flex h-14 w-[52px] items-center justify-center rounded-xl bg-[#F5EFE3] text-ink"><Minus className="h-5 w-5" /></button>
+          <div className="flex h-14 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-ink bg-white">
+            <input id="kg2" type="number" min="0.5" step="0.5" inputMode="decimal" value={kgText} onChange={(e) => setKgText(e.target.value)}
+              className="w-20 border-0 bg-transparent p-0 text-right font-body text-[24px] font-extrabold text-ink outline-none" />
+            <b className="font-body text-[18px] text-ink">kg</b>
+          </div>
+          <button type="button" onClick={() => set((parseFloat(kgText) || 0) + 0.5)} aria-label="More weight" className="flex h-14 w-[52px] items-center justify-center rounded-xl bg-[#F5EFE3] text-ink"><Plus className="h-5 w-5" /></button>
+        </div>
+        <div className="mt-3.5 rounded-xl bg-ink p-4 text-paper">
+          <p className="font-body text-[11px] font-extrabold tracking-[0.12em] text-brass">ALL IN · CHECKED AND SEALED</p>
+          <p className="flex items-baseline gap-2"><span className="font-display text-[44px] leading-tight">{p.kg > 0 ? `$${p.total.toLocaleString("en-US")}` : "—"}</span>{p.kg > 0 && <span className="font-body text-[14px] text-[#C9CED6]">≈ {formatMoney(p.total, "MUR", rates)}</span>}</p>
+          <p className="font-body text-[13px] text-[#C9CED6]">We check it, seal it and hand it to the traveler.</p>
+        </div>
+        <div className="mt-2.5 rounded-xl bg-forest/10 px-3 py-2.5">
+          <p className="font-body text-[12px] font-bold text-forest">Traveler earns</p>
+          <p className="font-body text-[20px] font-extrabold text-forest">{p.kg > 0 ? `$${Math.round(p.traveler).toLocaleString("en-US")}` : "—"}</p>
+        </div>
+        {p.n > 1 && <p className="mt-2.5 rounded-xl bg-[#F5EFE3] px-3 py-2.5 font-body text-[13px] text-ink">Over {p.max} kg goes as {p.n} parcels (one checked bag each). This is the total for all {p.n}.</p>}
+        <Link to={startLink(!!user, "/sender/new-request")} className="mt-3.5 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Send a parcel <ArrowRight className="h-4 w-4" aria-hidden /></Link>
       </div>
-      <div className="flex flex-col sm:flex-row gap-3">
-        <Link to="/signup?next=/sender/new-request" className="inline-flex h-12 items-center justify-center gap-2 px-6 rounded-lg bg-ink font-body text-[15px] font-semibold text-paper hover:bg-ink-2">
-          Send a parcel <ArrowRight className="w-4 h-4" />
-        </Link>
-        <Link to="/signup?as=traveler&next=/traveler/new-trip" className="inline-flex h-12 items-center justify-center px-6 rounded-lg border border-ink/20 font-body text-[15px] font-semibold text-ink hover:bg-ink/5">
-          Become a traveler
-        </Link>
-      </div>
+    </section>
+  );
+};
+
+const FAQS = [
+  ["What is EBAN?", "EBAN connects people sending parcels from Accra to Mauritius with ID-checked travelers who have spare luggage space on a flight they're already taking. EBAN checks and seals every parcel, and holds your payment until it lands."],
+  ["How are travelers verified?", "Every traveler sends a photo of their passport or national ID and takes a short face check. The EBAN team reviews both, and only approved travelers can carry parcels."],
+  ["What can't I send?", "No cash, gold, medicines without a prescription, batteries, or anything illegal, dangerous or restricted by the airline or customs. EBAN opens and checks every parcel at drop-off and refuses anything that isn't allowed."],
+  ["What if something goes wrong?", "Message your EBAN agent in the app or tap Report an issue. EBAN keeps holding your payment while the team looks into it, and refunds you if EBAN can't take or deliver your parcel."],
+  ["How do I pay?", "Once a traveler accepts, you pay EBAN by bank transfer with your reference and upload the receipt. EBAN confirms it and holds the money until the parcel lands."],
+] as const;
+
+const Faq = () => (
+  <section id="faq" className="mx-auto max-w-3xl scroll-mt-4 px-5 py-10">
+    <p className={eyebrow}>Help</p>
+    <h2 className="mb-3 mt-2 font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Questions, answered.</h2>
+    <p className="font-body text-[15px] text-slate">How sending works, how travelers are checked, and how payments work.</p>
+    <Accordion type="single" collapsible className="mt-4">
+      {FAQS.map(([q, a]) => (
+        <AccordionItem key={q} value={q} className="border-line">
+          <AccordionTrigger className="text-left font-display text-[19px] font-normal text-ink hover:no-underline">{q}</AccordionTrigger>
+          <AccordionContent className="font-body text-[15px] text-slate">{a}</AccordionContent>
+        </AccordionItem>
+      ))}
+    </Accordion>
+    <div className="mt-6 rounded-2xl bg-ink p-5 text-paper">
+      <p className="font-body text-[16px] font-bold">Still stuck? Talk to a person.</p>
+      <p className="font-body text-[14px] text-[#C9CED6]">Our team answers on WhatsApp.</p>
+      <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Contact support on WhatsApp <ArrowRight className="h-4 w-4" aria-hidden /></a>
     </div>
   </section>
 );
+
+const Cta = () => {
+  const { user } = useAuth();
+  return (
+    <section className="bg-brass">
+      <div className="mx-auto max-w-3xl px-5 py-11">
+        <h2 className="font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Someone is already flying your way.</h2>
+        <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+          <Link to={startLink(!!user, "/sender/new-request")} className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-ink font-body text-[16px] font-extrabold text-paper">Send a parcel <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+          <Link to="/signup?as=traveler&next=/traveler/new-trip" className="flex h-[52px] items-center justify-center rounded-xl border-[1.5px] border-ink font-body text-[16px] font-extrabold text-ink">Become a traveler</Link>
+        </div>
+      </div>
+      <div aria-hidden className="h-1.5" style={KENTE} />
+    </section>
+  );
+};
 
 const Footer = () => (
-  <footer className="bg-ink text-paper">
-    <div className="kente-rail" aria-hidden="true" />
-    <div className="container mx-auto py-14">
-      <div className="grid md:grid-cols-[1.4fr_1fr_1fr] gap-10 pb-10 border-b border-white/10">
-        <div>
-          <EbanLogo to="/?view=site" sub="Peer delivery" dark />
-          <p className="font-body text-sm text-paper/60 mt-4 max-w-xs">Send it with someone already flying your way.</p>
-        </div>
-        <div className="font-body text-sm space-y-2.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-paper/40 mb-3">EBAN</p>
-          {NAV_LINKS.map((l) => <a key={l.href} href={l.href} className="block text-paper/75 hover:text-paper">{l.label}</a>)}
-        </div>
-        <div className="font-body text-sm space-y-2.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-paper/40 mb-3">Help</p>
-          <a href="#faq" className="block text-paper/75 hover:text-paper">Questions</a>
-          <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="block text-paper/75 hover:text-paper">WhatsApp support</a>
-          <Link to="/login" className="block text-paper/75 hover:text-paper">Log in</Link>
-          <Link to="/terms" className="block text-paper/75 hover:text-paper">Terms of Service</Link>
-          <Link to="/privacy" className="block text-paper/75 hover:text-paper">Privacy Policy</Link>
-        </div>
-      </div>
-      <p className="pt-6 font-body text-xs text-paper/45">© {new Date().getFullYear()} EBAN. A marketplace: senders and travelers are responsible for what they send and carry.</p>
+  <footer className="bg-[#FBF7EF]">
+    <div className="mx-auto max-w-3xl px-5 pb-9 pt-7">
+      <p className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</p>
+      <p className="mt-1 flex flex-wrap gap-x-1 font-body text-[13px] text-slate">
+        <span>Accra ⇄ Mauritius ·</span>
+        <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">Support</a><span>·</span>
+        <a href="#faq" className="underline-offset-2 hover:underline">Rules</a><span>·</span>
+        <Link to="/terms" className="underline-offset-2 hover:underline">Terms</Link><span>·</span>
+        <Link to="/privacy" className="underline-offset-2 hover:underline">Privacy</Link><span>·</span>
+        <Link to="/login" className="underline-offset-2 hover:underline">Log in</Link>
+      </p>
+      <p className="mt-3 font-body text-[12px] text-slate/80">© {new Date().getFullYear()} EBAN.</p>
     </div>
   </footer>
 );
@@ -451,11 +332,16 @@ const Footer = () => (
 const Index = () => {
   const { user, profile, loading } = useAuth();
   const [searchParams] = useSearchParams();
+  const trips = useOpenTrips();
+  const pricing = usePricing();
+  const now = new Date();
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10);
+  const thisMonth = trips ? trips.filter((t) => t.departure_date <= monthEnd).length : null;
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-paper">
-        <img src={ebanSymbol} alt="Loading EBAN" className="w-10 h-10 animate-pulse" />
+      <div className="flex min-h-screen items-center justify-center bg-paper">
+        <img src={ebanSymbol} alt="Loading EBAN" className="h-10 w-10 animate-pulse" />
       </div>
     );
   }
@@ -467,17 +353,13 @@ const Index = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <Navbar />
-      <Hero />
-      <Showreel />
-      <AvailableTrips />
-      <HowItWorks />
-      <Escrow />
-      <Fence />
-      <Rules />
-      <FeedbackWall />
-      <FaqSection />
+    <div className="min-h-screen bg-[#FBF7EF] text-ink">
+      <Hero tripsThisMonth={thisMonth} />
+      <OpenTrips trips={trips} />
+      <HowItWorks fromPrice={quote(1, "eban_checked", pricing).total} />
+      <SafeByDesign />
+      <Prices />
+      <Faq />
       <Cta />
       <Footer />
     </div>

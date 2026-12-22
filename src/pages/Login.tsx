@@ -1,10 +1,12 @@
+// Log in (from the mockups): Google, or email and password.
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
+import heroArt from "@/assets/landing-hero.jpg";
 import { rememberNext, takeNext } from "@/lib/nextPage";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowRight } from "lucide-react";
-import { AuthShell, authInput, authLabel } from "@/components/AuthShell";
 import { resendConfirmation } from "@/lib/authEmails";
+import { GoogleButton, IconField, Kente, OrLine, PasswordField } from "@/components/AuthParts";
 
 const Login = () => {
   const { signIn, user, profile } = useAuth();
@@ -12,83 +14,65 @@ const Login = () => {
   const [params] = useSearchParams();
   const justConfirmed = params.get("confirmed") === "1";
   useEffect(() => { rememberNext(params.get("next")); }, [params]);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const [resent, setResent] = useState(false);
 
-  // Coming back from the "confirm your email" link signs the person in: take them straight to their pages.
+  // Back from Google or an email link: already signed in, so go straight on.
   useEffect(() => {
     if (!justConfirmed || !user || !profile) return;
     navigate(takeNext(profile.role), { replace: true });
   }, [justConfirmed, user, profile, navigate]);
 
-  const resend = async () => {
-    const err = await resendConfirmation(email);
-    if (err) setError(err);
-    else setResent(true);
-  };
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const { error, role } = await signIn(email, password);
+    const { error: err, role } = await signIn(email.trim(), password);
     setLoading(false);
-    if (error) {
-      setError(error);
-      return;
-    }
+    if (err) return setError(err);
     navigate(takeNext(role));
   };
 
   return (
-    <AuthShell headline="Send it with someone already going.">
-      <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Welcome back.</h1>
-      <p className="font-body text-sm text-slate mt-2 mb-8">Sign in to manage requests, trips and payouts.</p>
-
-      {justConfirmed && !error && (
-        <div className="bg-forest/10 border border-forest/30 text-forest rounded-lg p-3 mb-5 text-sm font-body">Email confirmed. Welcome to EBAN.</div>
-      )}
-      {error && (
-        <div className="bg-kente/10 border border-kente/30 text-kente rounded-lg p-3 mb-5 text-sm font-body">
-          {error}
-          {error.startsWith("Please confirm your email") && email && (
-            resent ? (
-              <span className="block mt-2 text-forest">New link sent. Check your inbox.</span>
-            ) : (
-              <button type="button" onClick={resend} className="block mt-2 underline font-semibold">Send the link again</button>
-            )
-          )}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className={authLabel} htmlFor="email">Email address</label>
-          <input id="email" type="email" required autoComplete="email" className={authInput} placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div>
-          <div className="flex items-baseline justify-between">
-            <label className={authLabel} htmlFor="password">Password</label>
-            <Link to="/forgot-password" className="inline-flex min-h-[44px] items-center -my-3 font-body text-[13px] text-slate hover:text-ink">Forgot password?</Link>
+    <div className="min-h-screen bg-[#FFFDF8]">
+      <div className="mx-auto max-w-md">
+        <div className="relative h-[230px] overflow-hidden" style={{ background: "linear-gradient(180deg,#FBF7EF 0%,#FDEAC5 100%)" }}>
+          <Kente />
+          <img src={heroArt} alt="" className="absolute -bottom-[34px] -right-6 h-[188px] w-[160px] object-cover" style={{ WebkitMaskImage: "linear-gradient(90deg,transparent 0,#000 30%)", maskImage: "linear-gradient(90deg,transparent 0,#000 30%)" }} />
+          <div className="relative px-[22px] pt-[22px]">
+            <Link to="/?view=site" className="font-display text-[26px] tracking-[0.06em] text-ink">EBAN</Link>
+            <h1 className="mb-1.5 mt-6 font-display text-[36px] leading-[1.05] text-ink">Welcome back.</h1>
+            <p className="max-w-[200px] font-body text-[14px] text-slate">Sign in to manage your parcels and trips.</p>
           </div>
-          <input id="password" type="password" required autoComplete="current-password" className={authInput} placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
-        <button type="submit" disabled={loading} className="w-full h-11 bg-brass text-ink font-body font-semibold text-sm rounded-lg hover:bg-[#CB9A22] disabled:opacity-60 flex items-center justify-center gap-2 mt-2">
-          {loading ? "Signing in..." : "Sign in"} <ArrowRight className="w-4 h-4" />
-        </button>
-      </form>
-
-      <div className="flex items-center gap-3 my-6"><span className="h-px flex-1 bg-line" /><span className="font-body text-xs text-slate">or</span><span className="h-px flex-1 bg-line" /></div>
-      <Link to="/signup" className="w-full h-11 border border-line bg-white text-ink font-body font-semibold text-sm rounded-lg hover:bg-paper-2 flex items-center justify-center">
-        Create an account
-      </Link>
-      <p className="font-body text-xs text-slate mt-6">No account? It takes about two minutes.</p>
-    </AuthShell>
+        <form onSubmit={submit} className="relative -mt-5 min-h-[600px] rounded-t-[32px] bg-[#FFFDF8] px-[22px] pb-8 pt-[26px] shadow-[0_-8px_24px_-18px_rgba(12,17,25,.4)]">
+          {justConfirmed && !error && <p className="mb-4 rounded-xl bg-forest/10 px-3 py-2 font-body text-[14px] text-forest">Email confirmed. Welcome to EBAN.</p>}
+          <GoogleButton label="Continue with Google" onError={setError} />
+          <OrLine />
+          <div className="space-y-3">
+            <IconField icon="mail" label="Email address" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <PasswordField id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <div className="mt-1 text-right"><Link to="/forgot-password" className="inline-flex min-h-11 items-center font-body text-[14px] font-bold text-brass-deep">Forgot password?</Link></div>
+          {error && (
+            <div role="alert" className="mb-3 rounded-xl bg-red-50 px-3 py-2 font-body text-[14px] text-red-800">
+              {error}
+              {error.startsWith("Please confirm your email") && email && (
+                <button type="button" disabled={resent} onClick={async () => { setResent(true); const e2 = await resendConfirmation(email); if (e2) { setResent(false); setError(e2); } else navigate(`/signup?confirm=${encodeURIComponent(email.trim())}`); }} className="mt-1 block min-h-11 font-bold underline">Send me a new code</button>
+              )}
+            </div>
+          )}
+          <button type="submit" disabled={loading} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">
+            {loading ? "Signing in…" : <>Log in <ArrowRight className="h-4 w-4" aria-hidden /></>}
+          </button>
+          <p className="mt-5 text-center font-body text-[14px] text-ink">No account? <Link to="/signup" className="inline-flex min-h-11 items-center font-bold underline">Create one</Link></p>
+        </form>
+      </div>
+    </div>
   );
 };
 
 export default Login;
-
