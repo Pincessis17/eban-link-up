@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plane, Plus, Calendar, Weight, Pencil, ChevronRight, Package } from "lucide-react";
+import { ArrowRight, Check, Minus, Plus, Pencil, Package } from "lucide-react";
+import { card, code3, shortDay, smallCaps, usd0 } from "@/components/MockupUI";
+import { useVerification } from "@/hooks/useVerification";
+import { formatMoney, useCurrency } from "@/lib/currency";
 import { supabase } from "@/integrations/supabase/client";
 import { useTravellerProfile } from "@/hooks/useTravellerProfile";
 import { VerificationNudge } from "@/components/VerificationNudge";
@@ -49,6 +52,7 @@ interface Trip {
   available_kg: number;
   price_per_kg: number | null;
   status: string;
+  flight_number?: string | null;
 }
 
 const tripStatusLabel: Record<string, string> = {
@@ -66,6 +70,7 @@ const TravelerHome = () => {
   const pricing = usePricing();
   const [params, setParams] = useSearchParams();
   const justPosted = params.get("posted") === "1";
+  const verification = useVerification();
 
   const live = useLiveTick();
   useEffect(() => {
@@ -134,147 +139,142 @@ const TravelerHome = () => {
     return [];
   });
 
+  const pastTrips = trips.filter((t) => t.status === "completed" || t.status === "cancelled" || new Date(t.departure_date + "T23:59:59") < new Date());
+  const upcoming = trips.filter((t) => !pastTrips.includes(t));
+  const daysTo = (d: string) => Math.ceil((new Date(d + "T00:00:00").getTime() - Date.now()) / 86400000);
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[#FBF7EF]">
       <TravelerNav />
       {justPosted && <TripLiveScreen route={routeLabel(pricing.route)} onDone={() => setParams({}, { replace: true })} />}
 
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-4xl">
-        {trips.length > 0 && <YourTurn items={turns} loading={loading} />}
-        <VerificationNudge why="so senders can book you and you can claim requests" />
-        {trips.length > 0 && <PayoutReminder className="mb-6" />}
-
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="font-display text-[36px] md:text-[40px] leading-tight text-ink">Your trips</h1>
-          </div>
-
-          <Link
-            to="/traveler/new-trip"
-            className="inline-flex items-center gap-2 bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3.5 rounded-xl hover:opacity-90 transition-all"
-          >
-            <Plus className="w-4 h-4" /> Post a trip
-          </Link>
+      <main className="mx-auto max-w-2xl px-5 pb-10 pt-6">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display text-[34px] leading-tight text-ink">Your trips</h1>
+          {verification.verified ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-forest/10 px-2.5 py-1 font-body text-[12px] font-bold text-forest"><Check className="h-3.5 w-3.5" aria-hidden /> ID verified</span>
+          ) : trips.length > 0 ? (
+            <Link to="/traveler/new-trip" aria-label="Post a trip" className="flex h-12 w-12 items-center justify-center rounded-full bg-brass text-ink"><Plus className="h-6 w-6" /></Link>
+          ) : null}
         </div>
 
-        {loading && (
-          <div className="text-center py-16 font-body text-muted-foreground">
-            <div className="w-6 h-6 border-2 border-gold border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-            Loading your flight schedule...
-          </div>
-        )}
-
-        {!loading && trips.length === 0 && (
-          <div className="text-center py-20 bg-card rounded-2xl border border-border/80 p-10 max-w-lg mx-auto">
-            <Photo name="suitcase" className="aspect-[16/9] mb-5" rounded="rounded-2xl" />
-            <h3 className="font-display text-2xl font-semibold text-foreground mb-2">No trips yet</h3>
-            <p className="font-body text-sm text-muted-foreground mb-6">
-              Post your flight. Senders book your spare kg.
-            </p>
-            <Link
-              to="/traveler/new-trip"
-              className="inline-flex items-center gap-2 bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-8 py-3.5 rounded-xl hover:opacity-90 transition-all"
-            >
-              Post a trip
-            </Link>
-          </div>
-        )}
-
-        <div className="grid gap-6">
-          {trips.map((trip) => {
-            const usedKg = trip.capacity_kg - trip.available_kg;
-            const fillPct = Math.round((usedKg / (trip.capacity_kg || 1)) * 100);
-            const tripBookings = bookings.filter((b) => b.trip_id === trip.id);
-
-            return (
-              <div
-                key={trip.id}
-                className="bg-card rounded-2xl border border-border/80 p-6 md:p-8 hover:border-gold/50 hover:shadow-gold-glow transition-all duration-300 flex flex-col md:flex-row md:items-center justify-between gap-6"
-              >
-                <div className="space-y-4 flex-1">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-body text-muted-foreground">
-                      <Calendar className="w-3.5 h-3.5 text-gold-dark" />
-                      {new Date(trip.departure_date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+        {loading ? (
+          <p role="status" className="py-16 text-center font-body text-slate">Loading your trips…</p>
+        ) : upcoming.length === 0 ? (
+          <>
+            <p className="mt-1 font-body text-[15px] text-slate">Flying {pricing.route.origin_city} ⇄ {pricing.route.destination_country}? Carry sealed parcels in your spare kilos and get paid.</p>
+            <VerificationNudge why="so senders can book you and you can take parcels" />
+            <section className="mt-5 rounded-3xl bg-ink p-5 text-paper">
+              <p className="font-body text-[12px] font-extrabold tracking-[0.12em] text-brass">NO TRIPS YET</p>
+              <p className="mt-1 font-display text-[26px] leading-tight">Post your next flight</p>
+              <p className="mt-1 font-body text-[14px] text-paper/80">Senders book your space. EBAN checks and seals every parcel.</p>
+              <Link to="/traveler/new-trip" className="mt-4 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Post a trip <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+            </section>
+            <EarnCalculator />
+            <section className="mt-8">
+              <p className={smallCaps}>How it works</p>
+              <ol className="mt-2">
+                {[["Post your flight", "Date and how many kilos you can spare."], ["Accept parcels", "You only see what's inside, never the sender."], ["Collect it sealed from EBAN", `At ${pricing.route.origin_city} airport, before you check in.`], ["Hand it to EBAN at arrivals", "Then you get paid."]].map(([t, sub], k) => (
+                  <li key={t} className="flex gap-3.5 border-b border-line py-3.5 last:border-0">
+                    <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-ink font-body text-[14px] font-extrabold text-brass">{k + 1}</span>
+                    <span><b className="block font-body text-[16px] text-ink">{t}</b><span className="font-body text-[15px] text-slate">{sub}</span></span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </>
+        ) : (
+          <div className="mt-4 space-y-4">
+            <VerificationNudge why="so senders can book you and you can take parcels" />
+            <PayoutReminder />
+            {upcoming.map((t) => {
+              const mine = bookings.filter((b) => b.trip_id === t.id);
+              const bookedKg = Math.max(0, Number(t.capacity_kg) - Number(t.available_kg));
+              const earning = mine.reduce((a, b) => a + Number(b.agreed_price ?? travelerPay(b.weight_kg, pricing)), 0);
+              const dd = daysTo(t.departure_date);
+              return (
+                <article key={t.id} className={`${card} p-4`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-body text-[22px] font-extrabold text-ink">{code3(t.origin_city)} <span className="text-brass">→</span> {code3(t.destination_city)}</p>
+                      <p className="font-body text-[13px] text-slate">{shortDay(t.departure_date)}{t.flight_number ? ` · ${t.flight_number}` : ""}</p>
                     </div>
-                    {tripBookings.length > 0 ? (
-                      <span className="px-3 py-1 rounded-full text-xs font-body font-bold bg-ink text-gold">
-                        Booked{tripBookings.length > 1 ? ` · ${tripBookings.length}` : ""}
-                      </span>
-                    ) : (
-                      <span className="px-3 py-1 rounded-full text-xs font-body font-semibold bg-secondary text-secondary-foreground">
-                        {tripStatusLabel[trip.status] ?? trip.status.replace(/_/g, " ")}
-                      </span>
-                    )}
+                    <span className="rounded-full bg-[#FFF3D6] px-2.5 py-1 font-body text-[12px] font-bold text-brass-deep">{dd <= 0 ? "Today" : dd === 1 ? "Tomorrow" : `In ${dd} days`}</span>
                   </div>
-
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-xl sm:text-2xl font-bold text-foreground break-words min-w-0">{trip.origin_city}</span>
-                    <div className="flex-1 flex items-center gap-1 max-w-[120px] min-w-[40px]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-gold" />
-                      <div className="h-px bg-border flex-1 relative flex items-center justify-center">
-                        <Plane className="w-3.5 h-3.5 text-gold absolute -top-1.5" />
-                      </div>
-                      <span className="w-1.5 h-1.5 rounded-full bg-gold" />
-                    </div>
-                    <span className="font-mono text-xl sm:text-2xl font-bold text-foreground break-words min-w-0">{trip.destination_city}</span>
-                  </div>
-
-                  <div className="bg-secondary/40 rounded-xl p-3.5 border border-border/60 max-w-md">
-                    <div className="flex flex-wrap justify-between items-center gap-1 text-xs mb-1 font-body">
-                      <span className="text-muted-foreground flex items-center gap-1.5">
-                        <Weight className="w-3.5 h-3.5 text-gold-dark" /> Luggage space
-                      </span>
-                      <span className="font-semibold text-foreground">{trip.available_kg} kg available / {trip.capacity_kg} kg total</span>
-                    </div>
-                    <p className="font-body text-xs text-muted-foreground mt-2 mb-2">
-                      {(trip as any).eban_checked_only !== false ? "EBAN-checked parcels only · " : ""}You get from <strong className="text-foreground">{money(travelerPay(1, pricing))}</strong> a parcel
-                    </p>
-                    <div className="w-full h-2 bg-border/60 rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-gold rounded-full transition-all duration-500" style={{ width: `${100 - fillPct}%` }} />
-                    </div>
-                  </div>
-
-                  {tripBookings.length > 0 && (
-                    <div className="space-y-2 max-w-md">
-                      {tripBookings.map((b) => {
-                        const price = Number(b.agreed_price ?? 0);
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-forest" style={{ width: `${Math.min(100, (bookedKg / Math.max(1, Number(t.capacity_kg))) * 100)}%` }} /></div>
+                  <p className="mt-1.5 font-body text-[13px] text-slate">{bookedKg} of {Number(t.capacity_kg)} kg booked{earning ? ` · earning ${usd0(earning)}` : ""}</p>
+                  {mine.length > 0 && (
+                    <ul className="mt-3 space-y-2">
+                      {mine.map((b) => {
+                        const needs = b.status === "matched";
                         return (
-                          <Link key={b.id} to={b.link} className="flex items-center gap-3 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 min-h-[56px] hover:bg-gold/20 transition-colors">
-                            <Package className="w-5 h-5 text-gold-dark shrink-0" aria-hidden />
-                            <span className="flex-1 min-w-0 font-body text-sm">
-                              <span className="block font-semibold text-foreground capitalize truncate">{b.item_type ?? "Parcel"} · {b.weight_kg} kg</span>
-                              <span className="block text-xs text-muted-foreground">
-                                {bookingLabel[b.status] ?? b.status} · you get {money(price)}
+                          <li key={b.id}>
+                            <Link to={b.link} className={`flex items-center justify-between gap-3 rounded-xl p-3 ${needs ? "bg-[#FFF3D6]" : "bg-paper-2"}`}>
+                              <span>
+                                <span className="block font-body text-[15px] font-bold text-ink">{b.item_type ?? "Parcel"} · {b.weight_kg} kg</span>
+                                <span className={`font-body text-[13px] ${needs ? "font-bold text-brass-deep" : "text-slate"}`}>{needs ? "Needs your answer" : bookingLabel[b.status] ?? b.status}</span>
                               </span>
-                            </span>
-                            <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden />
-                          </Link>
+                              {needs ? <span className="rounded-xl bg-brass px-3 py-2 font-body text-[14px] font-bold text-ink">Review</span> : <span className="font-body text-[15px] font-bold text-forest">{usd0(b.agreed_price ?? travelerPay(b.weight_kg, pricing))}</span>}
+                            </Link>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
                   )}
-                </div>
-
-                <div className="flex md:flex-col items-center md:items-end gap-2">
-                  <Link to={`/traveler/trips/${trip.id}/edit`} className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-lg border border-border font-body text-xs font-semibold text-foreground hover:bg-secondary transition-colors">
-                    <Pencil className="w-3.5 h-3.5" aria-hidden /> Edit trip
-                  </Link>
-                  <DeleteButton
-                    label="Delete trip"
-                    title="Delete this trip?"
-                    description={`${trip.origin_city} to ${trip.destination_city} will be removed. Bookings that haven't been paid yet go back to the open board. A trip with a paid delivery in progress can't be deleted.`}
-                    onConfirm={() => deleteTrip(trip.id)}
-                  />
-                </div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <Link to="/traveler/browse" className="inline-flex min-h-11 items-center gap-1 font-body text-[14px] font-bold text-ink"><Package className="h-4 w-4" aria-hidden /> Find parcels to carry</Link>
+                    <span className="flex items-center gap-1">
+                      <Link to={`/traveler/trips/${t.id}/edit`} className="inline-flex min-h-11 items-center gap-1 px-2 font-body text-[14px] font-bold text-brass-deep"><Pencil className="h-4 w-4" aria-hidden /> Edit</Link>
+                      {mine.length === 0 && <DeleteButton label="Delete" title="Delete this trip?" description="Senders won't see it any more. This can't be undone." onConfirm={() => deleteTrip(t.id)} />}
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+            {pastTrips.slice(0, 5).map((t) => (
+              <div key={t.id} className="flex items-center justify-between rounded-2xl border border-line bg-white/60 p-4">
+                <div><p className="font-body text-[18px] font-bold text-slate">{code3(t.origin_city)} → {code3(t.destination_city)}</p><p className="font-body text-[13px] text-slate">{shortDay(t.departure_date)} · {t.status === "cancelled" ? "cancelled" : "completed"}</p></div>
               </div>
-            );
-          })}
-        </div>
-      </div>
+            ))}
+          </div>
+        )}
+      </main>
     </div>
   );
 };
 
-export default TravelerHome;
+/** What a traveler earns for any weight. Only their side: nothing about EBAN's fee or what the sender pays. */
+const EarnCalculator = () => {
+  const pricing = usePricing();
+  const { rates } = useCurrency();
+  const [kgText, setKgText] = useState("5");
+  const kg = Math.max(0, parseFloat(kgText) || 0);
+  const max = pricing.maxKg;
+  const n = kg > max ? Math.ceil(kg / max) : 1;
+  const parts = n > 1 ? [...Array(n - 1).fill(max), Math.round((kg - max * (n - 1)) * 100) / 100] : [kg];
+  const earn = parts.reduce((a, k) => a + (k > 0 ? travelerPay(k, pricing) : 0), 0);
+  const set = (v: number) => setKgText(String(Math.max(0.5, Math.round(v * 2) / 2)));
+  return (
+    <section className="mt-7">
+      <p className={smallCaps}>What you earn</p>
+      <div className={`${card} mt-2 p-4`}>
+        <label htmlFor="earn-kg" className="block font-body text-[12px] font-extrabold tracking-[0.12em] text-slate">PARCEL WEIGHT</label>
+        <div className="mt-1.5 flex gap-2">
+          <button type="button" onClick={() => set((parseFloat(kgText) || 1) - 0.5)} aria-label="Less weight" className="flex h-14 w-[52px] items-center justify-center rounded-xl bg-paper-2 text-ink"><Minus className="h-5 w-5" /></button>
+          <div className="flex h-14 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-ink bg-white">
+            <input id="earn-kg" type="number" min="0.5" step="0.5" inputMode="decimal" value={kgText} onChange={(e) => setKgText(e.target.value)} className="w-20 border-0 bg-transparent p-0 text-right font-body text-[24px] font-extrabold text-ink outline-none" />
+            <b className="font-body text-[18px] text-ink">kg</b>
+          </div>
+          <button type="button" onClick={() => set((parseFloat(kgText) || 0) + 0.5)} aria-label="More weight" className="flex h-14 w-[52px] items-center justify-center rounded-xl bg-paper-2 text-ink"><Plus className="h-5 w-5" /></button>
+        </div>
+        <div className="mt-3 flex items-end justify-between rounded-xl bg-forest p-4 text-paper">
+          <div><p className="font-body text-[11px] font-extrabold tracking-[0.12em] text-paper/80">YOU EARN</p><p className="font-display text-[40px] leading-none">{kg > 0 ? usd0(Math.round(earn * 100) / 100) : "—"}</p></div>
+          <p className="text-right font-body text-[13px] text-paper/85">{kg > 0 ? `≈ ${formatMoney(earn, "MUR", rates)}` : ""}<br />Paid to your bank account</p>
+        </div>
+        {n > 1 && <p className="mt-2.5 rounded-xl bg-paper-2 px-3 py-2.5 font-body text-[13px] text-ink">Over {max} kg goes as {n} parcels. This is what you earn for all {n}.</p>}
+      </div>
+    </section>
+  );
+};
 
+export default TravelerHome;

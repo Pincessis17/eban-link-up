@@ -23,6 +23,7 @@ import { ebanFee, usePlatformFee } from "@/lib/fees";
 import { TravellerRecipientCard, DeliveryCodeForm } from "@/components/HandoverCard";
 import { useParcelCheck, TravelerCollect, ArrivalsHandIn, CheckedReport } from "@/components/ParcelCheck";
 import { useCurrency } from "@/lib/currency";
+import { TravelerCheckedParcel } from "@/pages/traveler/TravelerCheckedParcel";
 import { JourneyMap, StepPage, StepUnlocked, ChatScreen, useJustDone, journeyStates, PriceSplit, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
 
 interface DeliveryRequest {
@@ -308,6 +309,28 @@ const TravelerRequestDetail = () => {
             Back to your bookings
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  // EBAN-checked parcels: one screen per stage, as in the mockups. No chat with the sender.
+  if (checkedMode) {
+    return (
+      <div className="min-h-screen bg-[#FBF7EF]">
+        <TravelerCheckedParcel
+          request={request as any}
+          matchStatus={match.status}
+          price={price}
+          check={check}
+          payout={payout}
+          myRating={counterparty?.my_rating ?? null}
+          busy={busy}
+          onAccept={handleAccept}
+          onDecline={handleDecline}
+          onBoarding={() => advanceStatus("in_transit")}
+          onPayoutAnswer={answerPayout}
+          reload={load}
+        />
       </div>
     );
   }

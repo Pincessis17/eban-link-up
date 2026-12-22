@@ -108,7 +108,7 @@ const TravelerBrowseRequests = () => {
       toast({ title: "Couldn't claim this request", description: errMsg(error), variant: "destructive" });
       return;
     }
-    toast({ title: "Request claimed", description: "The sender now pays into escrow to lock it in." });
+    toast({ title: "It is on your trip", description: "The sender pays EBAN next. We will tell you when it is ready to collect." });
     setClaiming(null);
     navigate("/traveler/requests");
   };
@@ -123,173 +123,85 @@ const TravelerBrowseRequests = () => {
     return `/traveler/new-trip?${p.toString()}`;
   };
 
+  const [fitsOnly, setFitsOnly] = useState(false);
+  const nextTrip = trips.slice().sort((a, b) => a.departure_date.localeCompare(b.departure_date))[0];
+  const earnFor = (r: OpenRequest) =>
+    (r as any).agreed_price != null && !pricing.allowPriceChanges ? Number((r as any).agreed_price)
+    : r.offered_price != null ? Number(r.offered_price) : travelerPay(Number(r.weight_kg), pricing);
+  const shown = visible.filter((r) => !fitsOnly || tripsFor(r).length > 0);
+  const card = "rounded-2xl border border-line bg-white shadow-[0_1px_0_#E4DCCB,0_12px_28px_-18px_rgba(12,17,25,.35)]";
+  const code3 = (c: string) => ({ Accra: "ACC", "Port Louis": "MRU" } as Record<string, string>)[c] ?? c.slice(0, 3).toUpperCase();
+  const day = (d: string) => new Date(d + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[#FBF7EF]">
       <TravelerNav />
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 max-w-5xl">
-        <div className="mb-8">
-          <h1 className="font-display text-[36px] md:text-[40px] leading-tight text-ink">Find parcels</h1>
-          <p className="font-body text-sm text-slate mt-1">Take one on a trip you've posted.</p>
+      <main className="mx-auto max-w-2xl px-5 pb-10 pt-6">
+        <h1 className="font-display text-[34px] leading-tight text-ink">Find parcels</h1>
+        <p className="mt-1 font-body text-[15px] text-slate">Waiting for a traveler on {code3(pricing.route.origin_city)} → {code3(pricing.route.destination_city)}. All checked and sealed by EBAN.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <span className="inline-flex min-h-11 items-center rounded-full bg-ink px-4 font-body text-[14px] font-bold text-paper">{code3(pricing.route.origin_city)} → {code3(pricing.route.destination_city)}</span>
+          {nextTrip && (
+            <button type="button" aria-pressed={fitsOnly} onClick={() => setFitsOnly((v) => !v)} className={`min-h-11 rounded-full px-4 font-body text-[14px] font-bold ${fitsOnly ? "bg-ink text-paper" : "bg-paper-2 text-ink"}`}>Fits my {Number(nextTrip.available_kg)} kg</button>
+          )}
         </div>
 
-        {!verified && !profileLoading && (
-          <div className="bg-gold/10 border border-gold/30 rounded-2xl p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3 font-body text-sm text-foreground">
-              <ShieldAlert className="w-5 h-5 text-gold-dark shrink-0" />
-              You can browse now, but you need to finish ID verification before claiming a request.
-            </div>
-            <Link to="/traveler/verification" className="inline-flex items-center justify-center min-h-[44px] bg-earth text-gold-light font-body text-sm font-semibold px-5 rounded-xl shrink-0">
-              Verify
-            </Link>
+        {!verified && !loading && <p className="mt-4 rounded-2xl bg-[#FFF3D6] p-3 font-body text-[14px] text-ink">Finish your ID check to take parcels. <Link to="/verify" className="font-bold underline">Verify my ID</Link></p>}
+
+        {loading ? <p role="status" className="py-16 text-center font-body text-slate">Loading parcels…</p> : shown.length === 0 ? (
+          <div className={`${card} mt-5 p-6 text-center`}>
+            <p className="font-display text-[20px] text-ink">No parcels waiting right now</p>
+            <p className="mt-1 font-body text-[14px] text-slate">Post your trip and senders can book your space directly.</p>
+            <Link to="/traveler/new-trip" className="mt-4 inline-flex h-12 items-center rounded-xl bg-brass px-5 font-body text-[15px] font-bold text-ink">Post a trip</Link>
           </div>
+        ) : (
+          <ul className="mt-5 space-y-3">
+            {shown.map((r) => {
+              const fits = tripsFor(r).length > 0;
+              return (
+                <li key={r.id} className={`${card} p-4`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-body text-[17px] font-bold text-ink">{r.item_type} · {Number(r.weight_kg)} kg</p>
+                      {r.item_description && <p className="font-body text-[13px] text-slate">{r.item_description}</p>}
+                    </div>
+                    <div className="text-right"><p className="font-body text-[11px] font-extrabold tracking-[0.12em] text-slate">YOU EARN</p><p className="font-display text-[26px] leading-none text-forest">{money(earnFor(r)).replace(".00", "")}</p></div>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-paper-2 px-3 py-1.5 font-body text-[13px] font-bold text-ink"><Calendar className="h-3.5 w-3.5" aria-hidden /> {r.preferred_date ? `By ${day(r.preferred_date)}` : "Any date"}</span>
+                    {fits ? (
+                      <button type="button" disabled={!verified} onClick={() => openClaim(r)} className="h-11 rounded-xl bg-brass px-4 font-body text-[15px] font-bold text-ink disabled:opacity-50">Take it on my trip</button>
+                    ) : (
+                      <Link to={newTripLink(r)} className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-ink px-4 font-body text-[14px] font-bold text-ink">Post a trip for it</Link>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
-
-        <div className="grid sm:grid-cols-2 gap-3 mb-8">
-          <input aria-label="From (city or country)" className="w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm focus:outline-none focus:border-gold" placeholder="From (city or country)" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <input aria-label="To (city or country)" className="w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm focus:outline-none focus:border-gold" placeholder="To (city or country)" value={to} onChange={(e) => setTo(e.target.value)} />
-        </div>
-
-        {loading && <div className="text-center py-16 font-body text-muted-foreground">Loading requests...</div>}
-
-        {!loading && visible.length === 0 && (
-          <div className="text-center py-16 bg-card rounded-2xl border border-border/80">
-            <EmptyIllustration kind="package" />
-            {requests.length > 0 ? (
-              <>
-                <p className="font-display text-xl font-semibold text-foreground mb-1">No requests match that route</p>
-                <p className="font-body text-sm text-muted-foreground px-4">Try a country instead of a city, or clear the search.</p>
-                <button
-                  type="button"
-                  onClick={() => { setFrom(""); setTo(""); }}
-                  className="mt-5 inline-flex items-center justify-center min-h-[44px] px-6 border border-border rounded-xl font-body text-sm font-semibold text-foreground hover:bg-secondary transition-colors"
-                >
-                  Clear search
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="font-display text-xl font-semibold text-foreground mb-1">No open requests right now</p>
-                <p className="font-body text-sm text-muted-foreground px-4">Post a trip so senders can find and book you directly.</p>
-              </>
-            )}
-            <div className="mt-3">
-              <Link
-                to="/traveler/new-trip"
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-6 bg-gradient-gold text-accent-foreground font-body text-sm font-semibold rounded-xl hover:opacity-90"
-              >
-                <Plus className="w-4 h-4" /> Post a trip
-              </Link>
-            </div>
-          </div>
-        )}
-
-        <div className="grid sm:grid-cols-2 gap-5">
-          {visible.map((r) => {
-            const options = tripsFor(r);
-            return (
-              <div key={r.id} className="bg-card rounded-2xl border border-border/80 p-5 flex flex-col">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="bg-secondary px-2.5 py-1 rounded-md text-xs font-body font-medium text-foreground">{r.item_type}</span>
-                  <span className="font-body text-xs text-muted-foreground flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5" /> {r.preferred_date ? `By ${formatDate(r.preferred_date)}` : "Flexible date"}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 font-display text-xl font-bold text-foreground mb-1">
-                  {r.origin_city} <ArrowRight className="w-4 h-4 text-gold-dark" /> {r.destination_city}
-                </div>
-                <p className="font-body text-xs text-muted-foreground mb-3">
-                  {r.origin_country} to {r.destination_country}
-                </p>
-                <p className="font-body text-sm text-foreground mb-3 line-clamp-3">{r.item_description}</p>
-                <div className="grid grid-cols-3 gap-2 mb-4 font-body text-xs">
-                  <div className="bg-secondary/60 rounded-xl p-2.5">
-                    <span className="text-muted-foreground flex items-center gap-1"><Weight className="w-3 h-3" /> Weight</span>
-                    <strong className="text-foreground">{Number(r.weight_kg)} kg</strong>
-                  </div>
-                  <div className="bg-secondary/60 rounded-xl p-2.5">
-                    <span className="text-muted-foreground block">Value</span>
-                    <strong className="text-foreground">{money(r.item_value)}</strong>
-                  </div>
-                  <div className="bg-secondary/60 rounded-xl p-2.5">
-                    <span className="text-muted-foreground block">You get</span>
-                    <strong className="text-foreground">{money((r as any).agreed_price ?? travelerPay(Number(r.weight_kg), pricing))}</strong>
-                  </div>
-                </div>
-                {r.special_handling_flags?.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    {r.special_handling_flags.map((f) => (
-                      <span key={f} className="px-2.5 py-0.5 rounded-lg text-[11px] font-body font-semibold bg-earth text-gold-light capitalize">
-                        {f.replace(/_/g, " ")}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <div className="mt-auto">
-                  {options.length > 0 ? (
-                    <button
-                      onClick={() => openClaim(r)}
-                      disabled={!verified}
-                      className="w-full bg-gradient-gold text-accent-foreground font-body text-xs font-semibold py-3 rounded-xl hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {verified ? "Claim with my trip" : "Verify to claim"}
-                    </button>
-                  ) : (
-                    <Link
-                      to={newTripLink(r)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 border border-border text-foreground font-body text-xs font-semibold uppercase tracking-wider py-3 rounded-xl hover:bg-secondary transition-colors"
-                    >
-                      <Plus className="w-3.5 h-3.5" /> Post a trip on this route
-                    </Link>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+        {nextTrip && shown.length > 0 && <p className="mt-4 text-center font-body text-[13px] text-slate">Taking one adds it to your {new Date(nextTrip.departure_date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} trip.</p>}
+      </main>
 
       <Dialog open={!!claiming} onOpenChange={(o) => !o && setClaiming(null)}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md bg-[#FBF7EF]">
           <DialogHeader>
-            <DialogTitle className="font-display">Claim this request</DialogTitle>
-            <DialogDescription>
-              {claiming?.origin_city} to {claiming?.destination_city}, {claiming ? Number(claiming.weight_kg) : 0} kg of {claiming?.item_type.toLowerCase()}.
-              Check the item with the sender before you take it. If it doesn't match the description, don't take it.
-            </DialogDescription>
+            <DialogTitle className="font-display text-[24px] text-ink">Take this parcel?</DialogTitle>
+            <DialogDescription className="font-body text-[14px] text-slate">{claiming?.item_type} · {claiming ? Number(claiming.weight_kg) : ""} kg. EBAN checks and seals it before it reaches you.</DialogDescription>
           </DialogHeader>
-          {claiming && (
-            <div className="space-y-4">
-              <div>
-                <label htmlFor="claim-trip" className="font-body text-xs font-semibold uppercase text-foreground mb-1 block">Which trip?</label>
-                <select
-                  id="claim-trip"
-                  value={tripId}
-                  onChange={(e) => setTripId(e.target.value)}
-                  className="w-full bg-card border border-border/80 rounded-xl px-4 py-3 font-body text-sm"
-                >
-                  {tripsFor(claiming).map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.origin_city} to {t.destination_city} &middot; {formatDate(t.departure_date)} &middot; {Number(t.available_kg)} kg left
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="bg-secondary/60 rounded-xl p-4 flex items-center justify-between font-body">
-                <span className="text-xs uppercase tracking-wider text-muted-foreground">You earn</span>
-                <span className="font-display text-2xl font-bold text-gold-dark">{money(earning)}</span>
-              </div>
-              {earning == null && (
-                <p className="font-body text-xs text-destructive">Set a price per kg on this trip first so we can work out your earnings.</p>
-              )}
-              <button
-                onClick={confirmClaim}
-                disabled={busy || earning == null}
-                className="w-full bg-gradient-gold text-accent-foreground font-body font-semibold text-xs py-3.5 rounded-xl hover:opacity-90 disabled:opacity-50"
-              >
-                {busy ? "Claiming..." : "Confirm claim"}
-              </button>
+          {claiming && tripsFor(claiming).length > 1 && (
+            <div>
+              <label htmlFor="claim-trip" className="font-body text-[12px] font-extrabold tracking-[0.12em] text-slate">ON WHICH TRIP</label>
+              <select id="claim-trip" value={tripId} onChange={(e) => setTripId(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-line bg-white px-3 font-body text-[15px]">
+                {tripsFor(claiming).map((t) => <option key={t.id} value={t.id}>{formatDate(t.departure_date)} · {Number(t.available_kg)} kg free</option>)}
+              </select>
             </div>
           )}
+          <div className="flex items-end justify-between rounded-2xl bg-ink p-4 text-paper">
+            <div><p className="font-body text-[12px] font-extrabold tracking-[0.12em] text-brass">YOU EARN</p><p className="font-display text-[34px] leading-none">{money(earning)}</p></div>
+            <p className="text-right font-body text-[13px] text-paper/80">Paid when EBAN<br />receives it in Mauritius</p>
+          </div>
+          <button type="button" disabled={busy || !tripId} onClick={confirmClaim} className="h-[52px] w-full rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">{busy ? "Taking it…" : "Take it on my trip"}</button>
         </DialogContent>
       </Dialog>
     </div>

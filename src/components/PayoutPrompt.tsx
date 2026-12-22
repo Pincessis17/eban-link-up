@@ -9,45 +9,35 @@ export function useHasPayoutDetails(): boolean | null {
   return Boolean(travellerProfile.payout_method && travellerProfile.payout_account_number);
 }
 
-const STRIPE = { background: "repeating-linear-gradient(90deg, hsl(var(--ink)) 0 18px, #D4A017 18px 30px, #1F7A4D 30px 44px, #B3261E 44px 52px)" };
+const STRIPE = { background: "repeating-linear-gradient(90deg,#A33327 0 18px,#D9A62A 18px 30px,#1F5B40 30px 44px,#0C1119 44px 50px)" };
 
-/** Right after posting a trip: a celebration, and (if missing) the one thing still needed — payout details. */
+/** Right after posting a trip (mockup T3): it's live, and the way to find parcels already waiting. */
 export const TripLiveScreen = ({ route, onDone }: { route: string; onDone: () => void }) => {
   const has = useHasPayoutDetails();
   return (
-    <div role="dialog" aria-modal="true" aria-label="Your trip is live" className="fixed inset-0 z-50 bg-ink text-[#FAF6EE] flex flex-col overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-label="Your trip is live" className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#FBF7EF] text-ink">
       <div className="h-1.5 shrink-0" style={STRIPE} />
-      <div className="flex-1 mx-auto w-full max-w-md px-6 pt-12 pb-8 flex flex-col gap-6">
-        <div className="w-20 h-20 rounded-full bg-gold border-4 border-[#F3D57A] flex items-center justify-center self-center">
-          <Check className="w-10 h-10 text-ink" strokeWidth={3} aria-hidden />
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-8 pt-4">
+        <div className="flex items-center justify-between py-1">
+          <span className="font-display text-[22px] tracking-[0.06em]">EBAN</span>
+          <button type="button" onClick={onDone} className="min-h-11 font-body text-[14px] font-bold underline">Done</button>
         </div>
-        <div className="text-center">
-          <h1 className="font-display text-[32px] leading-tight">Your trip is live</h1>
-          <p className="font-body text-[15px] text-[#B9B2A4] mt-1">{route}</p>
-        </div>
+        <span className="mt-6 flex h-[70px] w-[70px] items-center justify-center rounded-full bg-forest text-paper"><Check className="h-8 w-8" strokeWidth={3} aria-hidden /></span>
+        <h1 className="mt-5 font-display text-[32px] leading-tight">Your trip is live.</h1>
+        <p className="mt-1 font-body text-[15px] text-slate">Senders on {route} can book your space now. We'll notify you when someone does.</p>
         {has === false && (
-          <div className="rounded-3xl bg-[#FAF6EE] text-ink p-5 border-[3px] border-gold">
-            <p className="font-body text-[12px] font-bold tracking-[0.12em] text-gold-dark">ONE MORE THING</p>
-            <p className="font-display text-[24px] leading-tight mt-1">Where should we send your money?</p>
-            <p className="font-body text-sm text-slate mt-2">Add it now and you're paid the moment a delivery is confirmed.</p>
-          </div>
+          <Link to="/traveler/earnings#payout" onClick={onDone} className="mt-5 flex items-center gap-3 rounded-2xl border-2 border-brass bg-[#FFF3D6] px-4 py-3 font-body">
+            <Wallet className="h-5 w-5 shrink-0 text-brass-deep" aria-hidden />
+            <span className="flex-1 text-[14px]"><b>Add your bank details</b><br /><span className="text-slate">So EBAN can pay you after your first parcel.</span></span>
+            <ChevronRight className="h-5 w-5" aria-hidden />
+          </Link>
         )}
-        <div className="mt-auto flex flex-col gap-2">
-          {has === false ? (
-            <>
-              <Link to="/traveler/earnings#payout" onClick={onDone} className="min-h-[56px] rounded-2xl bg-gold text-ink font-body font-bold text-base flex items-center justify-center">
-                Add payout details
-              </Link>
-              <button type="button" onClick={onDone} className="min-h-[48px] font-body font-semibold text-[#B9B2A4]">
-                Later
-              </button>
-            </>
-          ) : (
-            <button type="button" onClick={onDone} className="min-h-[56px] rounded-2xl bg-gold text-ink font-body font-bold text-base">
-              See my trips
-            </button>
-          )}
+        <div className="mt-5 flex items-center gap-3 rounded-2xl border border-line bg-white p-4">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FFF3D6] text-brass-deep" aria-hidden>🔍</span>
+          <span className="font-body text-[14px]"><b className="block text-[15px]">Don't want to wait?</b><span className="text-slate">Parcels are already waiting for a traveler.</span></span>
         </div>
+        <Link to="/traveler/browse" onClick={onDone} className="mt-4 flex h-[52px] items-center justify-center rounded-xl bg-ink font-body text-[16px] font-extrabold text-paper">Find parcels to carry →</Link>
+        <button type="button" onClick={onDone} className="mt-2 min-h-11 font-body text-[14px] font-bold text-slate">See my trips</button>
       </div>
     </div>
   );
