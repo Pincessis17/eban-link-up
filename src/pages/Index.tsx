@@ -79,41 +79,41 @@ const BookingCard = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => {
   const p = usePriceFor(kgText);
   const r = p.pricing.route;
   return (
-    <div className={`${card} p-[18px]`}>
-      <div className="flex items-center gap-2.5">
-        <div className="flex-1 rounded-xl bg-[#F5EFE3] px-3 py-2.5">
-          <p className="font-body text-[11px] font-extrabold tracking-[0.1em] text-slate">FROM</p>
-          <p className="font-body text-[26px] font-extrabold leading-tight text-ink">{code3(r.origin_city)}</p>
-          <p className="font-body text-[12px] text-slate">{r.origin_city}</p>
+    <div className={`${card} p-[18px] md:p-6`}>
+      <div className="flex items-center gap-2.5 md:gap-4">
+        <div className="flex-1 rounded-xl bg-[#F5EFE3] px-3 py-2.5 md:px-4 md:py-3.5">
+          <p className="font-body text-[11px] font-extrabold tracking-[0.1em] text-slate md:text-[13px]">FROM</p>
+          <p className="font-body text-[26px] font-extrabold leading-tight text-ink md:text-[34px]">{code3(r.origin_city)}</p>
+          <p className="font-body text-[12px] text-slate md:text-[14px]">{r.origin_city}</p>
         </div>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-brass" aria-hidden><ArrowLeftRight className="h-4 w-4" /></span>
-        <div className="flex-1 rounded-xl bg-[#F5EFE3] px-3 py-2.5 text-right">
-          <p className="font-body text-[11px] font-extrabold tracking-[0.1em] text-slate">TO</p>
-          <p className="font-body text-[26px] font-extrabold leading-tight text-ink">{code3(r.destination_city)}</p>
-          <p className="font-body text-[12px] text-slate">{r.destination_city}</p>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-brass md:h-11 md:w-11" aria-hidden><ArrowLeftRight className="h-4 w-4 md:h-5 md:w-5" /></span>
+        <div className="flex-1 rounded-xl bg-[#F5EFE3] px-3 py-2.5 text-right md:px-4 md:py-3.5">
+          <p className="font-body text-[11px] font-extrabold tracking-[0.1em] text-slate md:text-[13px]">TO</p>
+          <p className="font-body text-[26px] font-extrabold leading-tight text-ink md:text-[34px]">{code3(r.destination_city)}</p>
+          <p className="font-body text-[12px] text-slate md:text-[14px]">{r.destination_city}</p>
         </div>
       </div>
-      <div className="mt-3 flex gap-2.5">
-        <label className="block flex-1 rounded-xl border-[1.5px] border-ink px-3 py-2.5">
-          <span className="block font-body text-[11px] font-extrabold tracking-[0.1em] text-slate">PARCEL WEIGHT</span>
+      <div className="mt-3 flex gap-2.5 md:mt-4 md:gap-4">
+        <label className="block flex-1 rounded-xl border-[1.5px] border-ink px-3 py-2.5 md:px-4 md:py-3.5">
+          <span className="block font-body text-[11px] font-extrabold tracking-[0.1em] text-slate md:text-[13px]">PARCEL WEIGHT</span>
           <span className="flex items-baseline gap-1">
             <input type="number" min="0.5" step="0.5" inputMode="decimal" value={kgText} onChange={(e) => setKgText(e.target.value)} aria-label="Parcel weight in kilograms"
-              className="w-[70px] border-0 bg-transparent p-0 font-body text-[20px] font-extrabold text-ink outline-none" />
-            <b className="font-body text-ink">kg</b>
+              className="w-[70px] border-0 bg-transparent p-0 font-body text-[20px] font-extrabold text-ink outline-none md:w-[90px] md:text-[28px]" />
+            <b className="font-body text-ink md:text-[18px]">kg</b>
           </span>
         </label>
-        <div className="flex-1 rounded-xl bg-ink px-3 py-2.5 text-paper">
-          <p className="font-body text-[11px] font-extrabold tracking-[0.1em] text-brass">YOU PAY</p>
-          <p className="font-body text-[20px] font-extrabold">{p.kg > 0 ? `$${p.total.toLocaleString("en-US")}` : "—"}</p>
-          <p className="font-body text-[11px] text-[#C9CED6]">all in, EBAN-checked</p>
+        <div className="flex-1 rounded-xl bg-ink px-3 py-2.5 text-paper md:px-4 md:py-3.5">
+          <p className="font-body text-[11px] font-extrabold tracking-[0.1em] text-brass md:text-[13px]">YOU PAY</p>
+          <p className="font-body text-[20px] font-extrabold md:text-[28px]">{p.kg > 0 ? `$${p.total.toLocaleString("en-US")}` : "—"}</p>
+          <p className="font-body text-[11px] text-[#C9CED6] md:text-[13px]">all in, EBAN-checked</p>
         </div>
       </div>
       <button type="button" onClick={() => navigate(startLink(!!user, "/sender/trips"))}
-        className="mt-3.5 flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">
+        className="mt-3.5 flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink md:mt-5 md:h-[60px] md:text-[18px]">
         Find a traveler <ArrowRight className="h-4 w-4" aria-hidden />
       </button>
       {tripsThisMonth != null && tripsThisMonth > 0 && (
-        <p className="mt-2.5 text-center font-body text-[13px] text-slate">{tripsThisMonth} {tripsThisMonth === 1 ? "trip" : "trips"} leaving this month</p>
+        <p className="mt-2.5 text-center font-body text-[13px] text-slate md:text-[15px]">{tripsThisMonth} {tripsThisMonth === 1 ? "trip" : "trips"} leaving this month</p>
       )}
     </div>
   );
@@ -129,7 +129,7 @@ const Hero = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => (
           <p className={eyebrow}>Accra ⇄ Mauritius</p>
           <h1 className="mt-2.5 font-display text-[42px] leading-[1.05] text-ink md:text-[60px] lg:text-[68px]">Send it with someone already flying.</h1>
           <p className="mt-3 max-w-[300px] font-body text-[15px] text-slate md:max-w-[440px] md:text-[18px]">EBAN checks it, seals it, and holds your money till it lands.</p>
-          <div className="mt-8 hidden max-w-[440px] lg:block"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
+          <div className="mt-8 hidden max-w-[520px] lg:block"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
         </div>
         <div className="relative h-[490px] md:h-[560px] lg:h-[640px]">
           <img src={heroArt} alt="A plane climbing above a stack of sealed parcels" className="hero-art absolute bottom-[30px] left-1/2 h-[457px] w-[390px] max-w-none -translate-x-1/2 object-cover md:h-[540px] md:w-[460px] lg:h-[610px] lg:w-[520px]" />
@@ -139,7 +139,7 @@ const Hero = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => (
       </div>
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[31px] bg-[#F6CF8B]" />
     </div>
-    <div className="relative mx-auto -mt-[90px] max-w-md px-4 lg:hidden"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
+    <div className="relative mx-auto -mt-[90px] max-w-md px-4 md:max-w-2xl md:px-5 lg:hidden"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
   </section>
 );
 
@@ -185,7 +185,7 @@ const STEPS = {
 const HowItWorks = ({ fromPrice }: { fromPrice: number }) => {
   const [tab, setTab] = useState<keyof typeof STEPS>("Sending");
   return (
-    <section id="how" className="mx-auto max-w-3xl scroll-mt-4 px-5 py-10">
+    <section id="how" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-10"><div className="max-w-3xl">
       <p className={eyebrow}>How it works</p>
       <div className="mb-1.5 mt-3 flex rounded-full bg-[#F5EFE3] p-1" role="tablist" aria-label="How it works">
         {(Object.keys(STEPS) as (keyof typeof STEPS)[]).map((k) => (
@@ -201,7 +201,7 @@ const HowItWorks = ({ fromPrice }: { fromPrice: number }) => {
           </li>
         ))}
       </ol>
-    </section>
+    </div></section>
   );
 };
 
@@ -232,7 +232,7 @@ const Prices = () => {
   const r = p.pricing.route;
   const set = (v: number) => setKgText(String(Math.max(0.5, Math.round(v * 2) / 2)));
   return (
-    <section id="prices" className="mx-auto max-w-3xl scroll-mt-4 px-5 py-10">
+    <section id="prices" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-10"><div className="max-w-3xl">
       <p className={eyebrow}>Prices</p>
       <h2 className="mb-3 mt-2 font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Checkout our prices.</h2>
       <p className="mb-3.5 font-body text-[15px] text-slate">Type any weight. The price is fixed: no bidding, no hidden fees.</p>
@@ -256,14 +256,10 @@ const Prices = () => {
           <p className="flex items-baseline gap-2"><span className="font-display text-[44px] leading-tight">{p.kg > 0 ? `$${p.total.toLocaleString("en-US")}` : "—"}</span>{p.kg > 0 && <span className="font-body text-[14px] text-[#C9CED6]">≈ {formatMoney(p.total, "MUR", rates)}</span>}</p>
           <p className="font-body text-[13px] text-[#C9CED6]">We check it, seal it and hand it to the traveler.</p>
         </div>
-        <div className="mt-2.5 rounded-xl bg-forest/10 px-3 py-2.5">
-          <p className="font-body text-[12px] font-bold text-forest">Traveler earns</p>
-          <p className="font-body text-[20px] font-extrabold text-forest">{p.kg > 0 ? `$${Math.round(p.traveler).toLocaleString("en-US")}` : "—"}</p>
-        </div>
         {p.n > 1 && <p className="mt-2.5 rounded-xl bg-[#F5EFE3] px-3 py-2.5 font-body text-[13px] text-ink">Over {p.max} kg goes as {p.n} parcels (one checked bag each). This is the total for all {p.n}.</p>}
         <Link to={startLink(!!user, "/sender/new-request")} className="mt-3.5 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Send a parcel <ArrowRight className="h-4 w-4" aria-hidden /></Link>
       </div>
-    </section>
+    </div></section>
   );
 };
 
@@ -276,7 +272,7 @@ const FAQS = [
 ] as const;
 
 const Faq = () => (
-  <section id="faq" className="mx-auto max-w-3xl scroll-mt-4 px-5 py-10">
+  <section id="faq" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-10"><div className="max-w-3xl">
     <p className={eyebrow}>Help</p>
     <h2 className="mb-3 mt-2 font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Questions, answered.</h2>
     <p className="font-body text-[15px] text-slate">How sending works, how travelers are checked, and how payments work.</p>
@@ -293,20 +289,20 @@ const Faq = () => (
       <p className="font-body text-[14px] text-[#C9CED6]">Our team answers on WhatsApp.</p>
       <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Contact support on WhatsApp <ArrowRight className="h-4 w-4" aria-hidden /></a>
     </div>
-  </section>
+  </div></section>
 );
 
 const Cta = () => {
   const { user } = useAuth();
   return (
     <section className="bg-brass">
-      <div className="mx-auto max-w-3xl px-5 py-11">
+      <div className="mx-auto max-w-6xl px-5 py-11"><div className="max-w-3xl">
         <h2 className="font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Someone is already flying your way.</h2>
         <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
           <Link to={startLink(!!user, "/sender/new-request")} className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-ink font-body text-[16px] font-extrabold text-paper">Send a parcel <ArrowRight className="h-4 w-4" aria-hidden /></Link>
           <Link to="/signup?as=traveler&next=/traveler/new-trip" className="flex h-[52px] items-center justify-center rounded-xl border-[1.5px] border-ink font-body text-[16px] font-extrabold text-ink">Become a traveler</Link>
         </div>
-      </div>
+      </div></div>
       <div aria-hidden className="h-1.5" style={KENTE} />
     </section>
   );
@@ -314,7 +310,7 @@ const Cta = () => {
 
 const Footer = () => (
   <footer className="bg-[#FBF7EF]">
-    <div className="mx-auto max-w-3xl px-5 pb-9 pt-7">
+    <div className="mx-auto max-w-6xl px-5 pb-9 pt-7">
       <p className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</p>
       <p className="mt-1 flex flex-wrap gap-x-1 font-body text-[13px] text-slate">
         <span>Accra ⇄ Mauritius ·</span>
