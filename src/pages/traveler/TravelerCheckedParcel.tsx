@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, MapPin, Phone, Plane } from "lucide-react";
 import { EbanAgentBar, EbanChatSheet, MeetHere } from "@/components/EbanContact";
 import { mapsHref } from "@/lib/maps";
+import { ItemPhotosStrip } from "@/components/ItemPhotos";
 import { pointsOf, type ParcelCheck } from "@/components/ParcelCheck";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { RateCounterparty } from "@/components/RateCounterparty";
@@ -69,7 +70,8 @@ export const TravelerCheckedParcel = (p: Props) => {
               <div key={k} className="flex justify-between gap-4 py-3 font-body text-[15px]"><dt className="text-slate">{k}</dt><dd className="text-right font-bold text-ink">{v}</dd></div>
             ))}
           </dl>
-          <p className="mt-3 rounded-2xl bg-[#E5F0E8] p-3 font-body text-[14px] text-ink">✓ EBAN opens it, checks it and seals it before it reaches you. You won't meet the sender.</p>
+          <div className={`${card} mt-3 p-4`}><ItemPhotosStrip requestId={r.id} label="Sender's photos of the items" empty="The sender is adding photos of the items. You can accept once they're here." /></div>
+          <p className="mt-3 rounded-2xl bg-[#E5F0E8] p-3 font-body text-[14px] text-ink">✓ EBAN opens it and checks it matches these photos, then seals it before it reaches you. You won't meet the sender.</p>
           <div className="mt-5 flex gap-3">
             <button type="button" disabled={p.busy} onClick={p.onDecline} className="h-[52px] flex-1 rounded-xl border-[1.5px] border-ink font-body text-[16px] font-extrabold text-ink disabled:opacity-60">Decline</button>
             <button type="button" disabled={p.busy} onClick={p.onAccept} className="flex h-[52px] flex-[2] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">Accept <ArrowRight className="h-4 w-4" aria-hidden /></button>

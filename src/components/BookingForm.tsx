@@ -8,6 +8,8 @@ import { sameCity } from "@/lib/cities";
 import { quote, usePricing } from "@/lib/pricing";
 import { errMsg } from "@/lib/marketplace";
 import { formatMoney, useCurrency } from "@/lib/currency";
+import { ItemPhotoPicker, uploadItemPhotos } from "@/components/ItemPhotos";
+import { toast } from "@/hooks/use-toast";
 
 const ITEM_TYPES = ["Clothing", "Cosmetics", "Documents", "Electronics", "Food (packaged)", "Gifts", "Other"];
 const FLAGS = [
@@ -66,6 +68,7 @@ const BookingForm = () => {
   const [kg, setKg] = useState(1);
   const [value, setValue] = useState("");
   const [flags, setFlags] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<File[]>([]);
   const [anyDate, setAnyDate] = useState(true);
   const [date, setDate] = useState("");
   const [dropWho, setDropWho] = useState<Who>("me");
@@ -93,14 +96,14 @@ const BookingForm = () => {
   const maxKg = pricing.maxKg;
   const myName = profile?.full_name || "you";
 
-  const whatOk = description.trim().length >= 3 && kg > 0 && kg <= maxKg && value !== "" && Number(value) >= 0;
+  const whatOk = description.trim().length >= 3 && kg > 0 && kg <= maxKg && value !== "" && Number(value) >= 0 && photos.length > 0;
   const whereOk = anyDate || !!date;
   const whoOk = (dropWho === "me" || (dropPerson.name.trim().length >= 2 && phoneOk(dropPerson.phone)))
     && (pickWho === "me" || (pickPerson.name.trim().length >= 2 && phoneOk(pickPerson.phone)));
 
   const go = (n: number) => {
     setError(null);
-    if (n > 0 && !whatOk) return setError(kg > maxKg ? `EBAN takes parcels up to ${maxKg} kg. Split it into two requests.` : "Say what's inside, and add its value.");
+    if (n > 0 && !whatOk) return setError(kg > maxKg ? `EBAN takes parcels up to ${maxKg} kg. Split it into two requests.` : !photos.length && description.trim().length >= 3 && value !== "" ? "Add at least one photo of the items." : "Say what's inside, and add its value.");
     if (n > 1 && !whereOk) return setError("Pick a date, or choose Any date.");
     if (n > 2 && !whoOk) return setError("Add the name and phone of each person who isn't you.");
     setStep(n);
@@ -139,6 +142,8 @@ const BookingForm = () => {
       p_pickup_note: note,
     });
     if (he) console.warn("Hand-over details not saved yet", he);
+    const failed = await uploadItemPhotos(user.id, data.id, photos);
+    if (failed) toast({ title: `${failed} photo${failed > 1 ? "s" : ""} didn't upload`, description: "Add them again on your parcel page. Travelers see your parcel once it has a photo.", variant: "destructive" });
     setSaving(false);
     setDoneId(data.id);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -230,6 +235,7 @@ const BookingForm = () => {
             <textarea id="bf-desc" rows={2} className={`${field} mt-1 h-auto resize-none py-3`} placeholder="e.g. Phone in its box, charger, 2 cables" value={description} onChange={(e) => setDescription(e.target.value)} />
             <p className="mt-1 font-body text-[13px] text-slate">Be specific. Travelers decline parcels they can't check. <Link to="/?view=site#safety" className="font-bold text-brass-deep underline">What's allowed</Link></p>
           </div>
+          <ItemPhotoPicker files={photos} onChange={setPhotos} id="bf-photos" />
           <div className="flex gap-3">
             <div>
               <p className={smallCaps} id="bf-kg-l">Weight</p>
@@ -333,7 +339,7 @@ const BookingForm = () => {
           <h2 className="font-display text-[22px] text-ink">Check and post</h2>
           <dl className="divide-y divide-line rounded-2xl border border-line bg-white px-4">
             {([
-              ["Parcel", `${itemType} · ${kg} kg · ${usd(Number(value) || 0)}`, [description.trim(), ...flags.map((f) => FLAGS.find((x) => x.key === f)?.label)].filter(Boolean).join(" · "), 0],
+              ["Parcel", `${itemType} · ${kg} kg · ${usd(Number(value) || 0)}`, [description.trim(), ...flags.map((f) => FLAGS.find((x) => x.key === f)?.label), `${photos.length} photo${photos.length > 1 ? "s" : ""}`].filter(Boolean).join(" · "), 0],
               ["Route", `${code(from.city)} → ${code(to.city)} · ${anyDate ? "Any date" : shortDate(date)}`, "", 1],
               ["Handover", "At EBAN: we check it and seal it", "", null],
               [`Drop-off in ${from.city}`, dropWho === "me" ? `You (${myName})` : `${dropPerson.name} · ${dropPerson.phone}`, "", 2],

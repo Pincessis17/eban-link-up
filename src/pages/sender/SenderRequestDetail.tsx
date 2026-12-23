@@ -166,7 +166,7 @@ const SenderRequestDetail = () => {
   const [form, setForm] = useState<EditForm | null>(null);
   const [acting, setActing] = useState(false);
   const [counterparty, setCounterparty] = useState<Counterparty | null>(null);
-  const [payment, setPayment] = useState<{ status: string; amount: number; service_fee: number } | null>(null);
+  const [payment, setPayment] = useState<{ status: string; amount: number; service_fee: number; refund_amount?: number | null; refund_reason?: string | null } | null>(null);
   const feeSettings = usePlatformFee();
   const pricing = usePricing();
   const { fmt } = useCurrency();
@@ -186,8 +186,8 @@ const SenderRequestDetail = () => {
     if (!id) return;
     const { data } = await supabase.from("delivery_requests").select("*").eq("id", id).maybeSingle();
     setRequest(data as DeliveryRequest);
-    const { data: pay } = await supabase.from("payments").select("status, amount, service_fee").eq("request_id", id).maybeSingle();
-    setPayment(pay);
+    const { data: pay } = await supabase.from("payments").select("status, amount, service_fee, refund_amount, refund_reason").eq("request_id", id).maybeSingle();
+    setPayment(pay as any);
     // Why the last payment wasn't accepted, and why a traveler stepped back (if either happened).
     const [{ data: rej }, { data: wd }] = await Promise.all([
       (supabase as any).from("payment_rejections").select("reason, created_at").eq("request_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
@@ -447,6 +447,7 @@ const SenderRequestDetail = () => {
           payBy={payBy}
           onReported={reportPayment}
           onCancel={() => { if (window.confirm(`Cancel this booking? ${TName} will no longer carry it.`)) cancelRequest(); }}
+          onCancelNow={cancelRequest}
           onChat={() => setEbanChat(true)}
           reload={() => { load(); reloadCheck(); }}
         />

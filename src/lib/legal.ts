@@ -9,7 +9,7 @@
  * Fill in LEGAL_DETAILS before going live: anything still in [square brackets] shows on the pages as it is.
  */
 
-export const TERMS_VERSION = "2026-12-19"; // extra bags removed
+export const TERMS_VERSION = "2026-12-23"; // item photos and refund rules
 export const PRIVACY_VERSION = "2026-12-12"; // automatic ID checks by Didit
 
 // EBAN isn't registered as a business yet, so it is run by its founder personally.
@@ -98,8 +98,12 @@ Travelers can also list items they won't carry, and can decline any request. EBA
 
 - A sender can cancel at no cost before paying.
 - A booking that isn't paid within **48 hours** of being made is cancelled automatically.
-- After payment, cancellation goes through EBAN. If the traveler hasn't collected the item, we refund the sender in full.
-- If a traveler cancels after payment, the sender is refunded in full.
+- **The sender cancels after paying, before drop-off:** EBAN refunds **the traveler's part of the price plus $5** and keeps the rest.
+- **EBAN refuses the parcel at drop-off** because it doesn't match the sender's photos or description, isn't allowed, or is heavier than booked: EBAN refunds **the traveler's part** of the price and keeps its own part, because the check was done.
+- **The traveler or EBAN cancels**, or EBAN can't put the parcel on a flight: the sender is refunded **in full**.
+- **The parcel is lost or damaged, or its seal is broken, while with the traveler or EBAN:** the sender is refunded **in full** once EBAN has looked into it.
+- Refunds go back to the account the sender paid from. EBAN pays any transfer fee for sending the refund.
+- Senders add 1 to 3 photos of the items when booking. Travelers see them before accepting, and EBAN compares them with what is brought to drop-off.
 
 ### 9. Problems and disputes
 

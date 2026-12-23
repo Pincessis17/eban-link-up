@@ -268,6 +268,8 @@ const FAQS = [
   ["How are travelers verified?", "Every traveler sends a photo of their passport or national ID and takes a short face check. The EBAN team reviews both, and only approved travelers can carry parcels."],
   ["What can't I send?", "No cash, gold, medicines without a prescription, batteries, or anything illegal, dangerous or restricted by the airline or customs. EBAN opens and checks every parcel at drop-off and refuses anything that isn't allowed."],
   ["What if something goes wrong?", "Message your EBAN agent in the app or tap Report an issue. EBAN keeps holding your payment while the team looks into it, and refunds you if EBAN can't take or deliver your parcel."],
+  ["What is the refund policy?", "Cancel after paying but before drop-off and you get the traveler's part plus $5 back. If what you bring doesn't match your photos, or isn't allowed, EBAN refuses it and refunds the traveler's part. If the traveler or EBAN cancels, or your parcel is lost or damaged with us, you get everything back."],
+  ["What does the EBAN part of my price cover?", "Checking your parcel against your photos at drop-off, weighing and photographing it, sealing it with a numbered EBAN seal, the handovers at both airports, keeping it safe until pick-up, holding your money until it lands, and an EBAN agent you can chat with, call or WhatsApp."],
   ["How do I pay?", "Once a traveler accepts, you pay EBAN by bank transfer with your reference and upload the receipt. EBAN confirms it and holds the money until the parcel lands."],
 ] as const;
 

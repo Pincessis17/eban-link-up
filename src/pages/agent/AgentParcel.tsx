@@ -10,6 +10,7 @@ import { CodeBoxes } from "@/components/AuthParts";
 import { card } from "@/components/MockupUI";
 import { useAuth } from "@/hooks/useAuth";
 import { useHandoverPeople } from "@/components/EbanContact";
+import { ItemPhotosStrip } from "@/components/ItemPhotos";
 import { AgentShell, agentInput, agentBtnGold, agentBtnLine, agentLabel } from "./AgentShell";
 import { CodeLockPanel } from "./CodeLockPanel";
 import { AgentChat } from "./AgentChat";
@@ -218,8 +219,11 @@ const AgentParcel = () => {
           <label htmlFor="c-weight" className={`${agentLabel} mt-6`}>Weight on the scale</label>
           <KgInput id="c-weight" value={weight} onChange={setWeight} side={`Booked ${booked} kg`} />
           {weight && tooHeavy && <p className="mt-2 font-body text-[14px] font-semibold text-[#A33327]">Heavier than booked. Refuse it, or ask the sender to rebook.</p>}
-          <YesNo value={match} onChange={setMatch} legend={<>Contents match the booking?{req.item_description && <span className="mt-1 block font-body text-[14px] normal-case tracking-normal text-slate">Booked: {req.item_description}</span>}</>} />
-          {match === false && <p className="mt-2 font-body text-[14px] font-semibold text-[#A33327]">Don't seal it. Refuse it instead and say what's different.</p>}
+          <div className={`${card} mt-6 p-4`}>
+            <ItemPhotosStrip requestId={req.id} label="Sender's photos: compare with what's in front of you" empty="The sender added no photos. Check against the description." />
+          </div>
+                    <YesNo value={match} onChange={setMatch} legend={<>Contents match the booking?{req.item_description && <span className="mt-1 block font-body text-[14px] normal-case tracking-normal text-slate">Booked: {req.item_description}</span>}</>} />
+          {match === false && <p className="mt-2 font-body text-[14px] font-semibold text-[#A33327]">Don't seal it. Tap "Refuse it instead" and say what's different. The sender gets the traveler's part back; EBAN keeps its part.</p>}
           <p className={`${agentLabel} mt-6`}>Photos</p>
           <div className="grid grid-cols-3 gap-3">
             {photos.map(([k, l]) => <PhotoTile key={k} requestId={req.id} kind={k} label={l} done={kinds.includes(k)} onDone={load} />)}
@@ -249,7 +253,7 @@ const AgentParcel = () => {
           <H1>Refuse this parcel</H1>
           <label htmlFor="c-reason" className={`${agentLabel} mt-5`}>Why? The sender sees this</label>
           <textarea id="c-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={`${agentInput} py-3`} placeholder="For example: contains medicine without a prescription" />
-          <p className="mt-3 font-body text-[14px] text-slate">The booking is cancelled and EBAN refunds the sender.</p>
+          <p className="mt-3 font-body text-[14px] text-slate">The booking is cancelled. The sender gets back the traveler's part{(req as { agreed_price?: number | null }).agreed_price != null ? ` ($${(req as { agreed_price?: number | null }).agreed_price})` : ""}; EBAN keeps its part for the check.</p>
           <button type="button" className="mt-5 min-h-[56px] w-full rounded-2xl bg-[#A33327] font-body font-bold text-paper disabled:opacity-50" disabled={busy || reason.trim().length < 3}
             onClick={async () => { const r = await run("agent_refuse", { p_request: req.id, p_reason: reason }); if (r) { toast({ title: "Refused. Refund the sender." }); setRefusing(false); load(); } }}>
             Refuse and refund

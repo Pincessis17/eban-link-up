@@ -10,6 +10,9 @@ import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { EbanAgentBar, MeetHere, useHandoverPeople } from "@/components/EbanContact";
 import { mapsHref } from "@/lib/maps";
+import { SenderItemPhotos } from "@/components/ItemPhotos";
+import { supabase } from "@/integrations/supabase/client";
+import { errMsg } from "@/lib/marketplace";
 import { useHandover } from "@/components/HandoverCard";
 import { pointsOf, type ParcelCheck } from "@/components/ParcelCheck";
 import { PAYMENT_METHODS, detailParts, paymentReference } from "@/lib/paymentConfig";
@@ -25,17 +28,18 @@ type Props = {
   request: Req;
   traveler: { first_name: string; last_initial?: string | null; verified: boolean | null; my_rating: number | null } | null;
   tripDate: string | null;
-  payment: { status: string; amount: number } | null;
+  payment: { status: string; amount: number; refund_amount?: number | null; refund_reason?: string | null } | null;
   rejection: { reason: string } | null;
   check: ParcelCheck | null;
   total: number | null; price: number | null; handling: number; fee: number;
   canPay: boolean; payBy: string | null;
-  onReported: () => void; onCancel: () => void; onChat: () => void; reload: () => void;
+  onReported: () => void; onCancel: () => void; onCancelNow?: () => void; onChat: () => void; reload: () => void;
 };
 
 const smallCaps = "font-body text-[12px] font-extrabold tracking-[0.12em] uppercase text-slate";
 const card = "rounded-2xl border border-line bg-white shadow-[0_1px_0_#E4DCCB,0_12px_28px_-18px_rgba(12,17,25,.35)]";
 const Kente = () => <div aria-hidden className="h-1.5" style={{ background: "repeating-linear-gradient(90deg,#A33327 0 18px,#D9A62A 18px 30px,#1F5B40 30px 44px,#0C1119 44px 50px)" }} />;
+const cancelBack = (traveler: number | null, total: number) => Math.min((traveler ?? 0) + 5, total);
 const digits4 = (v: string) => (/^\d{8,}$/.test(v) ? v.replace(/(\d{4})(?=\d)/g, "$1 ") : v);
 const code3 = (city: string) => ({ Accra: "ACC", "Port Louis": "MRU" } as Record<string, string>)[city] ?? city.slice(0, 3).toUpperCase();
 const day = (iso?: string | null) => (iso ? new Date(iso.length === 10 ? iso + "T00:00:00" : iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : null);
@@ -153,6 +157,17 @@ export const CheckedParcel = (p: Props) => {
   const { h } = useHandover(r.id);
   const [paying, setPaying] = useState(false);
   const [receipt, setReceipt] = useState(false);
+  const [cancelPaid, setCancelPaid] = useState(false);
+  const [agreed, setAgreed] = useState(!!(p.request as { refund_terms_accepted_at?: string | null }).refund_terms_accepted_at);
+  const [agreeing, setAgreeing] = useState(false);
+  const agree = async (on: boolean) => {
+    if (!on) return setAgreed(false);
+    setAgreeing(true);
+    const { error } = await (supabase as any).rpc("accept_refund_terms", { p_request: p.request.id });
+    setAgreeing(false);
+    if (error) return toast({ title: "Couldn't save", description: errMsg(error), variant: "destructive" });
+    setAgreed(true);
+  };
   const pts = pointsOf(check);
   const tName = t?.first_name ?? "Your traveler";
   const tFull = t ? `${t.first_name}${t.last_initial ? ` ${t.last_initial}.` : ""}` : "Your traveler";
@@ -211,11 +226,11 @@ export const CheckedParcel = (p: Props) => {
   } else if (s === "matched") {
     stage = <div className={`${card} p-4`}><p className="flex items-center gap-2 font-body text-[16px] font-bold text-ink"><span className="h-2.5 w-2.5 rounded-full bg-brass ring-4 ring-brass/25" aria-hidden />Waiting for {tName} to accept</p><p className="mt-1 font-body text-[14px] text-slate">You pay once {tName} accepts. EBAN holds the money until it lands.</p></div>;
   } else if (s === "cancelled") {
-    stage = <div className={`${card} p-4`}><p className="font-body text-[16px] font-bold text-ink">This booking was cancelled</p><p className="font-body text-[14px] text-slate">If you paid, EBAN sends your money back. Post a new request if you still want to send it.</p><Link to="/sender/new-request" className="mt-3 flex h-12 items-center justify-center rounded-xl bg-brass font-body text-[15px] font-bold text-ink">Post a new request</Link></div>;
+    stage = <div className={`${card} p-4`}><p className="font-body text-[16px] font-bold text-ink">This booking was cancelled</p><p className="font-body text-[14px] text-slate">{payment?.refund_amount != null ? `EBAN ${payment.status === "refunded" ? "sent back" : "sends back"} ${usd(payment.refund_amount)} of the ${usd(payment.amount)} you paid.${payment.refund_amount < payment.amount ? " EBAN keeps the rest." : ""}` : payment ? "EBAN sends your money back." : "Nothing was charged."} Post a new request if you still want to send it.</p><Link to="/sender/new-request" className="mt-3 flex h-12 items-center justify-center rounded-xl bg-brass font-body text-[15px] font-bold text-ink">Post a new request</Link></div>;
   } else if (s === "disputed" || cs === "seal_problem") {
     stage = <div className="rounded-2xl border-2 border-red-700/40 bg-red-50 p-4"><p className="font-body text-[16px] font-bold text-ink">EBAN is looking into your parcel</p><p className="font-body text-[14px] text-slate">EBAN keeps holding your payment while the team checks what happened. Your agent will message you.</p></div>;
   } else if (cs === "refused") {
-    stage = <div className="rounded-2xl border-2 border-red-700/40 bg-white p-4"><p className="font-body text-[16px] font-bold text-ink">EBAN couldn't take it</p><p className="font-body text-[14px] text-ink">{check?.refused_reason}</p><p className="mt-1 font-body text-[14px] text-slate">EBAN refunds your payment.</p></div>;
+    stage = <div className="rounded-2xl border-2 border-red-700/40 bg-white p-4"><p className="font-body text-[16px] font-bold text-ink">EBAN couldn't take it</p><p className="font-body text-[14px] text-ink">{check?.refused_reason}</p><p className="mt-1 font-body text-[14px] text-slate">{payment?.refund_amount != null ? `EBAN sends back ${usd(payment.refund_amount)}, the traveler's part. EBAN keeps its part for the check, as in the refund policy you agreed to.` : "EBAN sends back the traveler's part of your payment."}</p></div>;
   } else if (s === "accepted_by_traveller") {
     // 10b · Pay, or payment sent and waiting
     stage = reported ? (
@@ -259,7 +274,20 @@ export const CheckedParcel = (p: Props) => {
               <div><p className="font-body text-[11px] font-bold tracking-[0.1em] text-paper/70">REFERENCE: PUT IT IN THE PAYMENT NOTE</p><p className="font-mono text-[18px] font-bold">{ref}</p></div>
               <button type="button" onClick={() => copy(ref, "Reference")} aria-label="Copy reference" className="flex h-11 w-11 items-center justify-center rounded-xl text-brass"><Copy className="h-5 w-5" /></button>
             </div>
-            <button type="button" onClick={() => setReceipt(true)} className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-bold text-ink">Add receipt <ArrowRight className="h-4 w-4" aria-hidden /></button>
+            <div className="mt-4 rounded-2xl bg-white/10 p-4" id="refund-policy">
+              <p className="font-body text-[12px] font-bold tracking-[0.12em] text-brass">IF PLANS CHANGE: REFUNDS</p>
+              <ul className="mt-2 space-y-2 font-body text-[14px] text-paper/85">
+                <li><b className="text-paper">You cancel before drop-off:</b> you get the traveler's part plus $5 back{p.price != null && p.total != null ? ` (${usd(cancelBack(p.price, p.total))})` : ""}. EBAN keeps the rest.</li>
+                <li><b className="text-paper">EBAN refuses it at drop-off</b> (not what's in your photos, not allowed, or too heavy): you get the traveler's part back{p.price != null ? ` (${usd(p.price)})` : ""}. EBAN keeps its part for the check.</li>
+                <li><b className="text-paper">The traveler or EBAN cancels, or it's lost or damaged with us:</b> everything back.</li>
+              </ul>
+              <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 font-body text-[14px] font-bold text-paper">
+                <input type="checkbox" checked={agreed} disabled={agreeing} onChange={(e) => agree(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#D9A62A]" />
+                <span>I agree to EBAN's refund policy. <Link to="/terms#refunds" className="font-normal text-brass underline">Full terms</Link></span>
+              </label>
+            </div>
+            <button type="button" disabled={!agreed} onClick={() => setReceipt(true)} className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-bold text-ink disabled:opacity-50">Add receipt <ArrowRight className="h-4 w-4" aria-hidden /></button>
+            {!agreed && <p className="mt-2 text-center font-body text-[13px] text-paper/60">Tick the box above to continue.</p>}
             {p.payBy && <p className="mt-2 text-center font-body text-[13px] text-paper/60">Pay by {p.payBy}, or the booking is released.</p>}
           </>
         )}
@@ -413,12 +441,35 @@ export const CheckedParcel = (p: Props) => {
         {t && !["submitted", "matched", "cancelled"].includes(s) && current !== 2 && <div className="mt-3"><EbanAgentBar onChat={p.onChat} /></div>}
       </section>
 
-      <div className="mt-4 space-y-4">{stage}</div>
+      <div className="mt-4 space-y-4">
+        {["submitted", "matched", "accepted_by_traveller"].includes(s) && !reported && <SenderItemPhotos requestId={r.id} />}
+        {stage}
+      </div>
 
       <YourSteps current={current} bookSub={t ? `${tFull}${p.tripDate ? ` · ${day(p.tripDate)}` : ""}` : "Pick a trip"} />
 
       {IN_FLIGHT.includes(s) && <div className="mt-6 text-center"><ReportIssueButton requestId={r.id} onDone={p.reload} /></div>}
       {s === "matched" && <div className="mt-6 text-center"><button type="button" onClick={p.onCancel} className="min-h-11 font-body text-[14px] font-bold text-slate underline">Cancel this booking</button></div>}
+      {payment && ["pending", "paid", "held"].includes(payment.status) && (s === "paid" || s === "accepted_by_traveller") && (!cs || cs === "awaiting_dropoff") && p.onCancelNow && (
+        <div className="mt-6 text-center">
+          <button type="button" onClick={() => setCancelPaid(true)} className="min-h-11 font-body text-[14px] font-bold text-slate underline">Cancel this booking</button>
+        </div>
+      )}
+      <Sheet open={cancelPaid} onOpenChange={setCancelPaid}>
+        <SheetContent side="bottom" className="mx-auto max-w-lg rounded-t-3xl bg-paper px-5 pb-8">
+          <SheetTitle className="pt-2 font-display text-[26px] text-ink">Cancel and get a refund?</SheetTitle>
+          <SheetDescription className="font-body text-[15px] text-slate">You've already paid, so you get back the traveler's part plus $5. EBAN keeps the rest.</SheetDescription>
+          {payment && (
+            <dl className={`${card} mt-4 divide-y divide-line px-4`}>
+              {[["You paid", usd(payment.amount)], ["EBAN keeps", `− ${usd(payment.amount - cancelBack(p.price, payment.amount))}`], ["EBAN sends back", usd(cancelBack(p.price, payment.amount))]].map(([k, v], i) => (
+                <div key={k} className={`flex justify-between py-3 font-body text-[15px] ${i === 2 ? "font-bold text-ink" : "text-slate"}`}><dt>{k}</dt><dd>{v}</dd></div>
+              ))}
+            </dl>
+          )}
+          <button type="button" onClick={() => { setCancelPaid(false); p.onCancelNow?.(); }} className="mt-5 h-14 w-full rounded-xl bg-[#A33327] font-body text-[16px] font-bold text-paper">Cancel my booking</button>
+          <button type="button" onClick={() => setCancelPaid(false)} className="mt-2 min-h-11 w-full font-body text-[15px] font-bold text-ink">Keep my booking</button>
+        </SheetContent>
+      </Sheet>
 
       </div>
       <Sheet open={receipt} onOpenChange={setReceipt}>

@@ -12,6 +12,8 @@ import { quote as priceQuote, usePricing } from "@/lib/pricing";
 import { formatMoney, useCurrency } from "@/lib/currency";
 import { useLiveTick } from "@/lib/liveRefresh";
 import { useVerification } from "@/hooks/useVerification";
+import { useAuth } from "@/hooks/useAuth";
+import { ItemPhotoPicker, uploadItemPhotos } from "@/components/ItemPhotos";
 
 type OpenTrip = Database["public"]["Functions"]["browse_open_trips"]["Returns"][number];
 type Who = "me" | "other";
@@ -67,6 +69,8 @@ const SenderBrowseTrips = () => {
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState<OpenTrip | null>(null);
   const [saving, setSaving] = useState(false);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const { user } = useAuth();
   const [sent, setSent] = useState<{ id: string; trip: OpenTrip; kg: number; type: string; total: number } | null>(null);
   const [form, setForm] = useState({ itemType: "Clothing", description: "", weight: 1, value: "" });
   const [dropWho, setDropWho] = useState<Who>("me");
@@ -108,6 +112,7 @@ const SenderBrowseTrips = () => {
     if (!booking) return;
     setError(null);
     if (form.description.trim().length < 3) return setError("Say what's inside the parcel.");
+    if (!photos.length) return setError("Add at least one photo of the items.");
     if (form.value === "" || Number(form.value) < 0) return setError("Add what the parcel is worth in dollars.");
     if (kg <= 0 || kg > maxForTrip) return setError(`This trip has ${booking.available_kg} kg left.`);
     if (dropWho === "other" && (dropPerson.name.trim().length < 2 || !phoneOk(dropPerson.phone))) return setError("Add the name and phone of the person dropping it off.");
@@ -132,8 +137,11 @@ const SenderBrowseTrips = () => {
       p_pickup_by: pickWho, p_recipient_name: pickPerson.name, p_recipient_phone: pickPerson.phone,
       p_pickup_note: null,
     });
+    const failed = user ? await uploadItemPhotos(user.id, data, photos) : photos.length;
     setSaving(false);
     if (he) toast({ title: "Booking sent, but the hand-over details didn't save", description: "Add them on the parcel page.", variant: "destructive" });
+    if (failed) toast({ title: "Some photos didn't upload", description: "Add them on your parcel page. The traveler can accept once there's a photo.", variant: "destructive" });
+    setPhotos([]);
     setSent({ id: data, trip: booking, kg, type: form.itemType, total });
     setBooking(null);
     window.scrollTo({ top: 0 });
@@ -281,6 +289,8 @@ const SenderBrowseTrips = () => {
                 <label htmlFor="bk-desc" className={smallCaps}>What's inside</label>
                 <input id="bk-desc" className={`${field} mt-1`} placeholder="e.g. 2 dresses, 1 pair of shoes" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </div>
+
+              <ItemPhotoPicker files={photos} onChange={setPhotos} id="bk-photos" />
 
               <div className="flex gap-3">
                 <div>

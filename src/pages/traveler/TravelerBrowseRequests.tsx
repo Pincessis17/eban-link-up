@@ -1,3 +1,4 @@
+import { ItemPhotosStrip } from "@/components/ItemPhotos";
 import { useEffect, useMemo, useState } from "react";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -167,6 +168,7 @@ const TravelerBrowseRequests = () => {
                     </div>
                     <div className="text-right"><p className="font-body text-[11px] font-extrabold tracking-[0.12em] text-slate">YOU EARN</p><p className="font-display text-[26px] leading-none text-forest">{money(earnFor(r)).replace(".00", "")}</p></div>
                   </div>
+                  <div className="mt-3"><ItemPhotosStrip requestId={r.id} label="Sender's photos" /></div>
                   <div className="mt-3 flex items-center justify-between gap-3">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-paper-2 px-3 py-1.5 font-body text-[13px] font-bold text-ink"><Calendar className="h-3.5 w-3.5" aria-hidden /> {r.preferred_date ? `By ${day(r.preferred_date)}` : "Any date"}</span>
                     {fits ? (

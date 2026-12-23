@@ -65,7 +65,7 @@ const parse = (md: string): Block[] => {
 export const LegalText = ({ md }: { md: string }) => (
   <div className="font-body text-[15px] leading-relaxed text-slate">
     {parse(md).map((b, n) => {
-      if (b.kind === "h3") return <h2 key={n} className="font-display text-xl text-ink mt-10 mb-3">{b.text}</h2>;
+      if (b.kind === "h3") return <h2 key={n} id={/refund/i.test(b.text) ? "refunds" : undefined} className="font-display text-xl text-ink mt-10 mb-3 scroll-mt-24">{b.text}</h2>;
       if (b.kind === "p") return <p key={n} className="my-3">{inline(b.text)}</p>;
       if (b.kind === "ul")
         return (
