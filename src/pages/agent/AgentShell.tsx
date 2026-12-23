@@ -22,13 +22,13 @@ const initials = (name?: string | null) =>
   (name ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "EB";
 
 /** The agent look from the mockups: cream paper, kente bar, ink and brass. */
-export const AgentShell = ({ children, back, chip }: { children: ReactNode; back?: string; chip?: string }) => {
+export const AgentShell = ({ children, back, chip, wide = false }: { children: ReactNode; back?: string; chip?: string; wide?: boolean }) => {
   const isAgent = useIsAgent();
   const { profile } = useAuth();
   return (
     <div className="min-h-screen bg-paper text-ink">
       <KenteBar />
-      <header className="mx-auto flex max-w-xl items-center justify-between gap-3 px-5 pt-4">
+      <header className={`mx-auto flex max-w-xl items-center justify-between gap-3 px-5 pt-4 md:max-w-2xl ${wide ? "lg:max-w-6xl lg:px-8 lg:pt-5" : ""}`}>
         {back ? (
           <Link to={back} aria-label="Back" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full hover:bg-paper-2">
             <ChevronLeft className="h-6 w-6" aria-hidden />
@@ -47,7 +47,7 @@ export const AgentShell = ({ children, back, chip }: { children: ReactNode; back
           </span>
         )}
       </header>
-      <main className="mx-auto max-w-xl px-5 pb-16 pt-4">
+      <main className={`mx-auto max-w-xl px-5 pb-16 pt-4 md:max-w-2xl ${wide ? "lg:max-w-6xl lg:px-8 lg:pt-6" : ""}`}>
         {isAgent === null ? (
           <p className="font-body text-slate">Checking…</p>
         ) : isAgent ? (

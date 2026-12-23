@@ -103,14 +103,15 @@ const AgentHome = () => {
   const groups = jobs ? groupsFor(base, jobs) : [];
 
   return (
-    <AgentShell>
-      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-paper-2 p-1" role="group" aria-label="Your base">
+    <AgentShell wide>
+      <div className="lg:flex lg:items-center lg:gap-4">
+      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-paper-2 p-1 lg:w-[340px] lg:shrink-0" role="group" aria-label="Your base">
         {(base === "Accra" ? ["Accra", "Mauritius"] : ["Mauritius", "Accra"]).map((b) => (
           <button key={b} type="button" aria-pressed={base === b} onClick={() => pickBase(b as Base)} className={`min-h-12 rounded-xl font-body text-[15px] font-bold ${base === b ? "bg-ink text-paper" : "text-ink"}`}>{b}</button>
         ))}
       </div>
 
-      <form onSubmit={find} className="mt-4 flex gap-2">
+      <form onSubmit={find} className="mt-4 flex flex-1 gap-2 lg:mt-0">
         <label htmlFor="agent-code" className="sr-only">4-digit drop-off or traveler code</label>
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" aria-hidden />
@@ -118,11 +119,13 @@ const AgentHome = () => {
         </div>
         <button type="submit" disabled={finding || code.length !== 4} className="min-h-[52px] shrink-0 rounded-xl bg-ink px-5 font-body text-[15px] font-bold text-paper disabled:opacity-50">Find</button>
       </form>
+      </div>
 
       {jobs === null ? (
         <p className="mt-8 font-body text-slate">Loading jobs…</p>
       ) : (
-        groups.map((g) => {
+        <div className="lg:grid lg:grid-cols-2 lg:gap-x-10">
+        {groups.map((g) => {
           if (!g.rows.length && !g.empty) return null;
           return (
             <section key={g.title} className="mt-7" aria-label={g.title}>
@@ -158,7 +161,8 @@ const AgentHome = () => {
               )}
             </section>
           );
-        })
+        })}
+        </div>
       )}
       {base === "Mauritius" && jobs !== null && <p className="mt-4 font-body text-[14px] text-slate">Recipients bring the 4-digit code.</p>}
 

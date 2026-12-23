@@ -11,6 +11,7 @@ import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { EbanAgentBar, MeetHere, useHandoverPeople } from "@/components/EbanContact";
 import { mapsHref } from "@/lib/maps";
 import { SenderItemPhotos } from "@/components/ItemPhotos";
+import { DesktopBar, JourneyColumns, journeyMain } from "@/components/JourneyLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { errMsg } from "@/lib/marketplace";
 import { useHandover } from "@/components/HandoverCard";
@@ -192,9 +193,11 @@ export const CheckedParcel = (p: Props) => {
   // 10a · Kwame accepted (before the pay screen)
   if (s === "accepted_by_traveller" && !payment && !paying) {
     return (
-      <main className="mx-auto max-w-md pb-10 text-center">
-        <Kente />
-        <div className="flex items-center justify-between px-5 py-3.5">
+      <>
+      <DesktopBar sub="Sender" back="/sender/requests" backLabel="My parcels" right={<button type="button" onClick={p.onChat} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 font-body text-[14px] font-bold text-ink"><MessageCircle className="h-4 w-4" aria-hidden /> Chat with EBAN</button>} />
+      <main className="mx-auto max-w-md pb-10 text-center lg:pt-12">
+        <div className="lg:hidden"><Kente /></div>
+        <div className="flex items-center justify-between px-5 py-3.5 lg:hidden">
           <Link to="/sender/requests" className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</Link>
           <button type="button" onClick={p.onChat} aria-label="Chat with EBAN" className="flex h-11 w-11 items-center justify-center text-ink"><MessageCircle className="h-6 w-6" /></button>
         </div>
@@ -217,6 +220,7 @@ export const CheckedParcel = (p: Props) => {
         <button type="button" onClick={p.onCancel} className="mt-6 min-h-11 font-body text-[14px] font-bold text-slate underline">Cancel this booking</button>
         </div>
       </main>
+      </>
     );
   }
 
@@ -419,15 +423,19 @@ export const CheckedParcel = (p: Props) => {
     );
   }
 
+  const stepsEl = s !== "cancelled" && !refusedByEban ? <YourSteps current={current} bookSub={t ? `${tFull}${p.tripDate ? ` · ${day(p.tripDate)}` : ""}` : "Pick a trip"} /> : null;
   return (
-    <main className="mx-auto max-w-md pb-10">
-      <Kente />
-      <div className="flex items-center justify-between px-5 pb-1.5 pt-3">
+    <>
+    <DesktopBar sub="Sender" back="/sender/requests" backLabel="My parcels" />
+    <main className={journeyMain}>
+      <div className="lg:hidden"><Kente /></div>
+      <div className="flex items-center justify-between px-5 pb-1.5 pt-3 lg:hidden">
         <Link to="/sender/requests" aria-label="Back to my parcels" className="-ml-2 flex h-11 w-11 items-center justify-center text-ink"><ArrowLeft className="h-6 w-6" /></Link>
         {current < 6 && <span className="rounded-full bg-[#F5EFE3] px-2.5 py-1 font-body text-[12px] font-bold text-ink">Step {Math.min(current + 1, 6)} of 6</span>}
       </div>
-      <div className="px-5">
-
+      <JourneyColumns
+        step={current < 6 ? `Step ${Math.min(current + 1, 6)} of 6` : undefined}
+        summary={
       <section className={`${card} p-4`}>
         <div className="flex items-start justify-between">
           <div><p className={smallCaps}>{r.item_type} · {r.weight_kg} kg</p><p className="font-body text-[22px] font-bold text-ink">{code3(r.origin_city)} <span className="text-brass">→</span> {code3(r.destination_city)}</p></div>
@@ -441,14 +449,15 @@ export const CheckedParcel = (p: Props) => {
         )}
         {t && !["submitted", "matched", "cancelled"].includes(s) && current !== 2 && <div className="mt-3"><EbanAgentBar onChat={p.onChat} /></div>}
       </section>
-
-      <div className="mt-4 space-y-4">
+        }
+        main={
+      <div className="mt-4 space-y-4 lg:mt-0">
         {["submitted", "matched", "accepted_by_traveller"].includes(s) && !reported && <SenderItemPhotos requestId={r.id} />}
         {stage}
       </div>
-
-      {s !== "cancelled" && !refusedByEban && <YourSteps current={current} bookSub={t ? `${tFull}${p.tripDate ? ` · ${day(p.tripDate)}` : ""}` : "Pick a trip"} />}
-
+        }
+        steps={stepsEl}
+        after={<>
       {IN_FLIGHT.includes(s) && <div className="mt-6 text-center"><ReportIssueButton requestId={r.id} onDone={p.reload} /></div>}
       {s === "matched" && <div className="mt-6 text-center"><button type="button" onClick={p.onCancel} className="min-h-11 font-body text-[14px] font-bold text-slate underline">Cancel this booking</button></div>}
       {payment && ["pending", "paid", "held"].includes(payment.status) && (s === "paid" || s === "accepted_by_traveller") && (!cs || cs === "awaiting_dropoff") && p.onCancelNow && (
@@ -456,6 +465,8 @@ export const CheckedParcel = (p: Props) => {
           <button type="button" onClick={() => setCancelPaid(true)} className="min-h-11 font-body text-[14px] font-bold text-slate underline">Cancel this booking</button>
         </div>
       )}
+        </>}
+      />
       <Sheet open={cancelPaid} onOpenChange={setCancelPaid}>
         <SheetContent side="bottom" className="mx-auto max-w-lg rounded-t-3xl bg-paper px-5 pb-8">
           <SheetTitle className="pt-2 font-display text-[26px] text-ink">Cancel and get a refund?</SheetTitle>
@@ -471,8 +482,6 @@ export const CheckedParcel = (p: Props) => {
           <button type="button" onClick={() => setCancelPaid(false)} className="mt-2 min-h-11 w-full font-body text-[15px] font-bold text-ink">Keep my booking</button>
         </SheetContent>
       </Sheet>
-
-      </div>
       <Sheet open={receipt} onOpenChange={setReceipt}>
         <SheetContent side="bottom" className="mx-auto max-h-[90vh] max-w-lg overflow-y-auto rounded-t-3xl bg-paper px-5 pb-8">
           <SheetTitle className="pt-2 font-display text-[28px] text-ink">Add your receipt</SheetTitle>
@@ -484,5 +493,6 @@ export const CheckedParcel = (p: Props) => {
         </SheetContent>
       </Sheet>
     </main>
+    </>
   );
 };

@@ -137,7 +137,7 @@ const TravelerBrowseRequests = () => {
   return (
     <div className="min-h-screen bg-[#FBF7EF]">
       <TravelerNav />
-      <main className="mx-auto max-w-2xl px-5 pb-10 pt-6">
+      <main className="mx-auto max-w-2xl px-5 pb-10 pt-6 lg:max-w-5xl lg:px-8">
         <h1 className="font-display text-[34px] leading-tight text-ink">Find parcels</h1>
         <p className="mt-1 font-body text-[15px] text-slate">Waiting for a traveler on {code3(pricing.route.origin_city)} → {code3(pricing.route.destination_city)}. All checked and sealed by EBAN.</p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -156,7 +156,7 @@ const TravelerBrowseRequests = () => {
             <Link to="/traveler/new-trip" className="mt-4 inline-flex h-12 items-center rounded-xl bg-brass px-5 font-body text-[15px] font-bold text-ink">Post a trip</Link>
           </div>
         ) : (
-          <ul className="mt-5 space-y-3">
+          <ul className="mt-5 space-y-3 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
             {shown.map((r) => {
               const fits = tripsFor(r).length > 0;
               return (

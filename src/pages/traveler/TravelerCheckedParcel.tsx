@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, MapPin, Phone, Plane } from "lucide-react";
 import { EbanAgentBar, EbanChatSheet, MeetHere } from "@/components/EbanContact";
 import { mapsHref } from "@/lib/maps";
 import { ItemPhotosStrip } from "@/components/ItemPhotos";
+import { DesktopBar, JourneyColumns, journeyMain } from "@/components/JourneyLayout";
 import { pointsOf, type ParcelCheck } from "@/components/ParcelCheck";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { RateCounterparty } from "@/components/RateCounterparty";
@@ -55,10 +56,12 @@ export const TravelerCheckedParcel = (p: Props) => {
   // T4 · a new booking to answer
   if (p.matchStatus === "pending" && s === "matched") {
     return (
-      <main className="mx-auto max-w-md pb-10">
-        <KenteBar />
+      <>
+      <DesktopBar sub="Traveler" back="/traveler" backLabel="Your trips" />
+      <main className="mx-auto max-w-md pb-10 md:max-w-xl lg:pt-10">
+        <div className="lg:hidden"><KenteBar /></div>
         <div className="px-5 pt-3">
-          <Link to="/traveler" aria-label="Back to your trips" className="-ml-2 flex h-11 w-11 items-center justify-center text-ink"><ArrowLeft className="h-6 w-6" /></Link>
+          <Link to="/traveler" aria-label="Back to your trips" className="-ml-2 flex h-11 w-11 items-center justify-center text-ink lg:hidden"><ArrowLeft className="h-6 w-6" /></Link>
           <span className="inline-block rounded-full bg-[#FFF3D6] px-2.5 py-1 font-body text-[12px] font-bold text-brass-deep">New booking · reply within 24 h</span>
           <h1 className="mt-2 font-display text-[30px] leading-tight text-ink">A parcel for your {shortDay(r.preferred_date)} flight</h1>
           <div className="mt-4 flex items-end justify-between rounded-2xl bg-ink p-4 text-paper">
@@ -78,6 +81,7 @@ export const TravelerCheckedParcel = (p: Props) => {
           </div>
         </div>
       </main>
+      </>
     );
   }
 
@@ -85,9 +89,11 @@ export const TravelerCheckedParcel = (p: Props) => {
   if (["delivered", "completed"].includes(s)) {
     const status = payout?.received_confirmed_at ? "Received" : payout?.status === "paid" ? "Sent" : "On its way";
     return (
-      <main className="mx-auto max-w-md pb-10 text-center">
-        <KenteBar />
-        <div className="flex items-center justify-between px-5 py-3"><span className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</span><Link to="/traveler" className="min-h-11 font-body text-[14px] font-bold text-ink underline">Done</Link></div>
+      <>
+      <DesktopBar sub="Traveler" back="/traveler" backLabel="Your trips" />
+      <main className="mx-auto max-w-md pb-10 text-center md:max-w-xl lg:pt-10">
+        <div className="lg:hidden"><KenteBar /></div>
+        <div className="flex items-center justify-between px-5 py-3 lg:hidden"><span className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</span><Link to="/traveler" className="min-h-11 font-body text-[14px] font-bold text-ink underline">Done</Link></div>
         <div className="px-5">
           <span className="mx-auto mt-6 flex h-24 w-24 items-center justify-center rounded-full bg-forest text-paper"><span className="text-[44px]" aria-hidden>✓</span></span>
           <h1 className="mt-5 font-display text-[32px] leading-tight text-ink">Handed over. Thank you!</h1>
@@ -113,6 +119,7 @@ export const TravelerCheckedParcel = (p: Props) => {
           <Link to="/traveler/earnings" className="mt-5 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">See my earnings <ArrowRight className="h-4 w-4" aria-hidden /></Link>
         </div>
       </main>
+      </>
     );
   }
 
@@ -216,13 +223,17 @@ export const TravelerCheckedParcel = (p: Props) => {
   }
 
   return (
-    <main className="mx-auto max-w-md pb-10">
-      <KenteBar />
-      <div className="flex items-center justify-between px-5 pb-1.5 pt-3">
+    <>
+    <DesktopBar sub="Traveler" back="/traveler" backLabel="Your trips" />
+    <main className={journeyMain}>
+      <div className="lg:hidden"><KenteBar /></div>
+      <div className="flex items-center justify-between px-5 pb-1.5 pt-3 lg:hidden">
         <Link to="/traveler" aria-label="Back to your trips" className="-ml-2 flex h-11 w-11 items-center justify-center text-ink"><ArrowLeft className="h-6 w-6" /></Link>
         <span className="rounded-full bg-[#F5EFE3] px-2.5 py-1 font-body text-[12px] font-bold text-ink">Step {current + 1} of 6</span>
       </div>
-      <div className="px-5">
+      <JourneyColumns
+        step={`Step ${current + 1} of 6`}
+        summary={
         <section className={`${card} p-4`}>
           <div className="flex items-start justify-between">
             <div>
@@ -234,11 +245,13 @@ export const TravelerCheckedParcel = (p: Props) => {
           </div>
           <div className="mt-3"><EbanAgentBar onChat={() => setChat(true)} /></div>
         </section>
-        <div className="mt-4 space-y-4">{stage}</div>
-        <StepsList steps={steps} current={current} />
-        {IN_FLIGHT.includes(s) && <div className="mt-6 text-center"><ReportIssueButton requestId={r.id} onDone={p.reload} /></div>}
-      </div>
+        }
+        main={<div className="mt-4 space-y-4 lg:mt-0">{stage}</div>}
+        steps={<StepsList steps={steps} current={current} />}
+        after={IN_FLIGHT.includes(s) ? <div className="mt-6 text-center"><ReportIssueButton requestId={r.id} onDone={p.reload} /></div> : null}
+      />
       <EbanChatSheet requestId={r.id} open={chat} onOpenChange={setChat} />
     </main>
+    </>
   );
 };

@@ -187,7 +187,7 @@ const SenderBrowseTrips = () => {
   return (
     <div className="min-h-screen bg-paper">
       <SenderNav />
-      <main className="mx-auto max-w-5xl px-5 py-8">
+      <main className="mx-auto max-w-5xl px-5 py-8 lg:max-w-6xl lg:px-8">
         <h1 className="font-display text-[42px] leading-tight text-ink">Who's flying?</h1>
         <p className="font-body text-[15px] text-slate">Book space on a trip that's already going. Parcels from {usd(fromPrice)}, all in.</p>
 
@@ -201,7 +201,7 @@ const SenderBrowseTrips = () => {
           </div>
         )}
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {trips.map((t) => {
             const blocked = blockedReason(t);
             const cap = Number(t.capacity_kg) || Number(t.available_kg);

@@ -197,7 +197,9 @@ const AgentParcel = () => {
   }
 
   return (
-    <AgentShell back="/agent" chip={chip}>
+    <AgentShell back="/agent" chip={chip} wide>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-10">
+      <div className="min-w-0">
       {/* A3 · check and seal */}
       {st === "awaiting_dropoff" && !refusing && (
         <>
@@ -364,11 +366,15 @@ const AgentParcel = () => {
       {st === "seal_problem" && (<><SummaryCard stage="Seal problem" item={item} sub={sub} /><H1>Keep the parcel</H1><p className="mt-2 font-body text-[15px] text-slate">EBAN admins are looking into it in Disputes.</p></>)}
       {!st && <p className="font-body text-slate">This parcel isn't paid yet.</p>}
 
-      <div className="mt-10">
+      </div>
+      <aside className="lg:sticky lg:top-6">
+      <div className="mt-10 lg:mt-0">
         <AgentChat requestId={req.id} senderId={req.sender_id} travelerUserId={travUser} />
       </div>
       <div className={`${card} mt-4 overflow-hidden`}>
         <EvidenceGallery requestId={req.id} refreshKey={kinds.join(",")} />
+      </div>
+      </aside>
       </div>
 
       {sheet === "dropoff" && <DropoffSheet job={j} open onClose={() => setSheet(null)} onSaved={load} place={pts.dropoff.name ?? "EBAN drop-off point, Accra"} />}

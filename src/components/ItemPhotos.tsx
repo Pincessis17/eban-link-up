@@ -27,7 +27,7 @@ export const ItemPhotoPicker = ({ files, onChange, id = "item-photos" }: { files
       <p id={`${id}-l`} className="font-body text-[12px] font-extrabold uppercase tracking-[0.12em] text-slate">Photos of the items · 1 to 3</p>
       <p className="mt-1 font-body text-[13px] text-slate">Lay everything out before you pack it. The traveler sees these before accepting, and EBAN compares them at drop-off.</p>
       <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
-      <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-labelledby={`${id}-l`}>
+      <div className="mt-2 grid max-w-[420px] grid-cols-3 gap-2" role="group" aria-labelledby={`${id}-l`}>
         {urls.map((u, i) => (
           <div key={u} className="relative aspect-square overflow-hidden rounded-xl border border-line bg-white">
             <img src={u} alt={`Item photo ${i + 1}`} className="h-full w-full object-cover" />
@@ -73,7 +73,7 @@ export const ItemPhotosStrip = ({ requestId, label = "Sender's photos", empty, r
   return (
     <div>
       <p className={`font-body text-[12px] font-extrabold uppercase tracking-[0.12em] ${dark ? "text-brass" : "text-slate"}`}>{label}</p>
-      <div className="mt-2 grid grid-cols-3 gap-2">
+      <div className="mt-2 grid max-w-[360px] grid-cols-3 gap-2">
         {photos.map((p, i) => (
           <a key={p.id} href={p.url ?? "#"} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-xl border border-line bg-paper-2">
             {p.url && <img src={p.url} alt={`Photo ${i + 1} of the items`} className="h-full w-full object-cover" />}
