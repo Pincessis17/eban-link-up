@@ -512,6 +512,7 @@ export const PriceSplit = ({
       <div className="flex justify-end mb-2">
         <CurrencySwitch dark />
       </div>
+      {view === "traveler" && (<>
       <div className="flex justify-between text-sm py-1">
         <span className="text-[#B9B2A4]">{view === "traveler" ? "You get" : `${travelerName ?? "The traveler"}'s price`}</span>
         <span className="font-semibold">{fmt(price)}</span>
@@ -526,7 +527,8 @@ export const PriceSplit = ({
           <span className="font-semibold">{fmt(handling)}</span>
         </div>
       ) : null}
-      <div className="border-t border-[#3A4150] mt-2 pt-3 flex justify-between items-baseline">
+      </>)}
+      <div className={`${view === "traveler" ? "border-t border-[#3A4150] mt-2 pt-3" : ""} flex justify-between items-baseline`}>
         <span className="font-semibold">{view === "traveler" ? `${senderName ?? "The sender"} pays` : "You pay"}</span>
         <span className="font-display text-3xl text-gold">{fmt(total)}</span>
       </div>
@@ -563,7 +565,7 @@ export const PayMethodCard = ({ total, price, fee, travelerName, reference, hand
       </div>
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-[#B9B2A4]">
-          {travelerName ?? "The traveler"} {fmt(price)} + EBAN fee {fmt(fee)}{handling ? ` + handling ${fmt(handling)}` : ""}
+          One price, all in. Send this exact amount.
         </p>
         <CopyButton value={amount} label="amount" />
       </div>

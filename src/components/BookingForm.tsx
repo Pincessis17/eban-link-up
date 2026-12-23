@@ -69,6 +69,12 @@ const BookingForm = () => {
   const [value, setValue] = useState("");
   const [flags, setFlags] = useState<string[]>([]);
   const [photos, setPhotos] = useState<File[]>([]);
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  useEffect(() => {
+    const u = photos.map((f) => URL.createObjectURL(f));
+    setPhotoUrls(u);
+    return () => u.forEach((x) => URL.revokeObjectURL(x));
+  }, [photos]);
   const [anyDate, setAnyDate] = useState(true);
   const [date, setDate] = useState("");
   const [dropWho, setDropWho] = useState<Who>("me");
@@ -204,7 +210,7 @@ const BookingForm = () => {
   const nextLabel = ["Next: where is it going", "Next: who hands it over", "Next: check and post"][step];
 
   return (
-    <main className="mx-auto max-w-md px-5 pb-48 pt-5 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-12 lg:px-8 lg:pb-16 lg:pt-10">
+    <main className="mx-auto max-w-md px-5 pb-48 pt-5 lg:grid lg:max-w-7xl lg:grid-cols-[minmax(0,1fr)_480px] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_520px] lg:px-8 lg:pb-16 lg:pt-10">
       <div className="min-w-0">
       <div className="flex items-center justify-between">
         {step > 0 ? (
@@ -361,11 +367,7 @@ const BookingForm = () => {
               <p className="text-[12px] font-bold tracking-[0.12em] text-brass">YOU PAY</p>
               <p className="font-display text-[34px] leading-none text-paper">{usd(q.total)}</p>
             </div>
-            <div className="mt-3 space-y-1 text-[14px] text-paper/80">
-              <p className="flex justify-between"><span>Traveler gets</span><span>{usd(q.traveler)}</span></p>
-              <p className="flex justify-between"><span>+ EBAN handling</span><span>{usd(q.handling)}</span></p>
-              <p className="flex justify-between"><span>+ EBAN's fee</span><span>{usd(q.fee)}</span></p>
-            </div>
+            <p className="mt-2 text-[13px] text-paper/70">One price. EBAN holds it until your parcel arrives.</p>
           </div>
           <label className="flex min-h-11 items-center gap-3 font-body text-[14px] text-ink">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="h-5 w-5 accent-ink" />
@@ -379,32 +381,60 @@ const BookingForm = () => {
 
       {/* Desktop: the parcel and the price stay in view on the right. */}
       <aside className="sticky top-24 hidden lg:block" aria-label="Your parcel">
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_0_#E4DCCB,0_12px_28px_-18px_rgba(12,17,25,.35)]">
-          <p className={smallCaps}>Your parcel</p>
-          <p className="mt-1 font-body text-[20px] font-bold text-ink">{itemType} · {kg} kg</p>
-          <p className="font-body text-[14px] text-slate">{code(from.city)} → {code(to.city)} · {anyDate ? "Any date" : date ? shortDate(date) : "Date not picked"}</p>
-          <dl className="mt-4 divide-y divide-line border-t border-line font-body text-[14px]">
-            {[["What's inside", description.trim() || "Not filled in yet"], ["Value", value !== "" ? usd(Number(value) || 0) : "—"], ["Photos", photos.length ? `${photos.length} added` : "None yet"], ["Handover", "At EBAN: checked and sealed"]].map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-slate">{k}</dt><dd className={`text-right font-semibold ${v === "None yet" || v === "Not filled in yet" ? "text-[#A33327]" : "text-ink"}`}>{v}</dd></div>
-            ))}
-          </dl>
-          <div className="mt-4 rounded-xl bg-ink p-4 text-paper">
-            <p className="font-body text-[11px] font-extrabold tracking-[0.12em] text-brass">YOU PAY · ALL IN</p>
-            <p className="mt-1 flex items-baseline gap-2"><span className="font-display text-[40px] leading-none">{usd(q.total)}</span><span className="font-body text-[13px] text-paper/70">≈ {formatMoney(q.total, "MUR", rates)}</span></p>
-            <p className="mt-1 font-body text-[13px] text-paper/70">One price, held by EBAN until it arrives.</p>
+        <div className="overflow-hidden rounded-3xl border border-line bg-white shadow-[0_1px_0_#E4DCCB,0_24px_48px_-28px_rgba(12,17,25,.45)]">
+          <div className="flex items-start justify-between gap-4 bg-[#F5EFE3] px-7 pb-5 pt-6">
+            <div>
+              <p className={smallCaps}>Your parcel</p>
+              <p className="mt-1 font-display text-[30px] leading-tight text-ink">{itemType} · {kg} kg</p>
+              <p className="mt-0.5 font-body text-[15px] text-slate">{anyDate ? "Any date" : date ? shortDate(date) : "Date not picked"}</p>
+            </div>
+            <div className="flex items-center gap-2 rounded-2xl bg-white px-4 py-3 font-body text-[18px] font-extrabold text-ink shadow-sm">{code(from.city)} <span className="text-brass">→</span> {code(to.city)}</div>
           </div>
-          {step < 3 ? (
-            <button type="button" onClick={() => go(step + 1)} className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-ink font-body text-[16px] font-bold text-paper">
-              {nextLabel} <ArrowRight className="h-4 w-4" aria-hidden />
-            </button>
-          ) : (
-            <>
-              <button type="button" disabled={saving} onClick={submit} className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-bold text-ink disabled:opacity-60">
-                {saving ? "Posting…" : <>Post my request <ArrowRight className="h-4 w-4" aria-hidden /></>}
+          <div className="px-7 py-5">
+            <p className={smallCaps}>Photos of the items</p>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((k) => (
+                <div key={k} className={`flex aspect-[4/3] items-center justify-center rounded-xl ${photos[k] ? "overflow-hidden" : "border-2 border-dashed border-line bg-paper"}`}>
+                  {photos[k] ? <img src={photoUrls[k]} alt="" className="h-full w-full object-cover" /> : <span className="font-body text-[12px] text-slate">{k === 0 ? "Needed" : "Optional"}</span>}
+                </div>
+              ))}
+            </div>
+            <dl className="mt-5 grid grid-cols-2 gap-3">
+              {[["What's inside", description.trim() || "Not filled in yet"], ["Value", value !== "" ? usd(Number(value) || 0) : "Not filled in yet"], ["Drop-off", `At EBAN, ${from.city}`], ["Handover", "Checked and sealed"]].map(([k, v]) => (
+                <div key={k} className="rounded-xl bg-paper p-3.5">
+                  <dt className="font-body text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate">{k}</dt>
+                  <dd className={`mt-1 font-body text-[15px] font-bold ${v === "Not filled in yet" ? "text-[#A33327]" : "text-ink"}`}>{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-5 rounded-2xl bg-ink p-5 text-paper">
+              <div className="flex items-end justify-between gap-4">
+                <div>
+                  <p className="font-body text-[11px] font-extrabold tracking-[0.12em] text-brass">YOU PAY · ALL IN</p>
+                  <p className="mt-1 font-display text-[52px] leading-none">{usd(q.total)}</p>
+                </div>
+                <p className="text-right font-body text-[14px] text-paper/70">≈ {formatMoney(q.total, "MUR", rates)}<br />held by EBAN<br />until it arrives</p>
+              </div>
+            </div>
+            {step < 3 ? (
+              <button type="button" onClick={() => go(step + 1)} className="mt-5 flex h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-ink font-body text-[17px] font-bold text-paper">
+                {nextLabel} <ArrowRight className="h-5 w-5" aria-hidden />
               </button>
-              <p className="mt-1.5 text-center font-body text-[12px] text-slate">Nothing is charged until a traveler accepts.</p>
-            </>
-          )}
+            ) : (
+              <button type="button" disabled={saving} onClick={submit} className="mt-5 flex h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-brass font-body text-[17px] font-bold text-ink disabled:opacity-60">
+                {saving ? "Posting…" : <>Post my request <ArrowRight className="h-5 w-5" aria-hidden /></>}
+              </button>
+            )}
+            <ol className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4">
+              {[["1", "A traveler accepts", "Nothing is charged until then"], ["2", "You pay EBAN", "Held until it lands"], ["3", "Drop it at EBAN", "We check and seal it"]].map(([n, t, sub]) => (
+                <li key={n}>
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brass font-body text-[13px] font-extrabold text-ink">{n}</span>
+                  <p className="mt-2 font-body text-[14px] font-bold text-ink">{t}</p>
+                  <p className="font-body text-[12px] text-slate">{sub}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </aside>
 

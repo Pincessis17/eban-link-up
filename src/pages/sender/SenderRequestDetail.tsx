@@ -631,7 +631,7 @@ const SenderRequestDetail = () => {
               )}
               {price != null && (
                 <p className="text-xs text-muted-foreground mt-3">
-                  You pay <strong className="text-ink">{fmt(total)}</strong>{handling ? `, including ${fmt(handling)} EBAN handling` : ""}.
+                  You pay <strong className="text-ink">{fmt(total)}</strong>, all in.
                 </p>
               )}
               <div className="flex flex-wrap gap-2 mt-3">

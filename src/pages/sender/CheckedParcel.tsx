@@ -251,11 +251,7 @@ export const CheckedParcel = (p: Props) => {
           <p className="font-body text-[14px] text-paper/80">or {formatMoney(p.total, "MUR", rates)}</p>
         </div>
         <p className="mt-1 font-body text-[12px] text-paper/60">At EBAN's rate, Rs {rates.MUR} to $1</p>
-        <div className="mt-4 space-y-1 border-t border-white/10 pt-3 font-body text-[14px] text-paper/80">
-          <p className="flex justify-between"><span>Traveler gets</span><span>{usd(p.price)}</span></p>
-          <p className="flex justify-between"><span>+ EBAN handling</span><span>{usd(p.handling)}</span></p>
-          <p className="flex justify-between"><span>+ EBAN's fee</span><span>{usd(p.fee)}</span></p>
-        </div>
+        <p className="mt-3 border-t border-white/10 pt-3 font-body text-[14px] text-paper/80">One price, all in. EBAN holds it until your parcel arrives.</p>
         {bank.length === 0 ? (
           <p className="mt-4 font-body text-[14px] text-red-200">EBAN's bank details haven't been added yet. Message your EBAN agent before sending anything.</p>
         ) : (
