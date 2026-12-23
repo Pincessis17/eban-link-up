@@ -174,6 +174,7 @@ export const CheckedParcel = (p: Props) => {
   const initials = t ? `${t.first_name[0]}${t.last_initial ?? ""}`.toUpperCase() : "EB";
   const s = r.status;
   const cs = check?.status ?? null;
+  const refusedByEban = cs === "refused" && check?.refused_reason !== "Cancelled by the sender";
   const ref = paymentReference(r.id);
   const bank = PAYMENT_METHODS.filter((m) => m.details.length > 0);
   const code = h?.delivery_code ?? null;
@@ -225,11 +226,11 @@ export const CheckedParcel = (p: Props) => {
     stage = <div className={`${card} p-4`}><p className="font-body text-[16px] font-bold text-ink">Your request is on the board</p><p className="font-body text-[14px] text-slate">Travelers on this route can see it. We'll tell you when one accepts. Nothing is charged until then.</p><Link to="/sender/trips" className="mt-3 flex h-12 items-center justify-center rounded-xl bg-ink font-body text-[15px] font-bold text-paper">See who's flying</Link></div>;
   } else if (s === "matched") {
     stage = <div className={`${card} p-4`}><p className="flex items-center gap-2 font-body text-[16px] font-bold text-ink"><span className="h-2.5 w-2.5 rounded-full bg-brass ring-4 ring-brass/25" aria-hidden />Waiting for {tName} to accept</p><p className="mt-1 font-body text-[14px] text-slate">You pay once {tName} accepts. EBAN holds the money until it lands.</p></div>;
-  } else if (s === "cancelled") {
+  } else if (s === "cancelled" && !refusedByEban) {
     stage = <div className={`${card} p-4`}><p className="font-body text-[16px] font-bold text-ink">This booking was cancelled</p><p className="font-body text-[14px] text-slate">{payment?.refund_amount != null ? `EBAN ${payment.status === "refunded" ? "sent back" : "sends back"} ${usd(payment.refund_amount)} of the ${usd(payment.amount)} you paid.${payment.refund_amount < payment.amount ? " EBAN keeps the rest." : ""}` : payment ? "EBAN sends your money back." : "Nothing was charged."} Post a new request if you still want to send it.</p><Link to="/sender/new-request" className="mt-3 flex h-12 items-center justify-center rounded-xl bg-brass font-body text-[15px] font-bold text-ink">Post a new request</Link></div>;
   } else if (s === "disputed" || cs === "seal_problem") {
     stage = <div className="rounded-2xl border-2 border-red-700/40 bg-red-50 p-4"><p className="font-body text-[16px] font-bold text-ink">EBAN is looking into your parcel</p><p className="font-body text-[14px] text-slate">EBAN keeps holding your payment while the team checks what happened. Your agent will message you.</p></div>;
-  } else if (cs === "refused") {
+  } else if (refusedByEban) {
     stage = <div className="rounded-2xl border-2 border-red-700/40 bg-white p-4"><p className="font-body text-[16px] font-bold text-ink">EBAN couldn't take it</p><p className="font-body text-[14px] text-ink">{check?.refused_reason}</p><p className="mt-1 font-body text-[14px] text-slate">{payment?.refund_amount != null ? `EBAN sends back ${usd(payment.refund_amount)}, the traveler's part. EBAN keeps its part for the check, as in the refund policy you agreed to.` : "EBAN sends back the traveler's part of your payment."}</p></div>;
   } else if (s === "accepted_by_traveller") {
     // 10b · Pay, or payment sent and waiting
@@ -446,7 +447,7 @@ export const CheckedParcel = (p: Props) => {
         {stage}
       </div>
 
-      <YourSteps current={current} bookSub={t ? `${tFull}${p.tripDate ? ` · ${day(p.tripDate)}` : ""}` : "Pick a trip"} />
+      {s !== "cancelled" && !refusedByEban && <YourSteps current={current} bookSub={t ? `${tFull}${p.tripDate ? ` · ${day(p.tripDate)}` : ""}` : "Pick a trip"} />}
 
       {IN_FLIGHT.includes(s) && <div className="mt-6 text-center"><ReportIssueButton requestId={r.id} onDone={p.reload} /></div>}
       {s === "matched" && <div className="mt-6 text-center"><button type="button" onClick={p.onCancel} className="min-h-11 font-body text-[14px] font-bold text-slate underline">Cancel this booking</button></div>}

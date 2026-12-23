@@ -292,7 +292,7 @@ const SenderRequestDetail = () => {
   const feeNote = `${feeSettings.percent}%, at least ${money(feeSettings.minimum)}`;
 
   const checkedMode = request?.handover_mode === "eban_checked";
-  const { check, reload: reloadCheck } = useParcelCheck(request?.id, checkedMode && PAID_PLUS.includes(s), s);
+  const { check, reload: reloadCheck } = useParcelCheck(request?.id, checkedMode && (PAID_PLUS.includes(s) || s === "cancelled"), s);
   const allSteps: JourneyStep[] = [
     {
       key: "book",
