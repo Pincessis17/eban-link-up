@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, LogOut, MapPin, Package, UserRound } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useAgentBase } from "@/hooks/useAgentBase";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { KenteBar } from "@/components/MockupUI";
@@ -24,7 +26,9 @@ const initials = (name?: string | null) =>
 /** The agent look from the mockups: cream paper, kente bar, ink and brass. */
 export const AgentShell = ({ children, back, chip, wide = false }: { children: ReactNode; back?: string; chip?: string; wide?: boolean }) => {
   const isAgent = useIsAgent();
-  const { profile } = useAuth();
+  const { profile, user, signOut } = useAuth();
+  const mine = useAgentBase(user?.id);
+  const isAdmin = profile?.role === "Admin";
   return (
     <div className="min-h-screen bg-paper text-ink">
       <KenteBar />
@@ -42,9 +46,30 @@ export const AgentShell = ({ children, back, chip, wide = false }: { children: R
         {chip ? (
           <span className="rounded-full bg-paper-2 px-3 py-1 font-body text-[13px] font-bold">{chip}</span>
         ) : (
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brass font-body text-[14px] font-extrabold text-ink" aria-hidden>
-            {initials((profile as { full_name?: string | null } | null)?.full_name)}
-          </span>
+          <div className="flex items-center gap-2">
+            <Link to={isAdmin ? "/admin" : "/sender/requests"} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-ink px-4 font-body text-[14px] font-bold text-ink hover:bg-white">
+              <Package className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">{isAdmin ? "Admin" : "Use EBAN as a sender"}</span><span className="sm:hidden">{isAdmin ? "Admin" : "Sender"}</span>
+            </Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger aria-label="Your agent profile" className="flex h-11 w-11 items-center justify-center rounded-full bg-brass font-body text-[14px] font-extrabold text-ink outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-ink">
+                {initials((profile as { full_name?: string | null } | null)?.full_name)}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64 rounded-xl p-2">
+                <DropdownMenuLabel className="font-body">
+                  <span className="block text-[15px] font-bold text-ink">{(profile as { full_name?: string | null } | null)?.full_name || "EBAN agent"}</span>
+                  <span className="block truncate text-[12px] font-normal text-slate">{user?.email}</span>
+                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 text-[12px] font-bold text-ink">
+                    <MapPin className="h-3 w-3" aria-hidden /> {isAdmin ? "Admin · all bases" : `Agent · ${mine?.base ?? "no base set"}`}
+                  </span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild><Link to="/profile" className="flex min-h-10 items-center gap-2 font-body text-[14px]"><UserRound className="h-4 w-4" aria-hidden /> My profile</Link></DropdownMenuItem>
+                {!isAdmin && <DropdownMenuItem asChild><Link to="/sender/requests" className="flex min-h-10 items-center gap-2 font-body text-[14px]"><Package className="h-4 w-4" aria-hidden /> Use EBAN as a sender</Link></DropdownMenuItem>}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => signOut()} className="flex min-h-10 items-center gap-2 font-body text-[14px] text-[#A33327]"><LogOut className="h-4 w-4" aria-hidden /> Sign out</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         )}
       </header>
       <main className={`mx-auto max-w-xl px-5 pb-16 pt-4 md:max-w-2xl ${wide ? "lg:max-w-6xl lg:px-8 lg:pt-6" : ""}`}>

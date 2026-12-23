@@ -164,13 +164,18 @@ const AgentHome = () => {
         })}
         </div>
       )}
-      {base === "Mauritius" && jobs !== null && <p className="mt-4 font-body text-[14px] text-slate">Recipients bring the 4-digit code.</p>}
+      {jobs !== null && groups.every((g) => g.rows.length === 0) && (
+        <div className="mt-8 rounded-2xl border border-line bg-white p-6 text-center">
+          <p className="font-display text-[22px] text-ink">No jobs in {base} right now</p>
+          <p className="mt-1 font-body text-[14px] text-slate">Paid parcels show up here. You'll get a notification when there's something to do.</p>
+        </div>
+      )}
+      {base === "Mauritius" && jobs !== null && groups.some((g) => g.rows.length > 0) && <p className="mt-4 font-body text-[14px] text-slate">Recipients bring the 4-digit code.</p>}
 
       {sheet?.kind === "dropoff" && <DropoffSheet job={sheet.job} open onClose={() => setSheet(null)} onSaved={load} place={pts.dropoff.name ?? "EBAN drop-off point, Accra"} />}
       {sheet?.kind === "collect" && <CollectSheet job={sheet.job} open onClose={() => setSheet(null)} onSaved={load} place={pts.departure.place ?? "Kotoka T3 departures"} />}
       {sheet?.kind === "pickup" && <PickupSheet job={sheet.job} open onClose={() => setSheet(null)} onSaved={load} place={pts.collection.place ?? "EBAN pick-up point, Port Louis"} />}
 
-      {profile?.role !== "Admin" && <Link to="/sender/requests" className="mt-10 flex min-h-12 items-center justify-center font-body text-[15px] font-bold underline">Use EBAN as a sender</Link>}
       {profile?.role === "Admin" && <Link to="/admin/team" className="mt-10 flex min-h-12 items-center justify-center rounded-2xl border border-ink font-body text-[15px] font-bold">Team, places and support hours →</Link>}
     </AgentShell>
   );
