@@ -145,8 +145,12 @@ const Hero = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => (
 );
 
 const OpenTrips = ({ trips }: { trips: Trip[] | null }) => {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   if (!trips || trips.length === 0) return null;
+  // Not signed in: create an account first (log in from there), then land on the trips.
+  // Signed in: senders see the trips to book; travelers and admins go to their own home.
+  const tripLink = !user ? startLink(false, "/sender/trips")
+    : profile?.role === "Traveller" ? "/traveler" : profile?.role === "Admin" ? "/admin" : "/sender/trips";
   return (
     <section className="mx-auto max-w-6xl px-5 pb-10 pt-7">
       <div className="mb-2.5 flex items-center justify-between">
@@ -155,13 +159,13 @@ const OpenTrips = ({ trips }: { trips: Trip[] | null }) => {
       </div>
       <div className="grid gap-2.5 md:grid-cols-3">
         {trips.slice(0, 3).map((t, i) => (
-          <div key={i} className={`${card} flex items-center justify-between p-3.5`}>
+          <Link key={i} to={tripLink} aria-label={`${code3(t.origin_city)} to ${code3(t.destination_city)}, ${Number(t.available_kg)} kg free. See this trip`} className={`${card} flex items-center justify-between p-3.5 transition-transform hover:-translate-y-0.5 hover:border-brass focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass`}>
             <div>
               <p className="font-body text-[15px] font-extrabold text-ink">{code3(t.origin_city)} → {code3(t.destination_city)}</p>
               <p className="font-body text-[13px] text-slate">{new Date(t.departure_date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · {Number(t.available_kg)} kg free</p>
             </div>
             <span className="rounded-full bg-forest px-2.5 py-1 font-body text-[12px] font-bold text-white">Space open</span>
-          </div>
+          </Link>
         ))}
       </div>
     </section>
