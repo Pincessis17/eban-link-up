@@ -48,19 +48,31 @@ export const LegalGate = ({ children }: { children: ReactNode }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Remember on this device that this person agreed to these versions, so a slow or failed check
+  // (weak signal, or the sign-in refreshing as the phone app wakes up) never asks again.
+  const okKey = user ? `eban-legal-ok:${user.id}` : "";
+  const okValue = `${TERMS_VERSION}|${PRIVACY_VERSION}`;
+  const rememberOk = useCallback(() => {
+    try { if (okKey) localStorage.setItem(okKey, okValue); } catch { /* private mode */ }
+  }, [okKey, okValue]);
+
   const check = useCallback(async () => {
     if (!user || SIM_STORAGE_KEY) return setNeeds(false);
-    const { data } = await (supabase as any)
+    try { if (localStorage.getItem(okKey) === okValue) return setNeeds(false); } catch { /* private mode */ }
+    const { data, error } = await (supabase as any)
       .from("legal_acceptances")
       .select("document, version")
       .eq("user_id", user.id)
       .in("version", [TERMS_VERSION, PRIVACY_VERSION]);
-    const rows = (data ?? []) as { document: string; version: string }[];
+    // Couldn't check right now: don't block them. We check again next time.
+    if (error || !data) return setNeeds(false);
+    const rows = data as { document: string; version: string }[];
     const ok =
       rows.some((r) => r.document === "terms" && r.version === TERMS_VERSION) &&
       rows.some((r) => r.document === "privacy" && r.version === PRIVACY_VERSION);
+    if (ok) rememberOk();
     setNeeds(!ok);
-  }, [user]);
+  }, [user, okKey, okValue, rememberOk]);
 
   useEffect(() => { check(); }, [check]);
 
@@ -77,6 +89,7 @@ export const LegalGate = ({ children }: { children: ReactNode }) => {
     });
     setBusy(false);
     if (error) return setError(error.message);
+    rememberOk();
     setNeeds(false);
   };
 
