@@ -131,10 +131,11 @@ const Hero = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => (
           <p className="mt-3 max-w-[300px] font-body text-[15px] text-slate md:max-w-[440px] md:text-[18px]">EBAN checks it, seals it, and holds your money till it lands.</p>
           <div className="mt-8 hidden max-w-[520px] lg:block"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
         </div>
-        <div className="relative h-[490px] md:h-[560px] lg:h-[640px]">
+        <div className="relative h-[490px] md:h-[560px] lg:mt-6 lg:h-[640px] lg:self-start">
           <img src={heroArt} alt="A plane climbing above a stack of sealed parcels" className="hero-art absolute bottom-[30px] left-1/2 h-[457px] w-[390px] max-w-none -translate-x-1/2 object-cover md:h-[540px] md:w-[460px] lg:h-[610px] lg:w-[520px]" />
           <style>{`.hero-art{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%);mask-image:linear-gradient(180deg,transparent 0,#000 16%)}
-@media (min-width:430px){.hero-art{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(180deg,transparent 0,#000 16%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);mask-composite:intersect}}`}</style>
+@media (min-width:430px){.hero-art{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(180deg,transparent 0,#000 16%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);mask-composite:intersect}}
+@media (min-width:1024px){.hero-art{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%,#000 84%,transparent 100%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 16%,#000 84%,transparent 100%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%)}}`}</style>
         </div>
       </div>
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[31px] bg-[#F6CF8B]" />
