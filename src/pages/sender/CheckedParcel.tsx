@@ -8,7 +8,8 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { EvidencePicker } from "@/components/EvidencePicker";
 import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
-import { EbanAgentBar, useHandoverPeople } from "@/components/EbanContact";
+import { EbanAgentBar, MeetHere, useHandoverPeople } from "@/components/EbanContact";
+import { mapsHref } from "@/lib/maps";
 import { useHandover } from "@/components/HandoverCard";
 import { pointsOf, type ParcelCheck } from "@/components/ParcelCheck";
 import { PAYMENT_METHODS, detailParts, paymentReference } from "@/lib/paymentConfig";
@@ -39,7 +40,6 @@ const digits4 = (v: string) => (/^\d{8,}$/.test(v) ? v.replace(/(\d{4})(?=\d)/g,
 const code3 = (city: string) => ({ Accra: "ACC", "Port Louis": "MRU" } as Record<string, string>)[city] ?? city.slice(0, 3).toUpperCase();
 const day = (iso?: string | null) => (iso ? new Date(iso.length === 10 ? iso + "T00:00:00" : iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : null);
 const at = (iso: string, tz: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: tz });
-const mapsUrl = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
 /** Downloads a one-event calendar file the phone can add to its calendar. */
 const addToCalendar = (title: string, startIso: string, place: string) => {
@@ -73,13 +73,14 @@ const GreenNote = ({ title, sub }: { title: string; sub: string }) => (
   </div>
 );
 
-const BookedCard = ({ label, when, place, calTitle, startIso, children }: { label: string; when: string; place: string; calTitle: string; startIso: string; children?: React.ReactNode }) => (
+const BookedCard = ({ label, when, place, calTitle, startIso, mapsUrl, directions, children }: { label: string; when: string; place: string; calTitle: string; startIso: string; mapsUrl?: string | null; directions?: string | null; children?: React.ReactNode }) => (
   <section className="rounded-3xl bg-ink p-5 text-paper">
     <p className="font-body text-[12px] font-bold tracking-[0.12em] text-brass">{label}</p>
     <p className="mt-1 font-display text-[28px] leading-tight">{when}</p>
     <p className="mt-1 flex items-start gap-1.5 font-body text-[14px] text-paper/80"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brass" aria-hidden />{place}</p>
+    {directions && <p className="mt-1 pl-[22px] font-body text-[13px] text-paper/70">{directions}</p>}
     <div className="mt-4 grid grid-cols-2 gap-2">
-      <a href={mapsUrl(place)} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center rounded-xl bg-brass font-body text-[14px] font-bold text-ink">Open in Maps</a>
+      <a href={mapsHref(place, mapsUrl)} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center rounded-xl bg-brass font-body text-[14px] font-bold text-ink">Open in Maps</a>
       <button type="button" onClick={() => addToCalendar(calTitle, startIso, place)} className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-white/10 font-body text-[14px] font-bold text-paper"><CalendarPlus className="h-4 w-4" aria-hidden /> Add to calendar</button>
     </div>
     {children}
@@ -269,13 +270,14 @@ export const CheckedParcel = (p: Props) => {
     const dropper = people?.dropoff_by === "other" ? `${people.dropoff_name} · bring their ID` : "You · bring your ID";
     stage = check?.dropoff_at ? (
       <>
-        <BookedCard label="DROP-OFF BOOKED" when={at(check.dropoff_at, "Africa/Accra")} place={`${pts.dropoff.name}${pts.dropoff.address ? `, ${pts.dropoff.address}` : ""}`} calTitle="Drop off parcel at EBAN" startIso={check.dropoff_at}>
+        <BookedCard label="DROP-OFF BOOKED" when={at(check.dropoff_at, "Africa/Accra")} place={`${pts.dropoff.name}${pts.dropoff.address ? `, ${pts.dropoff.address}` : ""}`} calTitle="Drop off parcel at EBAN" startIso={check.dropoff_at} mapsUrl={pts.dropoff.maps_url} directions={pts.dropoff.directions}>
           {check.dropoff_code && (
             <div className="mt-4 border-t border-white/10 pt-4">
               <p className="font-body text-[12px] font-bold tracking-[0.12em] text-brass">DROP-OFF CODE · SHOW IT AT EBAN</p>
               <p className="mt-1 font-display text-[44px] leading-none tracking-[0.18em]">{check.dropoff_code}</p>
             </div>
           )}
+          {check.status === "awaiting_dropoff" && <MeetHere requestId={r.id} check={check} stage="dropoff" />}
         </BookedCard>
         <div className={`${card} p-4`}>
           <p className={smallCaps}>Dropping it off</p>
@@ -348,8 +350,8 @@ export const CheckedParcel = (p: Props) => {
       <>
         <GreenNote title="It's in Mauritius" sub={`${tName} handed it to EBAN. Seal intact.`} />
         {when && placeText ? (
-          <BookedCard label="PICK-UP BOOKED" when={when} place={placeText} calTitle="Collect parcel from EBAN" startIso={check!.pickup_at!}>
-            {check?.pickup_note && <p className="mt-3 font-body text-[14px] text-paper/70">{check.pickup_note}</p>}
+          <BookedCard label="PICK-UP BOOKED" when={when} place={placeText} calTitle="Collect parcel from EBAN" startIso={check!.pickup_at!} mapsUrl={check?.pickup_maps_url ?? (placeText === pts.collection.place ? pts.collection.maps_url : null)} directions={check?.pickup_note ?? pts.collection.directions}>
+            {check?.status === "at_arrivals" && <MeetHere requestId={r.id} check={check} stage="pickup" />}
           </BookedCard>
         ) : (
           <div className="rounded-2xl border-2 border-brass bg-white p-4 shadow-[0_0_0_4px_rgba(217,166,42,.18)]"><p className="font-body text-[18px] font-bold text-ink">EBAN is setting the pick-up time</p><p className="font-body text-[14px] text-slate">You'll get a notification with the day, time and place.</p></div>

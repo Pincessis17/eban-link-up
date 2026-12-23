@@ -8,6 +8,7 @@ import { errMsg } from "@/lib/marketplace";
 import { SUPPORT_HOURS, SUPPORT_PHONE } from "@/lib/siteConfig";
 import { useHandover } from "@/components/HandoverCard";
 import type { ParcelCheck } from "@/components/ParcelCheck";
+import { waHref } from "@/lib/maps";
 
 type Msg = { id: string; author_id: string; from_eban: boolean; body: string; created_at: string };
 
@@ -90,9 +91,48 @@ export const EbanAgentBar = ({ onChat }: { onChat: () => void }) => (
       <p className="font-body text-[12px] text-[#C9CED6]">{SUPPORT_HOURS ? `Here to help, ${SUPPORT_HOURS}` : "Here to help with this parcel"}</p>
     </div>
     <button type="button" onClick={onChat} aria-label="Chat with EBAN" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1A2230] text-brass"><MessageCircle className="h-[18px] w-[18px]" /></button>
+    <a href={waHref(SUPPORT_PHONE)} target="_blank" rel="noreferrer" aria-label="WhatsApp EBAN" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1A2230] font-body text-[11px] font-extrabold text-[#4ADE80]">WA</a>
     <a href={`tel:${SUPPORT_PHONE}`} aria-label="Call EBAN" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1A2230] text-brass"><Phone className="h-[18px] w-[18px]" /></a>
   </div>
 );
+
+export type MeetStage = "dropoff" | "collect" | "arrivals" | "pickup";
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+const fresh = (iso?: string | null) => !!iso && Date.now() - new Date(iso).getTime() < 6 * 3600e3;
+
+/** On a dark meeting card: "I'm here" tells the EBAN agents you've arrived; shows when the agent says they're there. */
+export const MeetHere = ({ requestId, check, stage }: { requestId: string; check: ParcelCheck | null; stage: MeetStage }) => {
+  const [toldAt, setToldAt] = useState<string | null>(check?.here_stage === stage && fresh(check?.here_at) ? check!.here_at! : null);
+  const [busy, setBusy] = useState(false);
+  const agentHere = check?.agent_here_stage === stage && fresh(check?.agent_here_at) ? check!.agent_here_at! : null;
+  const tell = async () => {
+    setBusy(true);
+    const { error } = await (supabase as any).rpc("im_here", { p_request: requestId });
+    setBusy(false);
+    if (error) return toast({ title: "Couldn't tell EBAN", description: errMsg(error), variant: "destructive" });
+    setToldAt(new Date().toISOString());
+    toast({ title: "EBAN knows you're here", description: "Your agent is coming to meet you." });
+  };
+  return (
+    <div className="mt-4 border-t border-white/10 pt-4">
+      {agentHere && (
+        <p className="mb-3 flex items-center gap-2 rounded-xl bg-forest px-3 py-2.5 font-body text-[14px] font-bold text-paper">
+          <MapPin className="h-4 w-4 shrink-0" aria-hidden /> Your EBAN agent is at the spot · {hhmm(agentHere)}
+        </p>
+      )}
+      {toldAt ? (
+        <p className="flex items-center gap-2 font-body text-[14px] text-paper/80" role="status">
+          <Clock className="h-4 w-4 shrink-0 text-brass" aria-hidden /> You told EBAN you're here at {hhmm(toldAt)}. Your agent is coming.
+          <button type="button" onClick={tell} disabled={busy} className="ml-auto min-h-11 shrink-0 font-bold text-brass underline">Again</button>
+        </p>
+      ) : (
+        <button type="button" onClick={tell} disabled={busy} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-brass font-body text-[15px] font-bold text-brass disabled:opacity-60">
+          <MapPin className="h-4 w-4" aria-hidden /> {busy ? "Telling EBAN…" : "I'm here"}
+        </button>
+      )}
+    </div>
+  );
+};
 
 type People = { dropoff_by: "me" | "other"; dropoff_name: string | null; dropoff_phone: string | null; pickup_by: "me" | "other"; recipient_name: string | null; recipient_phone: string | null };
 

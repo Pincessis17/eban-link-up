@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, MapPin, Phone, Plane } from "lucide-react";
-import { EbanAgentBar, EbanChatSheet } from "@/components/EbanContact";
+import { EbanAgentBar, EbanChatSheet, MeetHere } from "@/components/EbanContact";
+import { mapsHref } from "@/lib/maps";
 import { pointsOf, type ParcelCheck } from "@/components/ParcelCheck";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { RateCounterparty } from "@/components/RateCounterparty";
@@ -20,7 +21,6 @@ type Props = {
   busy: boolean; onAccept: () => void; onDecline: () => void; onBoarding: () => void; onPayoutAnswer: (got: boolean) => void; reload: () => void;
 };
 
-const mapsUrl = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
 export const TravelerCheckedParcel = (p: Props) => {
   const { request: r, check, payout } = p;
@@ -150,9 +150,10 @@ export const TravelerCheckedParcel = (p: Props) => {
       <>
         <section className="rounded-3xl bg-ink p-5 text-paper">
           <p className="font-body text-[12px] font-extrabold tracking-[0.12em] text-brass">COLLECT IT FROM EBAN</p>
-          <p className="mt-1 font-display text-[26px] leading-tight">{pts.departure.note}</p>
-          <p className="mt-1 flex items-start gap-1.5 font-body text-[14px] text-paper/80"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brass" aria-hidden />{pts.departure.place}</p>
-          <a href={mapsUrl(pts.departure.place ?? "Kotoka International Airport")} target="_blank" rel="noreferrer" className="mt-4 flex h-12 items-center justify-center rounded-xl bg-brass font-body text-[14px] font-bold text-ink">Open in Maps</a>
+          <p className="mt-1 font-display text-[26px] leading-tight">{check?.collect_at ? new Date(check.collect_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Accra" }).replace(",", "") : pts.departure.note}</p>
+          <p className="mt-1 flex items-start gap-1.5 font-body text-[14px] text-paper/80"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brass" aria-hidden />{check?.collect_place ?? pts.departure.place}</p>
+          {(check?.collect_note ?? pts.departure.directions) && <p className="mt-1 pl-[22px] font-body text-[13px] text-paper/70">{check?.collect_note ?? pts.departure.directions}</p>}
+          <a href={mapsHref(check?.collect_place ?? pts.departure.place ?? "Kotoka International Airport", check?.collect_place ? check?.collect_maps_url : pts.departure.maps_url)} target="_blank" rel="noreferrer" className="mt-4 flex h-12 items-center justify-center rounded-xl bg-brass font-body text-[14px] font-bold text-ink">Open in Maps</a>
           {check?.traveler_code && (
             <div className="mt-4 border-t border-white/10 pt-4">
               <p className="font-body text-[12px] font-extrabold tracking-[0.12em] text-brass">YOUR COLLECTION CODE</p>
@@ -160,6 +161,7 @@ export const TravelerCheckedParcel = (p: Props) => {
               <p className="mt-1 font-body text-[13px] text-paper/70">Show it to your EBAN agent with your ID.</p>
             </div>
           )}
+          {check?.status === "checked" && <MeetHere requestId={r.id} check={check} stage="collect" />}
         </section>
         <section>
           <p className={smallCaps}>At the handover</p>
@@ -192,7 +194,12 @@ export const TravelerCheckedParcel = (p: Props) => {
           <p className="font-body text-[12px] font-extrabold tracking-[0.12em] text-brass">HAND IT TO EBAN</p>
           <p className="mt-1 font-display text-[26px] leading-tight">{pts.arrival.note}</p>
           <p className="mt-1 flex items-start gap-1.5 font-body text-[14px] text-paper/80"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brass" aria-hidden />{pts.arrival.place}</p>
-          <a href={`tel:${SUPPORT_PHONE}`} className="mt-4 flex h-12 items-center justify-center gap-2 rounded-xl bg-brass font-body text-[14px] font-bold text-ink"><Phone className="h-4 w-4" aria-hidden /> Call the agent</a>
+          {pts.arrival.directions && <p className="mt-1 pl-[22px] font-body text-[13px] text-paper/70">{pts.arrival.directions}</p>}
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <a href={mapsHref(pts.arrival.place ?? "SSR International Airport", pts.arrival.maps_url)} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center rounded-xl bg-brass font-body text-[14px] font-bold text-ink">Open in Maps</a>
+            <a href={`tel:${SUPPORT_PHONE}`} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-white/10 font-body text-[14px] font-bold text-paper"><Phone className="h-4 w-4" aria-hidden /> Call the agent</a>
+          </div>
+          {check?.status === "with_traveler" && <MeetHere requestId={r.id} check={check} stage="arrivals" />}
         </section>
         <section>
           <p className={smallCaps}>At the handover</p>

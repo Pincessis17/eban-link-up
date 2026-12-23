@@ -64,7 +64,7 @@ export const OrLine = () => (
 );
 
 /** Six boxes for a 6-digit code. Pasting the whole code fills them all. */
-export const CodeBoxes = ({ value, onChange, length = 6 }: { value: string; onChange: (v: string) => void; length?: number }) => {
+export const CodeBoxes = ({ value, onChange, length = 6, big = false, label }: { value: string; onChange: (v: string) => void; length?: number; big?: boolean; label?: string }) => {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const set = (i: number, raw: string) => {
     const digits = raw.replace(/\D/g, "");
@@ -80,13 +80,13 @@ export const CodeBoxes = ({ value, onChange, length = 6 }: { value: string; onCh
     if (digits && i < length - 1) refs.current[i + 1]?.focus();
   };
   return (
-    <div className="grid grid-cols-6 gap-2" role="group" aria-label="6-digit code">
+    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${length}, minmax(0, 1fr))` }} role="group" aria-label={label ?? `${length}-digit code`}>
       {Array.from({ length }, (_, i) => (
         <input key={i} ref={(el) => (refs.current[i] = el)} inputMode="numeric" autoComplete={i === 0 ? "one-time-code" : "off"} maxLength={length}
           aria-label={`Digit ${i + 1}`} value={value[i] ?? ""}
           onChange={(e) => set(i, e.target.value)}
           onKeyDown={(e) => { if (e.key === "Backspace" && !value[i] && i > 0) { refs.current[i - 1]?.focus(); onChange(value.slice(0, i - 1)); } }}
-          className={`h-14 w-full rounded-xl border bg-white text-center font-body text-[22px] font-extrabold text-ink outline-none focus:border-ink focus:ring-2 focus:ring-brass/25 ${value.length === i ? "border-ink border-2" : "border-line"}`} />
+          className={`${big ? "h-16 font-display text-[30px]" : "h-14 font-body text-[22px] font-extrabold"} w-full rounded-xl border bg-white text-center text-ink outline-none focus:border-ink focus:ring-2 focus:ring-brass/25 ${value.length === i ? "border-ink border-2" : "border-line"}`} />
       ))}
     </div>
   );

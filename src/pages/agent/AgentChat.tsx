@@ -39,21 +39,21 @@ export const AgentChat = ({ requestId, senderId, travelerUserId }: { requestId: 
   };
 
   return (
-    <section className="rounded-2xl bg-white/5 border border-white/10 p-4 font-body" aria-label="Messages">
-      <p className="text-[13px] font-bold tracking-[.08em] text-[#B9B2A4]">MESSAGES</p>
+    <section className="rounded-2xl bg-white border border-line shadow-[0_12px_28px_-18px_rgba(12,17,25,.35)] p-4 font-body" aria-label="Messages">
+      <p className="text-[13px] font-bold tracking-[.08em] text-slate">MESSAGES</p>
       {travelerUserId && (
-        <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-white/5 p-1">
+        <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-paper-2 p-1">
           {([[senderId, "Sender"], [travelerUserId, "Traveler"]] as const).map(([id, l]) => (
-            <button key={l} type="button" aria-pressed={who === id} onClick={() => setWho(id)} className={`min-h-11 rounded-lg text-sm font-bold ${who === id ? "bg-gold text-ink" : ""}`}>
+            <button key={l} type="button" aria-pressed={who === id} onClick={() => setWho(id)} className={`min-h-11 rounded-lg text-sm font-bold ${who === id ? "bg-brass text-ink" : ""}`}>
               {l} ({msgs.filter((m) => m.user_id === id).length})
             </button>
           ))}
         </div>
       )}
       <div className="mt-3 max-h-72 space-y-2 overflow-y-auto" role="log" aria-live="polite">
-        {thread.length === 0 && <p className="text-sm text-[#B9B2A4]">No messages yet.</p>}
+        {thread.length === 0 && <p className="text-sm text-slate">No messages yet.</p>}
         {thread.map((m) => (
-          <div key={m.id} className={`max-w-[85%] rounded-2xl px-3 py-2 text-[15px] ${m.from_eban ? "ml-auto bg-gold text-ink" : "bg-white/10"}`}>
+          <div key={m.id} className={`max-w-[85%] rounded-2xl px-3 py-2 text-[15px] ${m.from_eban ? "ml-auto bg-brass text-ink" : "bg-paper-2"}`}>
             {m.body}
             <span className="block text-right text-[11px] opacity-60">{new Date(m.created_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
           </div>
@@ -62,7 +62,7 @@ export const AgentChat = ({ requestId, senderId, travelerUserId }: { requestId: 
       <form onSubmit={send} className="mt-3 flex gap-2">
         <label htmlFor="ag-msg" className="sr-only">Reply</label>
         <input id="ag-msg" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} className={agentInput} placeholder="Reply as EBAN" />
-        <button type="submit" disabled={sending || !text.trim()} aria-label="Send" className="shrink-0 w-14 min-h-[52px] rounded-2xl bg-gold text-ink flex items-center justify-center disabled:opacity-50"><Send className="w-5 h-5" /></button>
+        <button type="submit" disabled={sending || !text.trim()} aria-label="Send" className="shrink-0 w-14 min-h-[52px] rounded-2xl bg-brass text-ink flex items-center justify-center disabled:opacity-50"><Send className="w-5 h-5" /></button>
       </form>
     </section>
   );

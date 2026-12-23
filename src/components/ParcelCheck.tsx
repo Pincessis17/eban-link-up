@@ -11,11 +11,12 @@ import { Photo } from "@/components/Photo";
  * airport and takes it back at arrivals. This file holds what the sender's and traveler's pages show.
  */
 
+type Spot = { maps_url?: string | null; directions?: string | null };
 export interface EbanPoints {
-  dropoff?: { name?: string; address?: string; slots?: string[] };
-  departure?: { place?: string; note?: string };
-  arrival?: { place?: string; note?: string };
-  collection?: { place?: string; note?: string };
+  dropoff?: { name?: string; address?: string; slots?: string[] } & Spot;
+  departure?: { place?: string; note?: string } & Spot;
+  arrival?: { place?: string; note?: string } & Spot;
+  collection?: { place?: string; note?: string } & Spot;
 }
 
 export interface ParcelCheck {
@@ -41,6 +42,15 @@ export interface ParcelCheck {
   pickup_at?: string | null;
   pickup_place?: string | null;
   pickup_note?: string | null;
+  collect_at?: string | null;
+  collect_place?: string | null;
+  collect_note?: string | null;
+  collect_maps_url?: string | null;
+  pickup_maps_url?: string | null;
+  here_stage?: string | null;
+  here_at?: string | null;
+  agent_here_stage?: string | null;
+  agent_here_at?: string | null;
   points?: EbanPoints | null;
 }
 

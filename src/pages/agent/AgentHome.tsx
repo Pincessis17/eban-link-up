@@ -1,65 +1,89 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
-import { errMsg, formatDate } from "@/lib/marketplace";
-import { Photo } from "@/components/Photo";
-import { AgentShell, agentInput, agentBtnGold, agentBtnLine, useIsAgent } from "./AgentShell";
-import { DropoffSetter } from "./DropoffSetter";
-import { dropoffWhen } from "@/components/ParcelCheck";
+import { errMsg } from "@/lib/marketplace";
+import { card } from "@/components/MockupUI";
+import { pointsOf, type ParcelCheck } from "@/components/ParcelCheck";
+import { AdminPlaces } from "./AdminPlaces";
+import { AgentShell, agentInput, agentBtnGold, agentBtnLine, agentLabel, useIsAgent } from "./AgentShell";
+import {
+  type Job, loadJobs, itemLine, shortName, dateDay, whenIn, timeIn, dayIn, ACCRA, MRU,
+  DropoffSheet, CollectSheet, PickupSheet,
+} from "./AgentUI";
 
-interface Job {
-  request_id: string;
-  check_status: string;
-  request_status: string;
-  item_type: string | null;
-  item_description: string | null;
-  weight_kg: number | null;
-  sender_name: string | null;
-  traveler_name: string | null;
-  traveler_phone: string | null;
-  departure_date: string | null;
-  dropoff_slot: string | null;
-  seal_number: string | null;
-  code_locked?: boolean | null;
-  dropoff_at?: string | null;
-  dropoff_note?: string | null;
+type Base = "Accra" | "Mauritius";
+type Sheet = { kind: "dropoff" | "collect" | "pickup"; job: Job } | null;
+type Tone = "gold" | "soft" | "grey" | "red";
+interface Row { job: Job; line: string; badge: string; tone: Tone; sheet?: Sheet }
+interface Group { title: string; rows: Row[]; empty?: string; red?: boolean }
+
+const soon = (iso: string) => new Date(iso).getTime() - Date.now() < 30 * 60e3;
+const who = (j: Job) => (j.dropoff_by === "other" && j.dropoff_name ? `${j.dropoff_name.split(" ")[0]} drops off for ${shortName(j.sender_full, "the sender")}` : `${shortName(j.sender_full, "Sender")} drops off`);
+const collector = (j: Job) => (j.pickup_by === "other" && j.recipient_name ? shortName(j.recipient_name) : shortName(j.sender_full, "Sender"));
+
+function groupsFor(base: Base, jobs: Job[]): Group[] {
+  const by = (s: string) => jobs.filter((j) => j.check_status === s);
+  if (base === "Accra") {
+    const waiting = by("awaiting_dropoff");
+    return [
+      { title: "Set a drop-off time", rows: waiting.filter((j) => !j.dropoff_at).map((j) => ({ job: j, line: `Paid · sender: ${shortName(j.sender_full, "Sender")}${j.dropoff_slot ? ` · suits ${j.dropoff_slot}` : ""}`, badge: "Time not set", tone: "gold" as Tone, sheet: { kind: "dropoff" as const, job: j } })) },
+      { title: "Drop-offs to check", rows: waiting.filter((j) => j.dropoff_at).map((j) => ({ job: j, line: `${whenIn(j.dropoff_at!, ACCRA)} · ${who(j)}`, badge: soon(j.dropoff_at!) ? "Due now" : timeIn(j.dropoff_at!, ACCRA), tone: soon(j.dropoff_at!) ? "gold" as Tone : "grey" as Tone })) },
+      { title: "Hand to travelers", rows: by("checked").map((j) => ({ job: j, line: `Sealed · ${shortName(j.traveler_full ?? j.traveler_name)} flies ${dateDay(j.departure_date)}`, badge: j.collect_at ? whenIn(j.collect_at, ACCRA) : "Set a time", tone: j.collect_at ? "grey" as Tone : "gold" as Tone, sheet: j.collect_at ? undefined : { kind: "collect" as const, job: j } })) },
+      { title: "Seal problems", rows: by("seal_problem").map((j) => ({ job: j, line: `Seal ${j.seal_number ?? "?"} · keep the parcel`, badge: "Look now", tone: "red" as Tone })), empty: "Nothing to look into.", red: true },
+    ];
+  }
+  const arrived = by("at_arrivals");
+  return [
+    { title: "Flying in", rows: by("with_traveler").map((j) => ({ job: j, line: `${shortName(j.traveler_full ?? j.traveler_name)} lands ${dateDay(j.arrival_date ?? j.departure_date)}${j.flight_number ? ` · ${j.flight_number}` : ""}`, badge: j.arrival_date ? `Lands ${dateDay(j.arrival_date).split(" ").slice(1).join(" ")}` : "On the way", tone: "soft" as Tone })) },
+    { title: "Set a pick-up time", rows: arrived.filter((j) => !j.pickup_at).map((j) => ({ job: j, line: `Received${j.arrival_at ? ` ${dayIn(j.arrival_at, MRU).split(" ")[0]}` : ""} · ${collector(j)} collects it`, badge: "Time not set", tone: "gold" as Tone, sheet: { kind: "pickup" as const, job: j } })) },
+    { title: "Waiting for collection", rows: arrived.filter((j) => j.pickup_at).map((j) => ({ job: j, line: `${whenIn(j.pickup_at!, MRU)} · ${collector(j)} collects`, badge: j.code_locked ? "Code locked" : dayIn(j.pickup_at!, MRU) === dayIn(new Date().toISOString(), MRU) ? "Today" : dayIn(j.pickup_at!, MRU), tone: j.code_locked ? "red" as Tone : "grey" as Tone })) },
+    { title: "Seal problems", rows: by("seal_problem").map((j) => ({ job: j, line: `Seal ${j.seal_number ?? "?"} · keep the parcel`, badge: "Look now", tone: "red" as Tone })), red: true },
+  ];
 }
 
-const GROUPS: { key: string; title: string; hint: (j: Job) => string }[] = [
-  { key: "seal_problem", title: "Seal problems", hint: () => "Look into it now" },
-  { key: "awaiting_dropoff", title: "Drop-offs to check", hint: (j) => `${j.sender_name ?? "Sender"} · ${j.dropoff_at ? dropoffWhen(j.dropoff_at) : "Time not set"}` },
-  { key: "checked", title: "Hand to travelers", hint: (j) => `${j.traveler_name ?? "Traveler"} flies ${formatDate(j.departure_date)}` },
-  { key: "with_traveler", title: "Flying in", hint: (j) => `${j.traveler_name ?? "Traveler"} · seal ${j.seal_number ?? "?"}` },
-  { key: "at_arrivals", title: "Waiting for collection", hint: () => "Recipient brings the 4-digit code" },
-];
+const TONE: Record<Tone, string> = {
+  gold: "bg-[#F5E3B5] text-[#7A5A10]",
+  soft: "bg-[#F5E3B5] text-[#7A5A10]",
+  grey: "bg-paper-2 text-ink",
+  red: "bg-[#F6DCD8] text-[#A33327]",
+};
 
 const AgentHome = () => {
   const navigate = useNavigate();
   const { profile } = useAuth();
   const isAgent = useIsAgent();
   const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [check, setCheck] = useState<ParcelCheck | null>(null);
+  const [base, setBase] = useState<Base>(() => {
+    try { return localStorage.getItem("eban-agent-base") === "Mauritius" ? "Mauritius" : "Accra"; } catch { return "Accra"; }
+  });
   const [code, setCode] = useState("");
   const [finding, setFinding] = useState(false);
+  const [sheet, setSheet] = useState<Sheet>(null);
 
   const load = useCallback(async () => {
-    const { data, error } = await (supabase as any).rpc("agent_jobs");
-    if (error) {
-      setJobs([]);
-      return;
+    const list = await loadJobs();
+    setJobs(list);
+    if (list[0] && !check) {
+      const { data } = await (supabase as any).rpc("get_parcel_check", { p_request: list[0].request_id });
+      setCheck((data as ParcelCheck) ?? null);
     }
-    setJobs((data ?? []) as Job[]);
-  }, []);
-  useEffect(() => { if (isAgent) load(); }, [isAgent, load]);
+  }, [check]);
+  useEffect(() => { if (isAgent) load(); }, [isAgent]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pickBase = (b: Base) => {
+    setBase(b);
+    try { localStorage.setItem("eban-agent-base", b); } catch { /* private mode */ }
+  };
 
   const find = async (e: React.FormEvent) => {
     e.preventDefault();
-    const digits = code.replace(/\D/g, "");
-    if (digits.length !== 4) return;
+    if (code.length !== 4) return;
     setFinding(true);
-    const { data, error } = await (supabase as any).rpc("agent_find_by_code", { p_code: digits });
+    const { data, error } = await (supabase as any).rpc("agent_find_by_code", { p_code: code });
     setFinding(false);
     if (error || !data) {
       toast({ title: "No parcel with that code", description: error ? errMsg(error) : "Check the code and try again.", variant: "destructive" });
@@ -68,81 +92,74 @@ const AgentHome = () => {
     navigate(`/agent/parcels/${data}`);
   };
 
+  const pts = pointsOf(check);
+  const groups = jobs ? groupsFor(base, jobs) : [];
+
   return (
     <AgentShell>
-      <h1 className="font-display text-[40px] leading-none">Your turn</h1>
-      <form onSubmit={find} className="mt-5 flex gap-2">
-        <label htmlFor="agent-code" className="sr-only">Drop-off or traveler code</label>
-        <input
-          id="agent-code"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={4}
-          value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-          placeholder="4-digit code"
-          className={`${agentInput} text-2xl tracking-[.3em] font-display`}
-        />
-        <button type="submit" disabled={finding || code.length !== 4} aria-label="Find parcel" className="shrink-0 w-[56px] min-h-[52px] rounded-2xl bg-gold text-ink flex items-center justify-center disabled:opacity-50">
-          <Search className="w-6 h-6" aria-hidden />
-        </button>
+      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-paper-2 p-1" role="group" aria-label="Your base">
+        {(base === "Accra" ? ["Accra", "Mauritius"] : ["Mauritius", "Accra"]).map((b) => (
+          <button key={b} type="button" aria-pressed={base === b} onClick={() => pickBase(b as Base)} className={`min-h-12 rounded-xl font-body text-[15px] font-bold ${base === b ? "bg-ink text-paper" : "text-ink"}`}>{b}</button>
+        ))}
+      </div>
+
+      <form onSubmit={find} className="mt-4 flex gap-2">
+        <label htmlFor="agent-code" className="sr-only">4-digit drop-off or traveler code</label>
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" aria-hidden />
+          <input id="agent-code" inputMode="numeric" autoComplete="off" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="4-digit drop-off or traveler code" className={`${agentInput} pl-10`} />
+        </div>
+        <button type="submit" disabled={finding || code.length !== 4} className="min-h-[52px] shrink-0 rounded-xl bg-ink px-5 font-body text-[15px] font-bold text-paper disabled:opacity-50">Find</button>
       </form>
 
       {jobs === null ? (
-        <p className="font-body text-[#B9B2A4] mt-8">Loading jobs…</p>
-      ) : jobs.length === 0 ? (
-        <div className="mt-8 rounded-3xl border border-white/10 p-6">
-          <Photo name="sealed-parcel-scale" className="aspect-[16/7] mb-4" rounded="rounded-2xl" />
-          <p className="font-display text-2xl">Nothing to do</p>
-          <p className="font-body text-[#B9B2A4] mt-1">Paid EBAN-checked parcels show up here.</p>
-        </div>
+        <p className="mt-8 font-body text-slate">Loading jobs…</p>
       ) : (
-        GROUPS.map((g) => {
-          const list = jobs.filter((j) => j.check_status === g.key);
-          // Booked drop-offs first, soonest first.
-          if (g.key === "awaiting_dropoff") list.sort((a, b) => (a.dropoff_at ?? "~").localeCompare(b.dropoff_at ?? "~"));
-          if (!list.length) return null;
+        groups.map((g) => {
+          if (!g.rows.length && !g.empty) return null;
           return (
-            <section key={g.key} className="mt-8">
-              <h2 className={`font-body text-[13px] font-bold tracking-[.12em] ${g.key === "seal_problem" ? "text-[#F28B82]" : "text-gold"}`}>
-                {g.title.toUpperCase()} · {list.length}
-              </h2>
-              <ul className="mt-2 space-y-2">
-                {list.map((j) => (
-                  <li key={j.request_id}>
-                    <Link to={`/agent/parcels/${j.request_id}`} className="flex items-center gap-3 rounded-2xl bg-white/5 border border-white/10 p-4 min-h-[64px] hover:bg-white/10">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-display text-lg leading-tight truncate">
-                          {j.item_type ?? "Parcel"} · {j.weight_kg} kg
-                        </p>
-                        <p className="font-body text-sm text-[#B9B2A4] truncate">{g.hint(j)}</p>
-                        {j.code_locked && j.check_status === "at_arrivals" && (
-                          <span className="mt-1 inline-block rounded-full bg-[#B3261E] text-white px-2.5 py-0.5 font-body text-[12px] font-bold tracking-[.1em]">CODE LOCKED</span>
+            <section key={g.title} className="mt-7" aria-label={g.title}>
+              <div className="flex items-center justify-between">
+                <h2 className="font-body text-[13px] font-extrabold uppercase tracking-[0.14em] text-slate">{g.title}</h2>
+                <span className={`flex h-7 min-w-7 items-center justify-center rounded-full px-2 font-body text-[13px] font-bold ${g.rows.length ? (g.red ? "bg-[#A33327] text-paper" : "bg-brass text-ink") : "bg-paper-2 text-slate"}`}>{g.rows.length}</span>
+              </div>
+              {g.rows.length === 0 ? (
+                <p className="mt-3 font-body text-[15px] text-slate">{g.empty}</p>
+              ) : (
+                <ul className="mt-3 space-y-3">
+                  {g.rows.map((r) => {
+                    const inner = (
+                      <>
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-body text-[17px] font-bold">{itemLine(r.job)}</span>
+                          <span className="block font-body text-[13px] text-slate">{r.line}</span>
+                        </span>
+                        <span className={`shrink-0 rounded-full px-3 py-1.5 font-body text-[12px] font-bold ${TONE[r.tone]}`}>{r.badge}</span>
+                      </>
+                    );
+                    return (
+                      <li key={r.job.request_id}>
+                        {r.sheet ? (
+                          <button type="button" onClick={() => setSheet(r.sheet!)} className={`${card} flex w-full items-center gap-3 p-4 text-left`}>{inner}</button>
+                        ) : (
+                          <Link to={`/agent/parcels/${r.job.request_id}`} className={`${card} flex items-center gap-3 p-4`}>{inner}</Link>
                         )}
-                      </div>
-                      <ChevronRight className="w-5 h-5 text-gold shrink-0" aria-hidden />
-                    </Link>
-                    {g.key === "awaiting_dropoff" && (
-                      <div className="mt-1.5">
-                        <DropoffSetter
-                          requestId={j.request_id}
-                          dropoffAt={j.dropoff_at}
-                          dropoffNote={j.dropoff_note}
-                          slot={j.dropoff_slot}
-                          onSaved={load}
-                          idPrefix={`do-${j.request_id}`}
-                        />
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </section>
           );
         })
       )}
+      {base === "Mauritius" && jobs !== null && <p className="mt-4 font-body text-[14px] text-slate">Recipients bring the 4-digit code.</p>}
 
-      {profile?.role === "Admin" && <AgentTeam />}
+      {sheet?.kind === "dropoff" && <DropoffSheet job={sheet.job} open onClose={() => setSheet(null)} onSaved={load} place={pts.dropoff.name ?? "EBAN drop-off point, Accra"} />}
+      {sheet?.kind === "collect" && <CollectSheet job={sheet.job} open onClose={() => setSheet(null)} onSaved={load} place={pts.departure.place ?? "Kotoka T3 departures"} />}
+      {sheet?.kind === "pickup" && <PickupSheet job={sheet.job} open onClose={() => setSheet(null)} onSaved={load} place={pts.collection.place ?? "EBAN pick-up point, Port Louis"} />}
+
+      {profile?.role === "Admin" && <><AdminPlaces /><AgentTeam /></>}
     </AgentShell>
   );
 };
@@ -165,17 +182,17 @@ const AgentTeam = () => {
     setEmail("");
   };
   return (
-    <section className="mt-12 rounded-3xl border border-white/10 p-5">
+    <section className={`${card} mt-12 p-5`}>
       <h2 className="font-display text-2xl">Team</h2>
-      <p className="font-body text-sm text-[#B9B2A4] mt-1">Admins are agents already.</p>
+      <p className="mt-1 font-body text-sm text-slate">Admins are agents already.</p>
       <div className="mt-4 space-y-3">
         <div>
-          <label htmlFor="agent-email" className="font-body text-[13px] font-bold tracking-[.08em] text-[#B9B2A4]">EMAIL</label>
-          <input id="agent-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={`${agentInput} mt-1`} />
+          <label htmlFor="agent-email" className={agentLabel}>Email</label>
+          <input id="agent-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={agentInput} />
         </div>
         <div>
-          <label htmlFor="agent-base" className="font-body text-[13px] font-bold tracking-[.08em] text-[#B9B2A4]">BASE</label>
-          <select id="agent-base" value={base} onChange={(e) => setBase(e.target.value)} className={`${agentInput} mt-1`}>
+          <label htmlFor="agent-base" className={agentLabel}>Base</label>
+          <select id="agent-base" value={base} onChange={(e) => setBase(e.target.value)} className={agentInput}>
             <option value="Accra">Accra</option>
             <option value="Mauritius">Mauritius</option>
           </select>
