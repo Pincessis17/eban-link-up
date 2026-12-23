@@ -83,18 +83,31 @@ export const EbanChatSheet = ({ requestId, open, onOpenChange }: { requestId: st
 };
 
 /** "Your EBAN agent" row with chat and call. The only contact a sender has once a traveler accepts. */
-export const EbanAgentBar = ({ onChat }: { onChat: () => void }) => (
+let hoursCache: string | null | undefined;
+function useSupportHours() {
+  const [h, setH] = useState<string | null>(hoursCache ?? (SUPPORT_HOURS || null));
+  useEffect(() => {
+    if (hoursCache !== undefined) return;
+    (supabase as any).rpc("get_support_hours").then(({ data }: { data: string | null }) => { hoursCache = data ?? null; if (data) setH(data); });
+  }, []);
+  return h;
+}
+
+export const EbanAgentBar = ({ onChat }: { onChat: () => void }) => {
+  const hours = useSupportHours();
+  return (
   <div className="flex items-center gap-2.5 rounded-[14px] bg-ink px-3 py-2.5 text-paper">
     <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-brass font-body text-[13px] font-extrabold text-ink" aria-hidden>EB</span>
     <div className="min-w-0 flex-1 leading-tight">
       <p className="font-body text-[14px] font-bold">Your EBAN agent</p>
-      <p className="font-body text-[12px] text-[#C9CED6]">{SUPPORT_HOURS ? `Here to help, ${SUPPORT_HOURS}` : "Here to help with this parcel"}</p>
+      <p className="font-body text-[12px] text-[#C9CED6]">{hours ? `Here to help, ${hours}` : "Here to help with this parcel"}</p>
     </div>
     <button type="button" onClick={onChat} aria-label="Chat with EBAN" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1A2230] text-brass"><MessageCircle className="h-[18px] w-[18px]" /></button>
     <a href={waHref(SUPPORT_PHONE)} target="_blank" rel="noreferrer" aria-label="WhatsApp EBAN" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1A2230] font-body text-[11px] font-extrabold text-[#4ADE80]">WA</a>
     <a href={`tel:${SUPPORT_PHONE}`} aria-label="Call EBAN" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1A2230] text-brass"><Phone className="h-[18px] w-[18px]" /></a>
   </div>
-);
+  );
+};
 
 export type MeetStage = "dropoff" | "collect" | "arrivals" | "pickup";
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });

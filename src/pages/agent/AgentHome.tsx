@@ -7,8 +7,7 @@ import { toast } from "@/hooks/use-toast";
 import { errMsg } from "@/lib/marketplace";
 import { card } from "@/components/MockupUI";
 import { pointsOf, type ParcelCheck } from "@/components/ParcelCheck";
-import { AdminPlaces } from "./AdminPlaces";
-import { AgentShell, agentInput, agentBtnGold, agentBtnLine, agentLabel, useIsAgent } from "./AgentShell";
+import { AgentShell, agentInput, useIsAgent } from "./AgentShell";
 import {
   type Job, loadJobs, itemLine, shortName, dateDay, whenIn, timeIn, dayIn, ACCRA, MRU,
   DropoffSheet, CollectSheet, PickupSheet,
@@ -159,48 +158,8 @@ const AgentHome = () => {
       {sheet?.kind === "collect" && <CollectSheet job={sheet.job} open onClose={() => setSheet(null)} onSaved={load} place={pts.departure.place ?? "Kotoka T3 departures"} />}
       {sheet?.kind === "pickup" && <PickupSheet job={sheet.job} open onClose={() => setSheet(null)} onSaved={load} place={pts.collection.place ?? "EBAN pick-up point, Port Louis"} />}
 
-      {profile?.role === "Admin" && <><AdminPlaces /><AgentTeam /></>}
+      {profile?.role === "Admin" && <Link to="/admin/team" className="mt-10 flex min-h-12 items-center justify-center rounded-2xl border border-ink font-body text-[15px] font-bold">Team, places and support hours →</Link>}
     </AgentShell>
-  );
-};
-
-/** Admins add or remove agents. */
-const AgentTeam = () => {
-  const [email, setEmail] = useState("");
-  const [base, setBase] = useState("Accra");
-  const [busy, setBusy] = useState(false);
-  const save = async (on: boolean) => {
-    if (!email.includes("@")) return;
-    setBusy(true);
-    const { error } = await (supabase as any).rpc("admin_set_agent", { p_email: email.trim(), p_base: base.trim(), p_on: on });
-    setBusy(false);
-    if (error) {
-      toast({ title: "Couldn't save", description: errMsg(error), variant: "destructive" });
-      return;
-    }
-    toast({ title: on ? `${email} is now an EBAN agent` : `${email} is no longer an agent` });
-    setEmail("");
-  };
-  return (
-    <section className={`${card} mt-12 p-5`}>
-      <h2 className="font-display text-2xl">Team</h2>
-      <p className="mt-1 font-body text-sm text-slate">Admins are agents already.</p>
-      <div className="mt-4 space-y-3">
-        <div>
-          <label htmlFor="agent-email" className={agentLabel}>Email</label>
-          <input id="agent-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={agentInput} />
-        </div>
-        <div>
-          <label htmlFor="agent-base" className={agentLabel}>Base</label>
-          <select id="agent-base" value={base} onChange={(e) => setBase(e.target.value)} className={agentInput}>
-            <option value="Accra">Accra</option>
-            <option value="Mauritius">Mauritius</option>
-          </select>
-        </div>
-        <button type="button" disabled={busy || !email.includes("@")} onClick={() => save(true)} className={agentBtnGold}>Add agent</button>
-        <button type="button" disabled={busy || !email.includes("@")} onClick={() => save(false)} className={agentBtnLine}>Remove</button>
-      </div>
-    </section>
   );
 };
 

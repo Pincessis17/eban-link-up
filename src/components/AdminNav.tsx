@@ -16,6 +16,7 @@ const NAV_ITEMS = [
   { to: "/admin/disputes", label: "Disputes", icon: AlertTriangle },
   { to: "/admin/fees", label: "Fees", icon: Percent },
   { to: "/admin/feedback", label: "Feedback", icon: MessageSquare },
+  { to: "/admin/team", label: "Team", icon: Users },
   { to: "/admin/audit", label: "Audit Log", icon: History },
   { to: "/admin/security", label: "Security", icon: Lock },
 ];
