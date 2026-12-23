@@ -80,7 +80,7 @@ const AdminTravelers = () => {
   };
 
   return (
-    <div className={`min-h-screen bg-background ${ADMIN_SIDEBAR_OFFSET_CLASS}`}>
+    <div className={`min-h-screen bg-paper ${ADMIN_SIDEBAR_OFFSET_CLASS}`}>
       <AdminNav />
       <div className="container mx-auto px-6 py-10">
         <div className="flex items-center justify-between flex-wrap gap-4 mb-8">

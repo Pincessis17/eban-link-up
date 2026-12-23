@@ -50,7 +50,7 @@ const useOpenTrips = () => {
 
 const Header = () => {
   const { user, profile } = useAuth();
-  const home = profile?.role === "Admin" ? "/admin/bookings" : profile?.role === "Traveller" ? "/traveler" : "/sender/requests";
+  const home = profile?.role === "Admin" ? "/admin" : profile?.role === "Traveller" ? "/traveler" : "/sender/requests";
   return (
     <div className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
       <Link to="/?view=site" className="flex min-h-11 items-center" aria-label="EBAN homepage">
@@ -382,7 +382,7 @@ const Index = () => {
   }
 
   if (user && profile?.role && searchParams.get("view") !== "site") {
-    if (profile.role === "Admin") return <Navigate to="/admin/bookings" replace />;
+    if (profile.role === "Admin") return <Navigate to="/admin" replace />;
     if (profile.role === "Traveller") return <Navigate to="/traveler" replace />;
     if (profile.role === "Sender") return <Navigate to="/sender/requests" replace />;
   }

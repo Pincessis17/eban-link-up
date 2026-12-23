@@ -82,7 +82,7 @@ const AdminDisputes = () => {
   const done = rows.filter((r) => r.status !== "open");
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-paper">
       <AdminNav />
       <div className={ADMIN_SIDEBAR_OFFSET_CLASS}>
         <div className="container mx-auto px-6 py-10 max-w-3xl">

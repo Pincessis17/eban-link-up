@@ -53,7 +53,7 @@ const ResetPassword = () => {
     const { data: u } = await supabase.auth.getUser();
     const { data: p } = u.user ? await supabase.from("profiles").select("role").eq("id", u.user.id).maybeSingle() : { data: null };
     setLoading(false);
-    navigate(p?.role === "Admin" ? "/admin/bookings" : p?.role === "Traveller" ? "/traveler" : "/sender/requests", { replace: true });
+    navigate(p?.role === "Admin" ? "/admin" : p?.role === "Traveller" ? "/traveler" : "/sender/requests", { replace: true });
   };
 
   return (

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
-import { AdminNav, ADMIN_SIDEBAR_OFFSET_CLASS } from "@/components/AdminNav";
+import { AdminPage, adminCard, adminLabel } from "@/components/AdminPage";
 import { errMsg, money } from "@/lib/marketplace";
 import { formatMoney, useCurrency } from "@/lib/currency";
 import { paymentReference } from "@/lib/paymentConfig";
@@ -28,6 +28,7 @@ const AdminPayments = () => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [waiting, setWaiting] = useState<{ id: string; origin_city: string; destination_city: string; status: string; matched_at: string | null; sender: string; traveler: string }[]>([]);
 
@@ -180,41 +181,83 @@ const AdminPayments = () => {
     </div>
   );
 
+  const sel = pending.find((r) => r.id === pick) ?? pending[0] ?? null;
+  const travelerGets = (r: PaymentRow) => Number(r.amount) - Number(r.service_fee ?? 0) - Number(r.handling_fee ?? 0);
   return (
-    <div className="min-h-screen bg-background">
-      <AdminNav />
-      <div className={ADMIN_SIDEBAR_OFFSET_CLASS}>
-        <div className="container mx-auto px-6 py-10 max-w-3xl">
-          <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-2">Payments</h1>
-          <p className="font-body text-sm text-muted-foreground mb-8">
-            Senders pay EBAN directly and tap "I've sent the payment". Check your mobile money or bank account for the reference and amount, then confirm.
-          </p>
-
-          {loading && <p className="font-body text-sm text-muted-foreground">Loading...</p>}
-
-          {refunds.length > 0 && (
-            <>
-              <h2 className="font-display text-lg font-semibold mb-1">Refund needed ({refunds.length})</h2>
-              <p className="font-body text-xs text-muted-foreground mb-3">
-                The traveler stepped back or the request was cancelled after the sender paid. Send the money back to the sender, then mark it refunded.
-              </p>
-              <div className="grid gap-3 mb-10">
-                {refunds.map((r) => <div key={r.id}>{Card({ r, refund: true })}</div>)}
-              </div>
-            </>
-          )}
-
-          <h2 className="font-display text-lg font-semibold mb-3">Waiting for you to confirm ({pending.length})</h2>
-          <div className="grid gap-3 mb-10">
-            {!loading && pending.length === 0 && (
-              <p className="font-body text-sm text-muted-foreground bg-card p-6 rounded-2xl border border-border">Nothing to confirm.</p>
-            )}
-            {pending.map((r) => (
-              <div key={r.id}>{Card({ r, actions: true })}</div>
-            ))}
+    <AdminPage title="Payments to confirm" sub="Check the receipt against the money that actually arrived before confirming.">
+      {loading && <p className="font-body text-sm text-slate">Loading…</p>}
+      {!loading && pending.length === 0 && <p className={`${adminCard} p-6 font-body text-[15px] text-slate`}>Nothing to confirm.</p>}
+      {pending.length > 0 && (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
+          <div className={`${adminCard} overflow-hidden`}>
+            <div className="grid grid-cols-[1fr_auto_auto_auto] gap-3 border-b border-line px-4 py-3">
+              {["Sender", "Ref", "Expected", "Sent"].map((h) => <span key={h} className={adminLabel}>{h}</span>)}
+            </div>
+            <ul>
+              {pending.map((r) => {
+                const on = sel?.id === r.id;
+                return (
+                  <li key={r.id}>
+                    <button type="button" onClick={() => { setPick(r.id); setRejecting(null); }} aria-pressed={on}
+                      className={`grid w-full grid-cols-[1fr_auto_auto_auto] items-center gap-3 border-b border-line px-4 py-3 text-left last:border-0 ${on ? "bg-[#FFF8E8]" : "hover:bg-paper"}`}>
+                      <span className="min-w-0"><span className="block truncate font-body text-[14px] font-bold text-ink">{r.profiles?.full_name ?? "Sender"}</span><span className="block font-body text-[12px] text-slate">{r.delivery_requests?.origin_city} → {r.delivery_requests?.destination_city}</span></span>
+                      <span className="font-body text-[13px] font-bold text-ink">{paymentReference(r.request_id)}</span>
+                      <span className="font-body text-[14px] font-bold text-ink">{money(r.amount)}</span>
+                      <span className={`font-body text-[12px] ${Date.now() - new Date(r.created_at).getTime() > 6 * 3600000 ? "font-bold text-[#A33327]" : "text-slate"}`}>{waited(r.created_at)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
+          {sel && (
+            <section className={`${adminCard} p-5`} aria-label="Payment to check">
+              <div className="flex items-start justify-between gap-3">
+                <div><p className="font-body text-[18px] font-bold text-ink">{sel.profiles?.full_name ?? "Sender"} · {paymentReference(sel.request_id)}</p><p className="font-body text-[13px] text-slate">Bank transfer · {sel.profiles?.email}</p></div>
+                <span className="rounded-full bg-[#F5E3B5] px-3 py-1 font-body text-[12px] font-bold text-[#7A5A10]">Waiting for you</span>
+              </div>
+              <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+                <div className="overflow-hidden rounded-xl border border-line bg-paper"><EvidenceGallery requestId={sel.request_id} compact /></div>
+                <div>
+                  <dl className="divide-y divide-line font-body text-[14px]">
+                    {[["Look for reference", paymentReference(sel.request_id)], ["Expected", `${money(sel.amount)} · or ${formatMoney(sel.amount, "MUR", rates)}`], ["Traveler gets", money(travelerGets(sel))], ["Handling + EBAN fee", money(Number(sel.service_fee ?? 0) + Number(sel.handling_fee ?? 0))]].map(([k, v]) => (
+                      <div key={k} className="flex justify-between gap-3 py-2.5"><dt className="text-slate">{k}</dt><dd className="text-right font-bold text-ink">{v}</dd></div>
+                    ))}
+                  </dl>
+                  <p className="mt-3 rounded-xl bg-[#F5EFE3] p-3 font-body text-[13px] text-ink">Open your bank app and check <b>{money(sel.amount)}</b> arrived with reference <b>{paymentReference(sel.request_id)}</b>.</p>
+                </div>
+              </div>
+              {rejecting === sel.id ? (
+                <form className="mt-4 space-y-2" onSubmit={(e) => { e.preventDefault(); act(sel, "admin_reject_payment", "Payment not accepted. The sender has been told."); }}>
+                  <label htmlFor="rej" className={adminLabel}>Why? The sender sees this</label>
+                  <input id="rej" value={reason} onChange={(e) => setReason(e.target.value)} className="h-11 w-full rounded-xl border border-line px-3 font-body text-[14px]" placeholder="e.g. No money arrived with this reference" />
+                  <div className="flex gap-2">
+                    <button type="submit" disabled={busy === sel.id || reason.trim().length < 3} className="min-h-11 flex-1 rounded-xl bg-[#A33327] font-body text-[14px] font-bold text-white disabled:opacity-50">Send reason</button>
+                    <button type="button" onClick={() => setRejecting(null)} className="min-h-11 rounded-xl border border-ink px-4 font-body text-[14px] font-bold">Back</button>
+                  </div>
+                </form>
+              ) : (
+                <div className="mt-4 grid gap-2 sm:grid-cols-[1.4fr_1fr]">
+                  <button type="button" disabled={busy === sel.id} onClick={() => act(sel, "admin_confirm_payment", "Payment confirmed. The sender and agent are told.")} className="min-h-12 rounded-xl bg-brass font-body text-[15px] font-bold text-ink disabled:opacity-50">Money arrived: confirm payment</button>
+                  <button type="button" onClick={() => setRejecting(sel.id)} className="min-h-12 rounded-xl border-[1.5px] border-[#A33327] font-body text-[15px] font-bold text-[#A33327]">Not accepted</button>
+                </div>
+              )}
+              <p className="mt-2 font-body text-[12px] text-slate">Confirming tells the sender, and asks the Accra agent to set a drop-off time.</p>
+            </section>
+          )}
+        </div>
+      )}
 
-          <h2 className="font-display text-lg font-semibold mb-1">Matched, not paid yet ({waiting.length})</h2>
+      {refunds.length > 0 && (
+        <section className="mt-10">
+          <h2 className="font-body text-[17px] font-bold text-ink">Refund needed ({refunds.length})</h2>
+          <p className="mb-3 font-body text-[13px] text-slate">Send the money back to the sender, then mark it refunded.</p>
+          <div className="grid gap-3">{refunds.map((r) => <div key={r.id}>{Card({ r, refund: true })}</div>)}</div>
+        </section>
+      )}
+
+      <section className="mt-10">
+          <h2 className="font-body text-[17px] font-bold text-ink mb-1">Matched, not paid yet ({waiting.length})</h2>
           <p className="font-body text-xs text-muted-foreground mb-3">
             Chat stays locked until payment. Matches still unpaid after 48 hours are released automatically. Many stalled
             matches with the same people can mean a deal moved off EBAN.
@@ -239,16 +282,15 @@ const AdminPayments = () => {
             })}
           </div>
 
-          <h2 className="font-display text-lg font-semibold mb-3">Held for travelers ({held.length})</h2>
+          <h2 className="font-body text-[17px] font-bold text-ink mb-3">Held for travelers ({held.length})</h2>
           <p className="font-body text-xs text-muted-foreground mb-3">Money you are holding. After the sender confirms delivery, pay the traveler in the Payout Console.</p>
           <div className="grid gap-3">
             {held.map((r) => (
               <div key={r.id}>{Card({ r })}</div>
             ))}
           </div>
-        </div>
-      </div>
-    </div>
+      </section>
+    </AdminPage>
   );
 };
 

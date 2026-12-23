@@ -135,7 +135,7 @@ const AdminVerifications = () => {
   const shown = filter === "all" ? items : items.filter((i) => i.status === filter);
 
   return (
-    <div className={`min-h-screen bg-background ${ADMIN_SIDEBAR_OFFSET_CLASS}`}>
+    <div className={`min-h-screen bg-paper ${ADMIN_SIDEBAR_OFFSET_CLASS}`}>
       <AdminNav />
       <div className="container mx-auto py-10 max-w-3xl">
         <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-2">ID verifications</h1>

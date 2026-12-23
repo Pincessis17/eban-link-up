@@ -13,7 +13,7 @@ export const rememberNext = (path: string | null | undefined) => {
 
 /** The remembered page if it suits this role (and is under a day old), else the role's home. */
 export const takeNext = (role: string | null | undefined): string => {
-  const home = role === "Admin" ? "/admin/bookings" : role === "Traveller" ? "/traveler" : "/sender/requests";
+  const home = role === "Admin" ? "/admin" : role === "Traveller" ? "/traveler" : "/sender/requests";
   let saved: { path?: string; at?: number } | null = null;
   try {
     saved = JSON.parse(localStorage.getItem(KEY) || "null");

@@ -1,187 +1,133 @@
-import { useEffect, useState } from "react";
+// AD2 · Parcels: every request, from booking to pick-up.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Package, RefreshCw, ArrowRight, User, Mail, Phone, Calendar, Weight, DollarSign } from "lucide-react";
-import { AdminNav, ADMIN_SIDEBAR_OFFSET_CLASS } from "@/components/AdminNav";
-import { AdminDeleteButton } from "@/components/AdminDeleteButton";
 import { useLiveRefresh } from "@/lib/liveRefresh";
+import { AdminDeleteButton } from "@/components/AdminDeleteButton";
+import { AdminPage, adminCard, adminLabel } from "@/components/AdminPage";
 
-interface DeliveryRequest {
-  id: string;
-  origin_country: string;
-  origin_city: string;
-  destination_country: string;
-  destination_city: string;
-  item_type: string;
-  item_description: string;
-  weight_kg: number;
-  item_value: number;
-  urgency_level: string;
-  preferred_date: string | null;
-  status: string;
-  created_at: string;
-  profiles: { full_name: string | null; email: string | null; phone: string | null } | null;
-}
-
-const statusColors: Record<string, string> = {
-  submitted: "bg-gold/15 text-gold-dark border-gold/30",
-  matched: "bg-blue-500/15 text-blue-700 border-blue-500/30",
-  accepted_by_traveller: "bg-blue-500/15 text-blue-700 border-blue-500/30",
-  paid: "bg-purple-500/15 text-purple-700 border-purple-500/30",
-  dropped_off: "bg-amber-500/15 text-amber-700 border-amber-500/30",
-  handed_to_traveller: "bg-indigo-500/15 text-indigo-700 border-indigo-500/30",
-  in_transit: "bg-purple-500/15 text-purple-700 border-purple-500/30",
-  delivered: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
-  completed: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
+type Row = {
+  id: string; created_at: string; item_type: string | null; weight_kg: number; status: string; check_status: string | null;
+  sender_name: string | null; dropoff_name: string | null; collector_name: string | null; traveler_name: string | null;
+  departure_date: string | null; dropoff_at: string | null; pickup_at: string | null; collect_at: string | null; seal_number: string | null;
+  matched_at: string | null; origin_city: string; destination_city: string; code_locked: boolean;
 };
 
+const short = (n?: string | null) => {
+  const w = (n ?? "").trim().split(/\s+/).filter(Boolean);
+  return w.length > 1 ? `${w[0]} ${w[w.length - 1][0]}.` : w[0] ?? "—";
+};
+const ref = (id: string) => `EBN-${id.replace(/-/g, "").slice(0, 4).toUpperCase()}`;
+const day = (d?: string | null) => (d ? new Date(d.length === 10 ? d + "T12:00:00Z" : d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "") : "");
+const dayTime = (iso: string, tz: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz }).replace(",", "");
+
+type Stage = { label: string; tone: string; next: string; group: "time" | "unpaid" | "flight" | "mru" | "done" | "other" };
+function stageOf(r: Row): Stage {
+  const c = r.check_status;
+  if (r.status === "cancelled") return { label: c === "refused" ? "Refused" : "Cancelled", tone: "bg-paper-2 text-slate", next: "Refund if paid", group: "other" };
+  if (r.status === "disputed" || c === "seal_problem") return { label: "Dispute", tone: "bg-[#FBE9E6] text-[#A33327]", next: "Decide in Disputes", group: "other" };
+  if (r.status === "submitted") return { label: "Waiting for traveler", tone: "bg-[#F5EFE3] text-ink", next: "Matching", group: "other" };
+  if (r.status === "matched") return { label: "Traveler deciding", tone: "bg-[#F5EFE3] text-ink", next: "Traveler accepts", group: "other" };
+  if (r.status === "accepted_by_traveller") return { label: "Accepted, not paid", tone: "bg-[#F5E3B5] text-[#7A5A10]", next: "Sender pays EBAN", group: "unpaid" };
+  if (c === "awaiting_dropoff") return { label: "Paid", tone: "bg-[#E5F0E8] text-forest", next: r.dropoff_at ? `Drop-off ${dayTime(r.dropoff_at, "Africa/Accra")}` : "Drop-off not set", group: r.dropoff_at ? "other" : "time" };
+  if (c === "checked") return { label: "Sealed", tone: "bg-[#F5EFE3] text-ink", next: r.collect_at ? `Hand to traveler ${dayTime(r.collect_at, "Africa/Accra")}` : "Collection time not set", group: r.collect_at ? "other" : "time" };
+  if (c === "with_traveler") return { label: "In flight", tone: "bg-ink text-paper", next: r.pickup_at ? `Pick-up ${dayTime(r.pickup_at, "Indian/Mauritius")}` : "Pick-up not set", group: "flight" };
+  if (c === "at_arrivals") return { label: "At EBAN Mauritius", tone: "bg-brass text-ink", next: r.code_locked ? "Code locked" : r.pickup_at ? `Pick-up ${dayTime(r.pickup_at, "Indian/Mauritius")}` : "Pick-up not set", group: "mru" };
+  if (c === "collected" || ["delivered", "completed"].includes(r.status)) return { label: "Collected", tone: "bg-[#E5F0E8] text-forest", next: r.status === "completed" ? "Done" : "Ask sender to confirm", group: "done" };
+  return { label: r.status.replace(/_/g, " "), tone: "bg-paper-2 text-ink", next: "", group: "other" };
+}
+
+const TABS: { key: string; label: string; test: (s: Stage, r: Row) => boolean }[] = [
+  { key: "all", label: "All", test: () => true },
+  { key: "time", label: "Needs a time", test: (s) => s.group === "time" || (s.group === "mru" && s.next === "Pick-up not set") },
+  { key: "unpaid", label: "Unpaid", test: (s) => s.group === "unpaid" },
+  { key: "flight", label: "In flight", test: (s) => s.group === "flight" },
+  { key: "mru", label: "At EBAN Mauritius", test: (s) => s.group === "mru" },
+  { key: "done", label: "Collected", test: (s) => s.group === "done" },
+];
+
 const AdminBookings = () => {
-  const [requests, setRequests] = useState<DeliveryRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchRequests = async () => {
-    setError(null);
-    const { data, error: fetchError } = await supabase
-      .from("delivery_requests")
-      .select("*, profiles:sender_id(full_name, email, phone)")
-      .order("created_at", { ascending: false });
-
-    if (fetchError) {
-      setError(fetchError.message);
-      setLoading(false);
-      return;
-    }
-
-    setRequests((data as unknown as DeliveryRequest[]) || []);
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchRequests();
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [tab, setTab] = useState("all");
+  const [q, setQ] = useState("");
+  const load = useCallback(async () => {
+    const { data } = await (supabase as any).rpc("admin_parcels");
+    setRows((data ?? []) as Row[]);
   }, []);
-  useLiveRefresh(fetchRequests);
+  useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
+
+  const withStage = useMemo(() => (rows ?? []).map((r) => ({ r, s: stageOf(r) })), [rows]);
+  const query = q.trim().toLowerCase();
+  const shown = withStage.filter(({ r, s }) => TABS.find((t) => t.key === tab)!.test(s, r))
+    .filter(({ r }) => !query || [ref(r.id), r.sender_name, r.traveler_name, r.collector_name, r.dropoff_name, r.seal_number, r.item_type].some((x) => (x ?? "").toLowerCase().includes(query)));
 
   const deleteRequest = async (id: string): Promise<string | null> => {
-    const { data, error: deleteError } = await supabase.from("delivery_requests").delete().eq("id", id).select("id");
-    if (deleteError) return deleteError.message;
+    const { data, error } = await supabase.from("delivery_requests").delete().eq("id", id).select("id");
+    if (error) return error.message;
     if (!data || data.length === 0) return "Nothing was deleted. You may not have permission.";
-    setRequests((prev) => prev.filter((r) => r.id !== id));
+    load();
     return null;
   };
 
   return (
-    <div className={`min-h-screen bg-background ${ADMIN_SIDEBAR_OFFSET_CLASS}`}>
-      <AdminNav />
-
-      <div className="container mx-auto px-6 py-10 max-w-6xl">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-gold flex items-center justify-center">
-              <Package className="w-6 h-6 text-accent-foreground" />
-            </div>
-            <div>
-              <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink">Delivery Requests Console</h1>
-              <p className="font-body text-sm text-slate mt-2">
-                Total Requests Logged: <strong>{requests.length}</strong>
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={fetchRequests}
-            className="flex items-center gap-2 border border-border bg-card hover:bg-secondary text-foreground px-4 py-2.5 rounded-xl font-body text-xs font-semibold uppercase tracking-wider transition-all"
-          >
-            <RefreshCw className="w-4 h-4 text-gold-dark" /> Refresh Live Stream
-          </button>
+    <AdminPage title="Parcels" sub="Every request, from booking to pick-up."
+      action={<Link to="/admin/match" className="inline-flex min-h-11 items-center rounded-xl bg-brass px-4 font-body text-[14px] font-bold text-ink">Match a request to a trip</Link>}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter parcels">
+          {TABS.map((t) => {
+            const n = withStage.filter(({ r, s }) => t.test(s, r)).length;
+            return (
+              <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => setTab(t.key)}
+                className={`min-h-10 rounded-full px-3.5 font-body text-[13px] font-bold ${tab === t.key ? "bg-ink text-paper" : "bg-[#F5EFE3] text-ink"}`}>
+                {t.label}{t.key !== "done" ? ` · ${n}` : ""}
+              </button>
+            );
+          })}
         </div>
+        <label className="relative w-full sm:w-72">
+          <span className="sr-only">Search parcels</span>
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" aria-hidden />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code, name, seal" className="h-11 w-full rounded-xl border border-line bg-white pl-10 pr-3 font-body text-[14px] text-ink outline-none focus:border-ink" />
+        </label>
+      </div>
 
-        {error && (
-          <div className="bg-destructive/15 border border-destructive/30 text-destructive rounded-2xl p-6 text-center font-body text-sm mb-6">
-            {error}
-          </div>
-        )}
-
-        {loading && !error && (
-          <div className="text-center py-20 font-body text-muted-foreground">
-            <div className="w-6 h-6 border-2 border-gold border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-            Loading request dispatch records...
-          </div>
-        )}
-
-        {!loading && !error && requests.length === 0 && (
-          <div className="text-center py-20 bg-card rounded-2xl border border-border/80 p-10 max-w-lg mx-auto">
-            <Package className="w-12 h-12 text-gold-dark/60 mx-auto mb-4" />
-            <h3 className="font-display text-2xl font-semibold text-foreground mb-2">No delivery requests found</h3>
-            <p className="font-body text-sm text-muted-foreground">New package submissions will stream here in real-time.</p>
-          </div>
-        )}
-
-        {!loading && !error && requests.length > 0 && (
-          <div className="grid gap-5">
-            {requests.map((req) => (
-              <div
-                key={req.id}
-                className="bg-card rounded-2xl border border-border/80 p-6 hover:border-gold/50 transition-all duration-300"
-              >
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                  <div className="space-y-3 flex-1">
-                    <div className="flex items-center justify-between flex-wrap gap-3">
-                      <div className="flex items-center gap-2">
-                        <User className="w-4 h-4 text-gold-dark" />
-                        <h3 className="font-display text-xl font-bold text-foreground">{req.profiles?.full_name ?? "Anonymous Sender"}</h3>
-                      </div>
-                      <span className={`px-3.5 py-1 rounded-full text-xs font-body font-semibold uppercase tracking-wider border ${statusColors[req.status] || statusColors.submitted}`}>
-                        {req.status.replace(/_/g, " ")}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-4 text-xs font-body text-muted-foreground">
-                      <span className="flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> {req.profiles?.email ?? "N/A"}</span>
-                      {req.profiles?.phone && <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5" /> {req.profiles?.phone}</span>}
-                    </div>
-
-                    <div className="bg-secondary/40 rounded-xl p-4 border border-border/60 grid sm:grid-cols-3 gap-3 font-body text-xs">
-                      <div>
-                        <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Route</span>
-                        <span className="font-semibold text-foreground">{req.origin_city} &rarr; {req.destination_city}</span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Cargo</span>
-                        <span className="font-semibold text-foreground">{req.item_type} ({req.weight_kg} kg)</span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Declared Value</span>
-                        <span className="font-semibold text-foreground">${req.item_value} USD</span>
-                      </div>
-                    </div>
-
-                    {req.item_description && (
-                      <p className="font-body text-xs text-muted-foreground bg-card p-3 rounded-lg border border-border/50">
-                        {req.item_description}
-                      </p>
+      <div className={`${adminCard} mt-4 overflow-x-auto`}>
+        {rows === null ? <p className="p-5 font-body text-slate">Loading…</p> : shown.length === 0 ? <p className="p-5 font-body text-slate">No parcels here.</p> : (
+          <table className="w-full min-w-[860px] text-left">
+            <thead>
+              <tr className="border-b border-line">
+                {["Ref", "Parcel", "From → collected by", "Traveler", "Stage", "Next", ""].map((h) => <th key={h} scope="col" className={`${adminLabel} px-4 py-3`}>{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map(({ r, s }) => (
+                <tr key={r.id} className={`border-b border-line last:border-0 ${s.group === "time" || s.next === "Code locked" ? "bg-[#FFF8E8]" : ""}`}>
+                  <td className="px-4 py-3 font-body text-[13px] font-bold text-ink">{ref(r.id)}</td>
+                  <td className="px-4 py-3 font-body text-[14px] text-ink">{r.item_type ?? "Parcel"} · {r.weight_kg} kg<span className="block text-[12px] text-slate">{r.origin_city} → {r.destination_city}</span></td>
+                  <td className="px-4 py-3 font-body text-[14px] text-ink">
+                    {r.dropoff_name ? `${short(r.sender_name)} (${short(r.dropoff_name)} drops)` : short(r.sender_name)} → {r.collector_name ? short(r.collector_name) : "self"}
+                  </td>
+                  <td className="px-4 py-3 font-body text-[14px] text-ink">{r.traveler_name ? `${short(r.traveler_name)}${r.departure_date ? ` · ${day(r.departure_date)}` : ""}` : <span className="text-slate">No traveler yet</span>}</td>
+                  <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-1 font-body text-[12px] font-bold ${s.tone}`}>{s.label}</span></td>
+                  <td className={`px-4 py-3 font-body text-[13px] ${s.next.includes("not set") || s.next === "Code locked" ? "font-bold text-[#7A5A10]" : "text-slate"}`}>{s.next}</td>
+                  <td className="px-4 py-3 text-right">
+                    {r.status === "cancelled" ? (
+                      <AdminDeleteButton label="Delete" title="Delete this parcel?" description={`${ref(r.id)} from ${r.sender_name ?? "this sender"} will be permanently removed, with its matches, payments, payouts, ratings and disputes. This can't be undone.`} onConfirm={() => deleteRequest(r.id)} />
+                    ) : (
+                      <Link to={r.check_status ? `/agent/parcels/${r.id}` : "/admin/match"} className="inline-flex min-h-11 items-center font-body text-[14px] font-bold text-brass-deep">Open</Link>
                     )}
-                  </div>
-
-                  <div className="text-right text-xs font-body text-muted-foreground border-t lg:border-t-0 pt-3 lg:pt-0 border-border">
-                    <p className="font-mono text-[11px] font-bold text-foreground mb-1">REQ #{req.id.slice(0, 8)}</p>
-                    <p>{new Date(req.created_at).toLocaleString()}</p>
-                    <div className="flex justify-end mt-3">
-                      <AdminDeleteButton
-                        label="Delete"
-                        title="Delete this delivery request?"
-                        description={`REQ #${req.id.slice(0, 8)} from ${req.profiles?.full_name ?? "this sender"} (${req.origin_city} → ${req.destination_city}) will be permanently removed, along with its matches, payments, payouts, ratings and disputes. This can't be undone.`}
-                        onConfirm={() => deleteRequest(req.id)}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
-    </div>
+      <p className="mt-3 font-body text-[12px] text-slate">EBAN-checked parcels. "Collected by" shows who picks it up in Mauritius when it isn't the sender.</p>
+    </AdminPage>
   );
 };
 
 export default AdminBookings;
-

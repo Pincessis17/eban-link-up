@@ -27,7 +27,7 @@ export const AdminViewSwitcher = () => {
         <Eye className="w-3 h-3" /> Admin preview
       </span>
       <div className="flex items-center gap-1.5">
-        {item("admin", "/admin/bookings", "Admin", ShieldCheck)}
+        {item("admin", "/admin", "Admin", ShieldCheck)}
         {item("sender", "/sender/requests", "Sender view", Package)}
         {item("traveler", "/traveler", "Traveler view", Plane)}
       </div>

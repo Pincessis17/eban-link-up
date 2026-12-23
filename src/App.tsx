@@ -11,6 +11,7 @@ const AdminDisputes = lazy(() => import("./pages/admin/AdminDisputes"));
 const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
 const AdminSecurity = lazy(() => import("./pages/admin/AdminSecurity"));
 const AdminTeam = lazy(() => import("./pages/admin/AdminTeam"));
+const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
 const AdminIdentity = lazy(() => import("./pages/admin/AdminIdentity"));
 const VerifyIdentity = lazy(() => import("./pages/VerifyIdentity"));
 const PriceCalculator = lazy(() => import("./pages/PriceCalculator"));
@@ -116,6 +117,7 @@ const App = () => (
             <Route path="/verify-id" element={<ProtectedRoute><VerifyId /></ProtectedRoute>} />
             <Route path="/verify-identity" element={<ProtectedRoute><VerifyIdentity /></ProtectedRoute>} />
             <Route path="/admin/disputes" element={<ProtectedRoute requireRole="Admin"><AdminDisputes /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute requireRole="Admin"><AdminOverview /></ProtectedRoute>} />
             <Route path="/admin/team" element={<ProtectedRoute requireRole="Admin"><AdminTeam /></ProtectedRoute>} />
             <Route path="/admin/audit" element={<ProtectedRoute requireRole="Admin"><AdminAudit /></ProtectedRoute>} />
             <Route path="/admin/security" element={<ProtectedRoute requireRole="Admin" skipAdminGate><AdminSecurity /></ProtectedRoute>} />
