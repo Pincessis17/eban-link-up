@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { resendConfirmation } from "@/lib/authEmails";
 import { GoogleButton, IconField, Kente, OrLine, PasswordField } from "@/components/AuthParts";
+import { AuthDesktopHead, AuthShell } from "@/components/AuthDesktop";
 
 const Login = () => {
   const { signIn, user, profile } = useAuth();
@@ -39,9 +40,9 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFDF8]">
-      <div className="mx-auto max-w-md">
-        <div className="relative h-[230px] overflow-hidden" style={{ background: "linear-gradient(180deg,#FBF7EF 0%,#FDEAC5 100%)" }}>
+    <AuthShell>
+      <div className="lg:flex lg:flex-col lg:justify-center lg:px-10 lg:py-6">
+        <div className="relative h-[230px] overflow-hidden lg:hidden" style={{ background: "linear-gradient(180deg,#FBF7EF 0%,#FDEAC5 100%)" }}>
           <Kente />
           <img src={heroArt} alt="" className="absolute -bottom-[34px] -right-6 h-[188px] w-[160px] object-cover" style={{ WebkitMaskImage: "linear-gradient(90deg,transparent 0,#000 30%)", maskImage: "linear-gradient(90deg,transparent 0,#000 30%)" }} />
           <div className="relative px-[22px] pt-[22px]">
@@ -50,7 +51,8 @@ const Login = () => {
             <p className="max-w-[200px] font-body text-[14px] text-slate">Sign in to manage your parcels and trips.</p>
           </div>
         </div>
-        <form onSubmit={submit} className="relative -mt-5 min-h-[600px] rounded-t-[32px] bg-[#FFFDF8] px-[22px] pb-8 pt-[26px] shadow-[0_-8px_24px_-18px_rgba(12,17,25,.4)]">
+        <AuthDesktopHead title="Welcome back." sub="Sign in to manage your parcels and trips." />
+        <form onSubmit={submit} className="relative -mt-5 min-h-[600px] rounded-t-[32px] bg-[#FFFDF8] px-[22px] pb-8 pt-[26px] shadow-[0_-8px_24px_-18px_rgba(12,17,25,.4)] lg:mt-6 lg:min-h-0 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none">
           {justConfirmed && !error && <p className="mb-4 rounded-xl bg-forest/10 px-3 py-2 font-body text-[14px] text-forest">Email confirmed. Welcome to EBAN.</p>}
           <GoogleButton label="Continue with Google" onError={setError} />
           <OrLine />
@@ -73,7 +75,7 @@ const Login = () => {
           <p className="mt-5 text-center font-body text-[14px] text-ink">No account? <Link to="/signup" className="inline-flex min-h-11 items-center font-bold underline">Create one</Link></p>
         </form>
       </div>
-    </div>
+    </AuthShell>
   );
 };
 

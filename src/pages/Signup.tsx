@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { friendlyAuthError } from "@/lib/authEmails";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 import { CodeBoxes, GoogleButton, IconField, Kente, OrLine, PasswordField } from "@/components/AuthParts";
+import { AuthDesktopHead, AuthShell } from "@/components/AuthDesktop";
 
 const RESEND_SECONDS = 60;
 const strongEnough = (p: string) => p.length >= 8 && /[A-Za-z]/.test(p) && /\d/.test(p);
@@ -84,15 +85,15 @@ const Signup = () => {
   // 2 · Check your email
   if (codeFor) {
     return (
-      <div className="min-h-screen bg-[#FBF7EF]">
-        <div className="mx-auto max-w-md">
-          <Kente />
-          <div className="flex items-center justify-between px-5 py-3">
+      <AuthShell bg="bg-[#FBF7EF]">
+        <div className="lg:flex lg:flex-col lg:justify-center lg:px-10 lg:py-6">
+          <div className="lg:hidden"><Kente /></div>
+          <div className="flex items-center justify-between px-5 py-3 lg:px-0">
             <button type="button" onClick={() => { setCodeFor(null); setError(null); }} aria-label="Back" className="-ml-2 flex h-11 w-11 items-center justify-center text-ink"><ArrowLeft className="h-6 w-6" /></button>
             <span className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</span>
             <span className="w-11" />
           </div>
-          <form onSubmit={confirm} className="px-5 pb-10 text-center">
+          <form onSubmit={confirm} className="px-5 pb-10 text-center lg:px-0">
             <span className="mx-auto mt-4 flex h-[76px] w-[76px] items-center justify-center rounded-full bg-brass text-ink"><Mail className="h-8 w-8" aria-hidden /></span>
             <h1 className="mt-5 font-display text-[32px] leading-tight text-ink">Check your email.</h1>
             <p className="mt-1 font-body text-[15px] text-slate">We sent a 6-digit code to<br /><b className="text-ink">{codeFor}</b></p>
@@ -110,17 +111,20 @@ const Signup = () => {
             <button type="button" onClick={() => { setCodeFor(null); setError(null); setNote(null); }} className="mt-1 min-h-11 font-body text-[14px] font-bold text-brass-deep underline">Use a different email</button>
           </form>
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
   // 1 · Create your account
   return (
-    <div className="min-h-screen bg-[#FFFDF8]">
-      <div className="relative mx-auto max-w-md">
-        <img src={signupHead} alt="EBAN. Create your account. Join EBAN to send items or travel and earn." className="block aspect-[390/202] w-full object-cover" />
-        <Link to="/?view=site" aria-label="Close" className="absolute right-3 top-3.5 flex h-11 w-11 items-center justify-center rounded-full bg-white/70 text-ink"><X className="h-4 w-4" /></Link>
-        <form onSubmit={create} className="relative -mt-[26px] min-h-[600px] rounded-t-[32px] bg-[#FFFDF8] px-[22px] pb-8 pt-[26px] shadow-[0_-8px_24px_-18px_rgba(12,17,25,.4)]">
+    <AuthShell>
+      <div className="relative lg:px-10 lg:py-6">
+        <div className="relative lg:hidden">
+          <img src={signupHead} alt="EBAN. Create your account. Join EBAN to send items or travel and earn." className="block aspect-[390/202] w-full object-cover" />
+          <Link to="/?view=site" aria-label="Close" className="absolute right-3 top-3.5 flex h-11 w-11 items-center justify-center rounded-full bg-white/70 text-ink"><X className="h-4 w-4" /></Link>
+        </div>
+        <AuthDesktopHead title="Create an account" sub="Send parcels with someone already flying, or carry them and earn. It takes a minute." />
+        <form onSubmit={create} className="relative -mt-[26px] min-h-[600px] rounded-t-[32px] bg-[#FFFDF8] px-[22px] pb-8 pt-[26px] shadow-[0_-8px_24px_-18px_rgba(12,17,25,.4)] lg:mt-6 lg:min-h-0 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none">
           <GoogleButton label={role === "Traveller" ? "Sign up with Google" : "Sign up with Google"} onError={setError} />
           <OrLine />
           <div className="space-y-3">
@@ -143,7 +147,7 @@ const Signup = () => {
           <p className="mt-4 text-center font-body text-[14px] text-ink">Already have an account? <Link to="/login" className="inline-flex min-h-11 items-center font-bold underline">Log in</Link></p>
         </form>
       </div>
-    </div>
+    </AuthShell>
   );
 };
 
