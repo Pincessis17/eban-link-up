@@ -124,15 +124,15 @@ const Hero = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => (
     <div className="relative overflow-hidden" style={{ background: "linear-gradient(180deg,#FBF7EF 0%,#FDEAC5 45%,#F6D9A6 100%)" }}>
       <div aria-hidden className="h-1.5" style={KENTE} />
       <Header />
-      <div className="relative mx-auto max-w-6xl lg:grid lg:grid-cols-[1fr_1fr] lg:items-end lg:gap-10">
-        <div className="relative z-10 px-5 pt-7 lg:pb-40 lg:pt-16">
+      <div className="relative mx-auto max-w-6xl lg:grid lg:grid-cols-[1.3fr_1fr] lg:items-end lg:gap-8">
+        <div className="relative z-10 px-5 pt-7 lg:pb-24 lg:pt-6 [@media(min-width:1024px)_and_(max-height:820px)]:pt-2 [@media(min-width:1024px)_and_(max-height:820px)]:pb-16">
           <p className={eyebrow}>Accra ⇄ Mauritius</p>
-          <h1 className="mt-2.5 font-display text-[42px] leading-[1.05] text-ink md:text-[60px] lg:text-[68px]">Send it with someone already flying.</h1>
-          <p className="mt-3 max-w-[300px] font-body text-[15px] text-slate md:max-w-[440px] md:text-[18px]">EBAN checks it, seals it, and holds your money till it lands.</p>
-          <div className="mt-8 hidden max-w-[520px] lg:block"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
+          <h1 className="mt-2.5 font-display text-[42px] leading-[1.05] text-ink md:text-[60px] lg:text-[58px] xl:text-[62px] [@media(min-width:1024px)_and_(max-height:820px)]:text-[48px] [@media(min-width:1024px)_and_(max-height:820px)]:mt-1.5">Send it with someone already flying.</h1>
+          <p className="mt-3 max-w-[300px] font-body text-[15px] text-slate md:max-w-[440px] md:text-[18px] lg:max-w-[560px]">EBAN checks it, seals it, and holds your money till it lands.</p>
+          <div className="mt-6 hidden max-w-[520px] lg:block [@media(min-width:1024px)_and_(max-height:820px)]:mt-4"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
         </div>
-        <div className="relative h-[490px] md:h-[560px] lg:mt-6 lg:h-[640px] lg:self-start">
-          <img src={heroArt} alt="A plane climbing above a stack of sealed parcels" className="hero-art absolute bottom-[30px] left-1/2 h-[457px] w-[390px] max-w-none -translate-x-1/2 object-cover md:h-[540px] md:w-[460px] lg:h-[610px] lg:w-[520px]" />
+        <div className="relative h-[490px] md:h-[560px] lg:mt-0 lg:h-[600px] lg:self-start">
+          <img src={heroArt} alt="A plane climbing above a stack of sealed parcels" className="hero-art absolute bottom-[30px] left-1/2 h-[457px] w-[390px] max-w-none -translate-x-1/2 object-cover md:h-[540px] md:w-[460px] lg:h-[570px] lg:w-[486px]" />
           <style>{`.hero-art{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%);mask-image:linear-gradient(180deg,transparent 0,#000 16%)}
 @media (min-width:430px){.hero-art{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(180deg,transparent 0,#000 16%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);mask-composite:intersect}}
 @media (min-width:1024px){.hero-art{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%,#000 84%,transparent 100%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 16%,#000 84%,transparent 100%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%)}}`}</style>
