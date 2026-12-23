@@ -9,7 +9,7 @@ import studentsPhoto from "@/assets/hero-students.jpg";
 import { KENTE_STYLE } from "@/components/AuthParts";
 
 const SLIDES = [
-  { img: safePhoto, pos: "60% 20%", text: "Every parcel is opened, checked and sealed by EBAN before it flies.", sub: "Checked and sealed" },
+  { img: safePhoto, pos: "60% 20%", text: "Connecting people across borders, one parcel at a time.", sub: "Accra ⇄ Mauritius" },
   { img: heroArt, pos: "50% 40%", text: "Send it with someone already flying, from Accra to Mauritius.", sub: "Fixed prices, all in" },
   { img: studentsPhoto, pos: "50% 30%", text: "Travelers with spare kilos earn on a flight they're already taking.", sub: "Paid to your bank" },
 ] as const;
