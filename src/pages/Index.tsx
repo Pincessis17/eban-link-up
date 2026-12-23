@@ -182,26 +182,44 @@ const STEPS = {
   ],
 } as const;
 
+const StepList = ({ k, fromPrice }: { k: keyof typeof STEPS; fromPrice: number }) => (
+  <ol>
+    {STEPS[k].map(([t, s], i) => (
+      <li key={t} className="flex gap-3.5 border-b border-line py-3.5 last:border-0">
+        <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-ink font-body text-[14px] font-extrabold text-brass">{i + 1}</span>
+        <span><b className="block font-body text-[16px] text-ink">{t}</b><span className="font-body text-[15px] text-slate">{i === 0 && k === "Sending" ? `Pick a flight. Fixed price, from $${Math.round(fromPrice)} all in.` : s}</span></span>
+      </li>
+    ))}
+  </ol>
+);
+
 const HowItWorks = ({ fromPrice }: { fromPrice: number }) => {
   const [tab, setTab] = useState<keyof typeof STEPS>("Sending");
   return (
-    <section id="how" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-10"><div className="max-w-3xl">
-      <p className={eyebrow}>How it works</p>
-      <div className="mb-1.5 mt-3 flex rounded-full bg-[#F5EFE3] p-1" role="tablist" aria-label="How it works">
-        {(Object.keys(STEPS) as (keyof typeof STEPS)[]).map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`min-h-11 flex-1 rounded-full font-body text-[14px] font-extrabold ${tab === k ? "bg-ink text-paper" : "text-ink"}`}>{k}</button>
-        ))}
+    <section id="how" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-10 lg:py-16">
+      <div className="max-w-3xl lg:hidden">
+        <p className={eyebrow}>How it works</p>
+        <div className="mb-1.5 mt-3 flex rounded-full bg-[#F5EFE3] p-1" role="tablist" aria-label="How it works">
+          {(Object.keys(STEPS) as (keyof typeof STEPS)[]).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={`min-h-11 flex-1 rounded-full font-body text-[14px] font-extrabold ${tab === k ? "bg-ink text-paper" : "text-ink"}`}>{k}</button>
+          ))}
+        </div>
+        <StepList k={tab} fromPrice={fromPrice} />
       </div>
-      <ol>
-        {STEPS[tab].map(([t, s], i) => (
-          <li key={t} className="flex gap-3.5 border-b border-line py-3.5 last:border-0">
-            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-ink font-body text-[14px] font-extrabold text-brass">{i + 1}</span>
-            <span><b className="block font-body text-[16px] text-ink">{t}</b><span className="font-body text-[15px] text-slate">{i === 0 && tab === "Sending" ? `Pick a flight. Fixed price, from $${Math.round(fromPrice)} all in.` : s}</span></span>
-          </li>
-        ))}
-      </ol>
-    </div></section>
+      <div className="hidden lg:block">
+        <p className={eyebrow}>How it works</p>
+        <h2 className="mb-6 mt-2 font-display text-[40px] leading-[1.1] text-ink">Four steps, either way.</h2>
+        <div className="grid grid-cols-2 gap-8">
+          {(Object.keys(STEPS) as (keyof typeof STEPS)[]).map((k) => (
+            <div key={k} className={`${card} p-6`}>
+              <p className="font-body text-[13px] font-extrabold uppercase tracking-[0.14em] text-brass-deep">{k === "Sending" ? "If you're sending" : "If you're flying"}</p>
+              <StepList k={k} fromPrice={fromPrice} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 };
 
@@ -232,11 +250,20 @@ const Prices = () => {
   const r = p.pricing.route;
   const set = (v: number) => setKgText(String(Math.max(0.5, Math.round(v * 2) / 2)));
   return (
-    <section id="prices" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-10"><div className="max-w-3xl">
+    <section id="prices" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-10 lg:py-16"><div className="max-w-3xl lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_480px] lg:items-start lg:gap-14">
+      <div>
       <p className={eyebrow}>Prices</p>
       <h2 className="mb-3 mt-2 font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Checkout our prices.</h2>
       <p className="mb-3.5 font-body text-[15px] text-slate">Type any weight. The price is fixed: no bidding, no hidden fees.</p>
-      <div className={`${card} p-[18px]`}>
+      <ul className="mt-6 hidden space-y-3 lg:block">
+        {["Checked against your photos at drop-off", "Weighed, photographed and sealed with a numbered EBAN seal", "Handed over by EBAN at both airports", "Your money held until it lands", "An EBAN agent to chat, call or WhatsApp"].map((t) => (
+          <li key={t} className="flex items-start gap-3 font-body text-[16px] text-ink">
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-forest text-white"><Check className="h-3 w-3" aria-hidden /></span>{t}
+          </li>
+        ))}
+      </ul>
+      </div>
+      <div className={`${card} p-[18px] lg:p-6`}>
         <div className="flex items-center justify-between">
           <b className="font-body text-[15px] text-ink">Price converter</b>
           <span className="rounded-full bg-[#F5EFE3] px-2.5 py-1 font-body text-[12px] font-bold text-ink">{code3(r.origin_city)} → {code3(r.destination_city)}</span>
@@ -274,33 +301,42 @@ const FAQS = [
 ] as const;
 
 const Faq = () => (
-  <section id="faq" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-10"><div className="max-w-3xl">
-    <p className={eyebrow}>Help</p>
-    <h2 className="mb-3 mt-2 font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Questions, answered.</h2>
-    <p className="font-body text-[15px] text-slate">How sending works, how travelers are checked, and how payments work.</p>
-    <Accordion type="single" collapsible className="mt-4">
-      {FAQS.map(([q, a]) => (
-        <AccordionItem key={q} value={q} className="border-line">
-          <AccordionTrigger className="text-left font-display text-[19px] font-normal text-ink hover:no-underline">{q}</AccordionTrigger>
-          <AccordionContent className="font-body text-[15px] text-slate">{a}</AccordionContent>
-        </AccordionItem>
-      ))}
-    </Accordion>
-    <div className="mt-6 rounded-2xl bg-ink p-5 text-paper">
-      <p className="font-body text-[16px] font-bold">Still stuck? Talk to a person.</p>
-      <p className="font-body text-[14px] text-[#C9CED6]">Our team answers on WhatsApp.</p>
-      <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Contact support on WhatsApp <ArrowRight className="h-4 w-4" aria-hidden /></a>
+  <section id="faq" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-10 lg:py-16"><div className="max-w-3xl lg:grid lg:max-w-none lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-14">
+    <div className="lg:sticky lg:top-8">
+      <p className={eyebrow}>Help</p>
+      <h2 className="mb-3 mt-2 font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Questions, answered.</h2>
+      <p className="font-body text-[15px] text-slate">How sending works, how travelers are checked, and how payments work.</p>
+      <div className="mt-6 hidden lg:block"><StillStuck /></div>
+    </div>
+    <div>
+      <Accordion type="single" collapsible className="mt-4 lg:mt-0">
+        {FAQS.map(([q, a]) => (
+          <AccordionItem key={q} value={q} className="border-line">
+            <AccordionTrigger className="text-left font-display text-[19px] font-normal text-ink hover:no-underline">{q}</AccordionTrigger>
+            <AccordionContent className="font-body text-[15px] text-slate">{a}</AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>
+      <div className="mt-6 lg:hidden"><StillStuck /></div>
     </div>
   </div></section>
+);
+
+const StillStuck = () => (
+  <div className="rounded-2xl bg-ink p-5 text-paper">
+    <p className="font-body text-[16px] font-bold">Still stuck? Talk to a person.</p>
+    <p className="font-body text-[14px] text-[#C9CED6]">Our team answers on WhatsApp.</p>
+    <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Contact support on WhatsApp <ArrowRight className="h-4 w-4" aria-hidden /></a>
+  </div>
 );
 
 const Cta = () => {
   const { user } = useAuth();
   return (
     <section className="bg-brass">
-      <div className="mx-auto max-w-6xl px-5 py-11"><div className="max-w-3xl">
-        <h2 className="font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Someone is already flying your way.</h2>
-        <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+      <div className="mx-auto max-w-6xl px-5 py-11 lg:py-14"><div className="max-w-3xl lg:flex lg:max-w-none lg:items-center lg:justify-between lg:gap-10">
+        <h2 className="font-display text-[30px] leading-[1.1] text-ink md:text-[40px] lg:max-w-xl">Someone is already flying your way.</h2>
+        <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:mt-0 lg:w-[460px] lg:shrink-0">
           <Link to={startLink(!!user, "/sender/new-request")} className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-ink font-body text-[16px] font-extrabold text-paper">Send a parcel <ArrowRight className="h-4 w-4" aria-hidden /></Link>
           <Link to="/signup?as=traveler&next=/traveler/new-trip" className="flex h-[52px] items-center justify-center rounded-xl border-[1.5px] border-ink font-body text-[16px] font-extrabold text-ink">Become a traveler</Link>
         </div>
