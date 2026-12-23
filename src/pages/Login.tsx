@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import heroArt from "@/assets/landing-hero.jpg";
-import { rememberNext, takeNext } from "@/lib/nextPage";
+import { rememberNext, takeNextFor } from "@/lib/nextPage";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { resendConfirmation } from "@/lib/authEmails";
 import { GoogleButton, IconField, Kente, OrLine, PasswordField } from "@/components/AuthParts";
@@ -23,7 +24,7 @@ const Login = () => {
   // Back from Google or an email link: already signed in, so go straight on.
   useEffect(() => {
     if (!justConfirmed || !user || !profile) return;
-    navigate(takeNext(profile.role), { replace: true });
+    takeNextFor(profile.role, user.id).then((to) => navigate(to, { replace: true }));
   }, [justConfirmed, user, profile, navigate]);
 
   const submit = async (e: React.FormEvent) => {
@@ -33,7 +34,8 @@ const Login = () => {
     const { error: err, role } = await signIn(email.trim(), password);
     setLoading(false);
     if (err) return setError(err);
-    navigate(takeNext(role));
+    const { data } = await supabase.auth.getUser();
+    navigate(await takeNextFor(role, data.user?.id));
   };
 
   return (

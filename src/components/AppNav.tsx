@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { LogOut, type LucideIcon } from "lucide-react";
+import { LogOut, ShieldCheck, type LucideIcon } from "lucide-react";
+import { useAgentBase } from "@/hooks/useAgentBase";
 import ebanSymbol from "@/assets/eban-symbol.png";
 import { useAuth } from "@/hooks/useAuth";
 import { AdminViewSwitcher } from "@/components/AdminViewSwitcher";
@@ -48,6 +49,7 @@ export const AppNav = ({ home, sub, items }: { home: string; sub: string; items:
   const { signOut, profile, user } = useAuth();
   const { pathname } = useLocation();
   const active = (i: NavItem) => (i.match ? i.match(pathname) : pathname === i.to);
+  const agent = useAgentBase(profile?.role === "Admin" ? undefined : user?.id);
 
   const link = (i: NavItem) => (
     <Link
@@ -70,6 +72,11 @@ export const AppNav = ({ home, sub, items }: { home: string; sub: string; items:
           <EbanLogo sub={sub} />
           <nav className="hidden lg:flex items-center gap-6" aria-label="Main">{items.map(link)}</nav>
           <div className="flex items-center gap-2 sm:gap-3">
+            {agent?.isAgent && (
+              <Link to="/agent" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink px-3 font-body text-[13px] font-bold text-brass">
+                <ShieldCheck className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Agent jobs</span><span className="sm:hidden">Agent</span>
+              </Link>
+            )}
             <ModeSwitcher />
             <NotificationBell />
             <Link

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useAgentBase } from "@/hooks/useAgentBase";
 import { toast } from "@/hooks/use-toast";
 import { errMsg } from "@/lib/marketplace";
 import { card } from "@/components/MockupUI";
@@ -52,8 +53,9 @@ const TONE: Record<Tone, string> = {
 
 const AgentHome = () => {
   const navigate = useNavigate();
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const isAgent = useIsAgent();
+  const mine = useAgentBase(user?.id);
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [check, setCheck] = useState<ParcelCheck | null>(null);
   const [base, setBase] = useState<Base>(() => {
@@ -62,6 +64,12 @@ const AgentHome = () => {
   const [code, setCode] = useState("");
   const [finding, setFinding] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
+  // First visit: start on the agent's own base.
+  useEffect(() => {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem("eban-agent-base"); } catch { /* private mode */ }
+    if (!saved && mine?.base) setBase(mine.base);
+  }, [mine?.base]);
 
   const load = useCallback(async () => {
     const list = await loadJobs();
@@ -158,6 +166,7 @@ const AgentHome = () => {
       {sheet?.kind === "collect" && <CollectSheet job={sheet.job} open onClose={() => setSheet(null)} onSaved={load} place={pts.departure.place ?? "Kotoka T3 departures"} />}
       {sheet?.kind === "pickup" && <PickupSheet job={sheet.job} open onClose={() => setSheet(null)} onSaved={load} place={pts.collection.place ?? "EBAN pick-up point, Port Louis"} />}
 
+      {profile?.role !== "Admin" && <Link to="/sender/requests" className="mt-10 flex min-h-12 items-center justify-center font-body text-[15px] font-bold underline">Use EBAN as a sender</Link>}
       {profile?.role === "Admin" && <Link to="/admin/team" className="mt-10 flex min-h-12 items-center justify-center rounded-2xl border border-ink font-body text-[15px] font-bold">Team, places and support hours →</Link>}
     </AgentShell>
   );

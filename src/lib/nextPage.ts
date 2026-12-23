@@ -25,3 +25,11 @@ export const takeNext = (role: string | null | undefined): string => {
   if (role === "Sender" && p.startsWith("/sender")) return p;
   return home;
 };
+
+/** Like takeNext, but EBAN agents go straight to their jobs when nothing else was waiting. */
+export const takeNextFor = async (role: string | null | undefined, uid: string | undefined): Promise<string> => {
+  const next = takeNext(role);
+  if (!uid || role === "Admin" || (next !== "/sender/requests" && next !== "/traveler")) return next;
+  const { fetchAgentBase } = await import("@/hooks/useAgentBase");
+  return (await fetchAgentBase(uid)).isAgent ? "/agent" : next;
+};
