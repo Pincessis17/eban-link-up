@@ -44,10 +44,17 @@ const GoogleG = () => (
 );
 
 /** Google sign-in. Needs the Google provider switched on in Supabase (Authentication → Sign In / Providers). */
-export const GoogleButton = ({ label, onError }: { label: string; onError: (m: string) => void }) => {
+export const GOOGLE_SIGNUP_KEY = "eban-google-signup";
+
+/** On the sign-up page, pass signupRole so a new Google account keeps the side they picked (Google can't carry it). */
+export const GoogleButton = ({ label, onError, signupRole }: { label: string; onError: (m: string) => void; signupRole?: "Sender" | "Traveller" }) => {
   const [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true);
+    try {
+      // Remember it was Google (and, from the sign-up page, which side), so the page they come back to can tell.
+      localStorage.setItem(GOOGLE_SIGNUP_KEY, JSON.stringify({ role: signupRole ?? null, at: Date.now() }));
+    } catch { /* ignore */ }
     const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/login?confirmed=1` } });
     setBusy(false);
     if (error) onError(/not enabled|unsupported provider/i.test(error.message) ? "Google sign-in isn't switched on yet. Use your email for now." : error.message);

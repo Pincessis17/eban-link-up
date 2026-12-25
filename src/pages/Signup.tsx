@@ -125,7 +125,7 @@ const Signup = () => {
         </div>
         <AuthDesktopHead title="Create an account" sub="Send parcels with someone already flying, or carry them and earn. It takes a minute." />
         <form onSubmit={create} className="relative -mt-[26px] min-h-[600px] rounded-t-[32px] bg-[#FFFDF8] px-[22px] pb-8 pt-[26px] shadow-[0_-8px_24px_-18px_rgba(12,17,25,.4)] lg:mt-6 lg:min-h-0 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none">
-          <GoogleButton label={role === "Traveller" ? "Sign up with Google" : "Sign up with Google"} onError={setError} />
+          <GoogleButton label="Sign up with Google" signupRole={role} onError={setError} />
           <OrLine />
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
