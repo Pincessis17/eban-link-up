@@ -19,6 +19,7 @@ const MAIN: { to: string; label: string; badge?: keyof Badges; match?: (p: strin
   { to: "/admin/disputes", label: "Disputes", badge: "disputes" },
   { to: "/admin/fees", label: "Prices" },
   { to: "/admin/team", label: "Team" },
+  { to: "/admin/notes", label: "Notes" },
 ];
 const MORE: { to: string; label: string }[] = [
   { to: "/agent", label: "Agent desk" },
