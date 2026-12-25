@@ -6,6 +6,7 @@ import { useAgentBase } from "@/hooks/useAgentBase";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { KenteBar } from "@/components/MockupUI";
+import { EbanWordmark } from "@/components/Brand";
 
 /** True if this person is an EBAN agent (admins count). null while checking. */
 export function useIsAgent(): boolean | null {
@@ -38,8 +39,8 @@ export const AgentShell = ({ children, back, chip, wide = false }: { children: R
             <ChevronLeft className="h-6 w-6" aria-hidden />
           </Link>
         ) : (
-          <Link to="/agent" className="flex min-h-11 items-baseline gap-2">
-            <span className="font-display text-[26px] leading-none tracking-wide">EBAN</span>
+          <Link to="/agent" className="flex min-h-11 items-end gap-2" aria-label="EBAN agent jobs">
+            <EbanWordmark className="h-10" />
             <span className="font-body text-[12px] font-extrabold tracking-[0.14em] text-brass-deep">AGENT</span>
           </Link>
         )}

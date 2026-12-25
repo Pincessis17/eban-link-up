@@ -12,6 +12,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { useAuth } from "@/hooks/useAuth";
 import { quote, usePricing } from "@/lib/pricing";
 import { formatMoney, useCurrency } from "@/lib/currency";
+import { EbanWordmark } from "@/components/Brand";
 
 const KENTE = { background: "repeating-linear-gradient(90deg,#A33327 0 18px,#D9A62A 18px 30px,#1F5B40 30px 44px,#0C1119 44px 50px)" };
 const card = "rounded-2xl border border-line bg-white shadow-[0_1px_0_#E4DCCB,0_12px_28px_-18px_rgba(12,17,25,.35)]";
@@ -54,7 +55,7 @@ const Header = () => {
   return (
     <div className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
       <Link to="/?view=site" className="flex min-h-11 items-center" aria-label="EBAN homepage">
-        <span className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</span>
+        <EbanWordmark className="h-10 md:h-11" />
       </Link>
       <nav className="flex items-center gap-2" aria-label="Main">
         <a href="#how" className="hidden min-h-11 items-center px-3 font-body text-[14px] font-bold text-ink md:inline-flex">How it works</a>
@@ -354,7 +355,7 @@ const Cta = () => {
 const Footer = () => (
   <footer className="bg-[#FBF7EF]">
     <div className="mx-auto max-w-6xl px-5 pb-9 pt-7">
-      <p className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</p>
+      <EbanWordmark className="h-10" label />
       <p className="mt-1 flex flex-wrap gap-x-1 font-body text-[13px] text-slate">
         <span>Accra ⇄ Mauritius ·</span>
         <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">Support</a><span>·</span>

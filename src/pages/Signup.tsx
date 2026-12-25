@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Mail, X } from "lucide-react";
-import signupHead from "@/assets/signup-head.jpg";
+import heroArt from "@/assets/landing-hero.jpg";
 import { supabase } from "@/integrations/supabase/client";
 import { rememberNext, takeNext } from "@/lib/nextPage";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,6 +10,7 @@ import { friendlyAuthError } from "@/lib/authEmails";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 import { CodeBoxes, GoogleButton, IconField, Kente, OrLine, PasswordField } from "@/components/AuthParts";
 import { AuthDesktopHead, AuthShell } from "@/components/AuthDesktop";
+import { EbanWordmark } from "@/components/Brand";
 
 const RESEND_SECONDS = 60;
 const strongEnough = (p: string) => p.length >= 8 && /[A-Za-z]/.test(p) && /\d/.test(p);
@@ -90,7 +91,7 @@ const Signup = () => {
           <div className="lg:hidden"><Kente /></div>
           <div className="flex items-center justify-between px-5 py-3 lg:px-0">
             <button type="button" onClick={() => { setCodeFor(null); setError(null); }} aria-label="Back" className="-ml-2 flex h-11 w-11 items-center justify-center text-ink"><ArrowLeft className="h-6 w-6" /></button>
-            <span className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</span>
+            <EbanWordmark className="h-9" label />
             <span className="w-11" />
           </div>
           <form onSubmit={confirm} className="px-5 pb-10 text-center lg:px-0">
@@ -119,9 +120,15 @@ const Signup = () => {
   return (
     <AuthShell>
       <div className="relative lg:px-10 lg:py-6">
-        <div className="relative lg:hidden">
-          <img src={signupHead} alt="EBAN. Create your account. Join EBAN to send items or travel and earn." className="block aspect-[390/202] w-full object-cover" />
-          <Link to="/?view=site" aria-label="Close" className="absolute right-3 top-3.5 flex h-11 w-11 items-center justify-center rounded-full bg-white/70 text-ink"><X className="h-4 w-4" /></Link>
+        <div className="relative h-[230px] overflow-hidden lg:hidden" style={{ background: "linear-gradient(180deg,#FBF7EF 0%,#FDEAC5 100%)" }}>
+          <Kente />
+          <img src={heroArt} alt="" className="absolute -bottom-[34px] -right-6 h-[188px] w-[160px] object-cover" style={{ WebkitMaskImage: "linear-gradient(90deg,transparent 0,#000 30%)", maskImage: "linear-gradient(90deg,transparent 0,#000 30%)" }} />
+          <div className="relative px-[22px] pt-[22px]">
+            <Link to="/?view=site" aria-label="EBAN homepage"><EbanWordmark className="h-10" /></Link>
+            <h1 className="mb-1.5 mt-5 font-display text-[34px] leading-[1.05] text-ink">Create your account</h1>
+            <p className="max-w-[210px] font-body text-[14px] text-slate">Join EBAN to send items or travel and earn.</p>
+          </div>
+          <Link to="/?view=site" aria-label="Close" className="absolute right-3 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/70 text-ink"><X className="h-4 w-4" /></Link>
         </div>
         <AuthDesktopHead title="Create an account" sub="Send parcels with someone already flying, or carry them and earn. It takes a minute." />
         <form onSubmit={create} className="relative -mt-[26px] min-h-[600px] rounded-t-[32px] bg-[#FFFDF8] px-[22px] pb-8 pt-[26px] shadow-[0_-8px_24px_-18px_rgba(12,17,25,.4)] lg:mt-6 lg:min-h-0 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none">

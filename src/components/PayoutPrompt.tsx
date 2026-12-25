@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Check, Wallet, ChevronRight } from "lucide-react";
 import { useTravellerProfile } from "@/hooks/useTravellerProfile";
+import { EbanWordmark } from "@/components/Brand";
 
 /** True once the traveler has told EBAN where to send their money (null while loading). */
 export function useHasPayoutDetails(): boolean | null {
@@ -19,7 +20,7 @@ export const TripLiveScreen = ({ route, onDone }: { route: string; onDone: () =>
       <div className="h-1.5 shrink-0" style={STRIPE} />
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-8 pt-4">
         <div className="flex items-center justify-between py-1">
-          <span className="font-display text-[22px] tracking-[0.06em]">EBAN</span>
+          <EbanWordmark className="h-9" label />
           <button type="button" onClick={onDone} className="min-h-11 font-body text-[14px] font-bold underline">Done</button>
         </div>
         <span className="mt-6 flex h-[70px] w-[70px] items-center justify-center rounded-full bg-forest text-paper"><Check className="h-8 w-8" strokeWidth={3} aria-hidden /></span>

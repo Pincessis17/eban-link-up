@@ -7,6 +7,7 @@ import safePhoto from "@/assets/landing-safe.jpg";
 import heroArt from "@/assets/landing-hero.jpg";
 import studentsPhoto from "@/assets/hero-students.jpg";
 import { KENTE_STYLE } from "@/components/AuthParts";
+import { EbanWordmark } from "@/components/Brand";
 
 const SLIDES = [
   { img: safePhoto, pos: "60% 20%", text: "Connecting people across borders, one parcel at a time.", sub: "Accra ⇄ Mauritius" },
@@ -54,7 +55,7 @@ export const AuthSidePanel = () => {
 /** Desktop heading for the left side: logo, title and one line under it. */
 export const AuthDesktopHead = ({ title, sub }: { title: string; sub: string }) => (
   <div className="hidden lg:block">
-    <Link to="/?view=site" className="font-display text-[26px] tracking-[0.06em] text-ink">EBAN</Link>
+    <Link to="/?view=site" aria-label="EBAN homepage"><EbanWordmark className="h-10" /></Link>
     <h1 className="mt-6 font-display text-[36px] leading-[1.05] text-ink xl:text-[40px]">{title}</h1>
     <p className="mt-2 max-w-[400px] font-body text-[15px] text-slate">{sub}</p>
   </div>

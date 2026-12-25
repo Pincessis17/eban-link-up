@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useVerification } from "@/hooks/useVerification";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { takeNext } from "@/lib/nextPage";
+import { EbanWordmark } from "@/components/Brand";
 
 type Session = { status: string; reason: string | null; document_type: string | null; created_at: string };
 type StartState = "idle" | "starting" | "not_configured" | "too_many" | "error";
@@ -96,7 +97,7 @@ const Verify = () => {
         {done ? (
           // 6 · Both checks are in
           <main className="px-[22px] pb-8 text-center">
-            <div className="py-3.5 text-left"><span className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</span></div>
+            <div className="py-3.5 text-left"><EbanWordmark className="h-9" label /></div>
             <span className="mx-auto mb-[22px] mt-8 flex h-24 w-24 items-center justify-center rounded-full bg-forest text-paper"><Check className="h-11 w-11" strokeWidth={3} aria-hidden /></span>
             <h1 className="font-display text-[32px] leading-tight text-ink">{v.verified ? "You're verified." : "Both checks are in."}</h1>
             <p className="mb-6 mt-2.5 font-body text-[15px] text-slate">{v.verified ? "Your ID and face check have passed. A badge shows on your profile." : "A person at EBAN reviews them, usually within a day. You'll get a notification, and a badge shows on your profile."}</p>

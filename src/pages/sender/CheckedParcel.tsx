@@ -20,6 +20,7 @@ import { PAYMENT_METHODS, detailParts, paymentReference } from "@/lib/paymentCon
 import { formatMoney, useCurrency } from "@/lib/currency";
 import { loadEvidence } from "@/lib/evidence";
 import { IN_FLIGHT } from "@/lib/marketplace";
+import { EbanWordmark } from "@/components/Brand";
 
 type Req = {
   id: string; item_type: string; weight_kg: number; status: string; origin_city: string; destination_city: string;
@@ -198,7 +199,7 @@ export const CheckedParcel = (p: Props) => {
       <main className="mx-auto max-w-md pb-10 text-center lg:pt-12">
         <div className="lg:hidden"><Kente /></div>
         <div className="flex items-center justify-between px-5 py-3.5 lg:hidden">
-          <Link to="/sender/requests" className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</Link>
+          <Link to="/sender/requests" aria-label="My parcels"><EbanWordmark className="h-9" /></Link>
           <button type="button" onClick={p.onChat} aria-label="Chat with EBAN" className="flex h-11 w-11 items-center justify-center text-ink"><MessageCircle className="h-6 w-6" /></button>
         </div>
         <div className="px-5">

@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { NotificationBell } from "@/components/NotificationBell";
 import { KENTE_BG } from "@/components/MockupUI";
+import { EbanWordmark } from "@/components/Brand";
 
 type Badges = { payments: number; payouts: number; id_checks: number; disputes: number };
 
@@ -72,7 +73,7 @@ export const AdminNav = () => {
         <div aria-hidden className="-mx-4 h-1.5" style={{ background: KENTE_BG }} />
         <div className="mb-6 mt-5 flex items-start justify-between px-2">
           <Link to="/admin" className="leading-none">
-            <span className="block font-display text-[26px] tracking-[0.04em]">EBAN</span>
+            <EbanWordmark dark className="h-11" />
             <span className="mt-1 block font-body text-[11px] font-extrabold uppercase tracking-[0.18em] text-brass">Admin</span>
           </Link>
           <NotificationBell dark />

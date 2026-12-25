@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft, Printer, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { type ParcelCheck, when } from "@/components/ParcelCheck";
-import ebanSymbol from "@/assets/eban-symbol.png";
+import { EbanWordmark } from "@/components/Brand";
 
 interface Req {
   id: string;
@@ -54,8 +54,7 @@ const ParcelSlip = () => {
         <article className="mx-auto max-w-md mt-4 bg-white text-ink rounded-3xl border-2 border-ink overflow-hidden">
           <div className="bg-ink text-[#FAF6EE] px-5 py-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <img src={ebanSymbol} alt="" className="w-8 h-8" />
-              <span className="font-display text-2xl tracking-wide">EBAN</span>
+              <EbanWordmark dark className="h-9" label />
             </div>
             <span className="font-body text-[12px] font-bold tracking-[.12em] text-gold">PARCEL SLIP</span>
           </div>

@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { resendConfirmation } from "@/lib/authEmails";
 import { GOOGLE_SIGNUP_KEY, GoogleButton, IconField, Kente, OrLine, PasswordField } from "@/components/AuthParts";
 import { AuthDesktopHead, AuthShell } from "@/components/AuthDesktop";
+import { EbanWordmark } from "@/components/Brand";
 
 const Login = () => {
   const { signIn, user, profile, switchRole } = useAuth();
@@ -68,7 +69,7 @@ const Login = () => {
           <Kente />
           <img src={heroArt} alt="" className="absolute -bottom-[34px] -right-6 h-[188px] w-[160px] object-cover" style={{ WebkitMaskImage: "linear-gradient(90deg,transparent 0,#000 30%)", maskImage: "linear-gradient(90deg,transparent 0,#000 30%)" }} />
           <div className="relative px-[22px] pt-[22px]">
-            <Link to="/?view=site" className="font-display text-[26px] tracking-[0.06em] text-ink">EBAN</Link>
+            <Link to="/?view=site" aria-label="EBAN homepage"><EbanWordmark className="h-10" /></Link>
             <h1 className="mb-1.5 mt-6 font-display text-[36px] leading-[1.05] text-ink">Welcome back.</h1>
             <p className="max-w-[200px] font-body text-[14px] text-slate">Sign in to manage your parcels and trips.</p>
           </div>

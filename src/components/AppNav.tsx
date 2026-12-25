@@ -2,12 +2,12 @@ import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { LogOut, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useAgentBase } from "@/hooks/useAgentBase";
-import ebanSymbol from "@/assets/eban-symbol.png";
 import { useAuth } from "@/hooks/useAuth";
 import { AdminViewSwitcher } from "@/components/AdminViewSwitcher";
 import { ModeSwitcher } from "@/components/ModeSwitcher";
 import { useExpireStale } from "@/hooks/useExpireStale";
 import { NotificationBell } from "@/components/NotificationBell";
+import { EbanWordmark } from "@/components/Brand";
 
 export type NavItem = {
   to: string;
@@ -43,11 +43,8 @@ export const EbanLogo = ({ to, sub, dark = false }: { to?: string; sub?: string;
   const home = useLogoHome();
   return (
     <Link to={to ?? home} onClick={toTop} className="flex items-center gap-2.5 shrink-0" aria-label={to === HOME_PAGE || (!to && home === HOME_PAGE) ? "EBAN homepage" : "EBAN home"}>
-      <img src={ebanSymbol} alt="" className="w-9 h-9 object-contain scale-125" />
-      <span className="leading-none">
-        <span className={`block font-display text-[19px] tracking-[0.04em] ${dark ? "text-paper" : "text-ink"}`}>EBAN</span>
-        {sub && <span className="block mt-1 text-[9px] font-body font-semibold uppercase tracking-[0.18em] text-brass-deep">{sub}</span>}
-      </span>
+      <EbanWordmark dark={dark} className="h-9 md:h-10" />
+      {sub && <span className="hidden sm:block self-end pb-1 text-[9px] font-body font-extrabold uppercase tracking-[0.18em] text-brass-deep">{sub}</span>}
     </Link>
   );
 };

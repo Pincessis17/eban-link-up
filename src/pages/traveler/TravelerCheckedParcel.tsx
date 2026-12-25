@@ -14,6 +14,7 @@ import { useTravellerProfile } from "@/hooks/useTravellerProfile";
 import { SUPPORT_PHONE } from "@/lib/siteConfig";
 import { IN_FLIGHT } from "@/lib/marketplace";
 import { card, code3, GreenNote, KenteBar, shortDay, smallCaps, StepsList, usd0 } from "@/components/MockupUI";
+import { EbanWordmark } from "@/components/Brand";
 
 type Req = { id: string; item_type: string; item_description?: string | null; weight_kg: number; item_value: number; status: string; origin_city: string; destination_city: string; preferred_date: string | null };
 type Payout = { id: string; amount: number; status: string; received_confirmed_at: string | null; not_received_at: string | null };
@@ -93,7 +94,7 @@ export const TravelerCheckedParcel = (p: Props) => {
       <DesktopBar sub="Traveler" back="/traveler" backLabel="Your trips" />
       <main className="mx-auto max-w-md pb-10 text-center md:max-w-xl lg:pt-10">
         <div className="lg:hidden"><KenteBar /></div>
-        <div className="flex items-center justify-between px-5 py-3 lg:hidden"><span className="font-display text-[22px] tracking-[0.06em] text-ink">EBAN</span><Link to="/traveler" className="min-h-11 font-body text-[14px] font-bold text-ink underline">Done</Link></div>
+        <div className="flex items-center justify-between px-5 py-3 lg:hidden"><EbanWordmark className="h-9" label /><Link to="/traveler" className="min-h-11 font-body text-[14px] font-bold text-ink underline">Done</Link></div>
         <div className="px-5">
           <span className="mx-auto mt-6 flex h-24 w-24 items-center justify-center rounded-full bg-forest text-paper"><span className="text-[44px]" aria-hidden>✓</span></span>
           <h1 className="mt-5 font-display text-[32px] leading-tight text-ink">Handed over. Thank you!</h1>
