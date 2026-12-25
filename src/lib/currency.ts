@@ -13,6 +13,8 @@ export const CURRENCIES: { code: Currency; label: string }[] = [
 
 export interface Rates {
   MUR: number;
+  /** Ghana cedis for $1. Only used on the admin Prices page for now. */
+  GHS?: number;
   updated?: string | null;
 }
 export const DEFAULT_RATES: Rates = { MUR: 47.4, updated: null };
@@ -36,6 +38,7 @@ export const amountFor = (usd: number | null | undefined, currency: Currency, ra
 
 export const parseRates = (fx: any): Rates => ({
   MUR: Number(fx?.MUR) > 0 ? Number(fx.MUR) : DEFAULT_RATES.MUR,
+  GHS: Number(fx?.GHS) > 0 ? Number(fx.GHS) : undefined,
   updated: typeof fx?.updated === "string" ? fx.updated : null,
 });
 

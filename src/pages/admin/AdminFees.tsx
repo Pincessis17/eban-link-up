@@ -33,9 +33,12 @@ const AdminFees = () => {
   }, [loaded]);
   const { rates } = useCurrency();
   const [mur, setMur] = useState("");
+  const [ghs, setGhs] = useState("");
+  const [conv, setConv] = useState<{ cur: "USD" | "MUR" | "GHS"; v: string }>({ cur: "USD", v: "28" });
   const [fxDate, setFxDate] = useState("");
   useEffect(() => {
     setMur(String(rates.MUR));
+    setGhs(rates.GHS ? String(rates.GHS) : "");
     setFxDate(rates.updated ?? new Date().toISOString().slice(0, 10));
   }, [rates]);
 
@@ -53,6 +56,17 @@ const AdminFees = () => {
     [p.route.origin_city, p.route.origin_country, p.route.destination_country].every((x) => x.trim().length > 1) &&
     Number(mur) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(fxDate);
 
+  const murRate = Number(mur) > 0 ? Number(mur) : 0;
+  const ghsRate = Number(ghs) > 0 ? Number(ghs) : 0;
+  const inLocal = (usd: number) =>
+    !Number.isFinite(usd) ? "" : [murRate ? `Rs ${Math.round(usd * murRate).toLocaleString("en-US")}` : null, ghsRate ? `GH₵ ${Math.round(usd * ghsRate).toLocaleString("en-US")}` : null].filter(Boolean).join(" · ");
+  const convUsd = (() => {
+    const n = Number(conv.v.replace(",", "."));
+    if (!(n > 0)) return null;
+    if (conv.cur === "USD") return n;
+    if (conv.cur === "MUR") return murRate ? n / murRate : null;
+    return ghsRate ? n / ghsRate : null;
+  })();
   const draft: Pricing = useMemo(() => ({ ...p, table: tableOk ? rows : p.table }), [p, rows, tableOk]);
   const tk = Number(tryKg.replace(",", "."));
   const tq = tk > 0 && tk <= p.maxKg ? quote(tk, "eban_checked", draft) : null;
@@ -70,7 +84,7 @@ const AdminFees = () => {
         pricing: pricingJson(sorted),
         route: sorted.route,
         allow_price_changes: sorted.allowPriceChanges,
-        fx: { MUR: Number(mur), updated: fxDate },
+        fx: { MUR: Number(mur), ...(Number(ghs) > 0 ? { GHS: Number(ghs) } : {}), updated: fxDate },
         updated_at: new Date().toISOString(),
       })
       .eq("id", true);
@@ -78,7 +92,7 @@ const AdminFees = () => {
     if (error) return toast({ title: "Couldn't save", description: errMsg(error), variant: "destructive" });
     setP(sorted);
     setRows(sorted.table!);
-    setRatesCache({ MUR: Number(mur), updated: fxDate });
+    setRatesCache({ MUR: Number(mur), GHS: Number(ghs) > 0 ? Number(ghs) : undefined, updated: fxDate });
     toast({ title: "Prices saved", description: "New and unpaid parcels use them now. Paid parcels keep their price." });
   };
 
@@ -91,6 +105,32 @@ const AdminFees = () => {
   return (
     <AdminPage title="Prices" sub="One price per weight. Senders see what they pay; travelers see what they get." action={saveBtn}>
       <div className="space-y-6">
+        {/* Quick converter: $ / Rs / GH₵, using the rates below */}
+        <section className={`${adminCard} flex flex-wrap items-center gap-x-5 gap-y-3 p-4 md:p-5`} aria-label="Currency converter">
+          <p className={adminLabel}>Converter</p>
+          <div className="flex items-center gap-2">
+            <input aria-label="Amount to convert" inputMode="decimal" value={conv.v} onChange={(e) => setConv((c) => ({ ...c, v: e.target.value.replace(/[^0-9.,]/g, "").slice(0, 9) }))} className="h-11 w-28 rounded-xl border-2 border-line bg-white px-3 font-display text-[20px] text-ink focus:border-ink focus:outline-none" />
+            <div role="radiogroup" aria-label="Currency" className="flex rounded-xl bg-paper p-1 font-body text-[13px] font-bold">
+              {([["USD", "$"], ["MUR", "Rs"], ["GHS", "GH₵"]] as const).map(([c, l]) => (
+                <button key={c} type="button" role="radio" aria-checked={conv.cur === c} onClick={() => setConv((x) => ({ ...x, cur: c }))} className={`min-h-9 rounded-lg px-3 ${conv.cur === c ? "bg-ink text-paper" : "text-slate hover:text-ink"}`}>{l}</button>
+              ))}
+            </div>
+          </div>
+          <p className="font-body text-[15px] text-ink">
+            {convUsd == null ? (
+              <span className="text-slate">{conv.cur === "GHS" && !ghsRate ? "Add the GH₵ rate below first." : "Type an amount."}</span>
+            ) : (
+              <>
+                {conv.cur !== "USD" && <><b className="font-display text-[20px]">${convUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}</b><span className="mx-2 text-slate">·</span></>}
+                {conv.cur !== "MUR" && murRate > 0 && <><b className="font-display text-[20px]">Rs {Math.round(convUsd * murRate).toLocaleString("en-US")}</b>{conv.cur !== "GHS" && ghsRate > 0 && <span className="mx-2 text-slate">·</span>}</>}
+                {conv.cur !== "GHS" && ghsRate > 0 && <b className="font-display text-[20px]">GH₵ {Math.round(convUsd * ghsRate).toLocaleString("en-US")}</b>}
+                {conv.cur === "GHS" && murRate > 0 && <b className="font-display text-[20px]">Rs {Math.round(convUsd * murRate).toLocaleString("en-US")}</b>}
+              </>
+            )}
+          </p>
+          <p className="w-full font-body text-[12px] text-slate">Rates: $1 = Rs {murRate || "–"}{ghsRate ? ` · $1 = GH₵ ${ghsRate}` : " · GH₵ rate not set"}. Change them in Route and rupees below.</p>
+        </section>
+
         {/* The table people see, editable */}
         <section className="overflow-hidden rounded-3xl bg-ink text-paper shadow-[0_30px_60px_-40px_rgba(12,17,25,.8)]">
           <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 md:px-6">
@@ -137,6 +177,7 @@ const AdminFees = () => {
                             <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-paper/50">$</span>
                             <input aria-label={`${r.kg} kg ${k === "traveler" ? "traveler gets" : "handling"}`} type="number" min="0" step="0.5" inputMode="decimal" className={`${cell} pl-6`} value={Number.isNaN(r[k]) ? "" : r[k]} onChange={(e) => setRow(i, { [k]: num(e.target.value) })} />
                           </div>
+                          {k === "traveler" && inLocal(r.traveler) && <p className="mt-1 whitespace-nowrap text-[11px] text-paper/55">{inLocal(r.traveler)}</p>}
                         </td>
                       ))}
                       <td className="px-2 py-2">
@@ -144,6 +185,7 @@ const AdminFees = () => {
                           <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-brass/70">$</span>
                           <input aria-label={`${r.kg} kg sender pays`} type="number" min="0" step="1" inputMode="decimal" className={`${cell} pl-6 border-brass/40 font-display text-[18px] text-brass`} value={Number.isNaN(r.total) ? "" : r.total} onChange={(e) => setRow(i, { total: num(e.target.value) })} />
                         </div>
+                        {inLocal(r.total) && <p className="mt-1 whitespace-nowrap text-[11px] text-paper/55">{inLocal(r.total)}</p>}
                       </td>
                       <td className="px-2 py-2">
                         <p className={`flex h-11 items-center ${prob ? "text-[#FF9C8F]" : "text-paper/80"}`}>{Number.isFinite(keeps) ? money(keeps) : "–"}</p>
@@ -233,6 +275,10 @@ const AdminFees = () => {
               <div>
                 <label htmlFor="pf-mur" className={`${adminLabel} mb-1.5 block`}>Rs for $1</label>
                 <input id="pf-mur" type="number" min="1" step="0.1" className={field} value={mur} onChange={(e) => setMur(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="pf-ghs" className={`${adminLabel} mb-1.5 block`}>GH₵ for $1</label>
+                <input id="pf-ghs" type="number" min="0" step="0.01" placeholder="e.g. 15.5" className={field} value={ghs} onChange={(e) => setGhs(e.target.value)} />
               </div>
               <div>
                 <label htmlFor="pf-fxdate" className={`${adminLabel} mb-1.5 block`}>Rates updated</label>
