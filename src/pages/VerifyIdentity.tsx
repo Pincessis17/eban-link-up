@@ -8,11 +8,11 @@ import { errMsg } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { useVerification } from "@/hooks/useVerification";
 
-const SECONDS = 12;
+const SECONDS = 8;
 const TICKS = 72;
 const MIME_CHOICES = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
 /** Shortest recording we accept; anything shorter is recorded again instead of being sent. */
-const MIN_SECONDS = 10;
+const MIN_SECONDS = 6;
 
 /**
  * How long a recorded video really is. Phone browsers write WebM files without a length, so the
@@ -51,8 +51,6 @@ const VerifyIdentity = () => {
   const [consent, setConsent] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [elapsedMs, setElapsedMs] = useState(0);
-  // Which way to turn first is random, so an old recording can't be reused. The reviewer sees which way was asked.
-  const [turnLeftFirst] = useState(() => Math.random() < 0.5);
   const [error, setError] = useState<string | null>(null);
   const v = useVerification();
   const idSent = v.id === "pending" || v.id === "approved";
@@ -107,7 +105,7 @@ const VerifyIdentity = () => {
   }, []);
   useEffect(() => {
     if (phase !== "recording") return;
-    const onHide = () => document.hidden && abortRecording("The recording stopped because the screen locked or you left the app. Keep EBAN open for the full 12 seconds.");
+    const onHide = () => document.hidden && abortRecording("The recording stopped because the screen locked or you left the app. Keep EBAN open until the ring is full.");
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [phase, abortRecording]);
@@ -145,7 +143,7 @@ const VerifyIdentity = () => {
       setError(`Your video didn't send. Check your internet and try again. (${errMsg(upErr)})`);
       return setPhase("failed");
     }
-    const { error } = await (supabase as any).rpc("submit_identity_video", { p_path: path, p_mime: blob.type, p_seconds: secondsRef.current, p_challenge: turnLeftFirst ? "left-first" : "right-first" });
+    const { error } = await (supabase as any).rpc("submit_identity_video", { p_path: path, p_mime: blob.type, p_seconds: secondsRef.current, p_challenge: "still" });
     if (error) {
       setError(errMsg(error));
       return setPhase("failed");
@@ -223,12 +221,8 @@ const VerifyIdentity = () => {
   };
 
   const elapsed = Math.floor(elapsedMs / 1000);
-  const first = turnLeftFirst ? "left" : "right";
-  const second = turnLeftFirst ? "right" : "left";
-  const step = elapsed < 4 ? { title: "Look straight at the camera", sub: "Keep your whole face inside the circle" }
-    : elapsed < 7 ? { title: `Slowly turn your head ${first}`, sub: "Keep your face in the circle" }
-    : elapsed < 10 ? { title: `Now turn ${second}`, sub: "Almost done" }
-    : { title: "Look straight again", sub: "Hold still" };
+  // No moves to copy: they just look at the camera. A person at EBAN watches every video.
+  const step = { title: "Look at the camera", sub: "Keep your face in the circle and hold still" };
   const lit = Math.floor((elapsedMs / (SECONDS * 1000)) * TICKS);
   const ringOn = phase === "recording" || phase === "done";
 
@@ -244,7 +238,7 @@ const VerifyIdentity = () => {
         </div>
         {phase === "idle" && (
           <>
-            <h1 className="mt-6 text-center font-display text-[28px] leading-tight">A 12-second face check</h1>
+            <h1 className="mt-6 text-center font-display text-[28px] leading-tight">An 8-second face check</h1>
             <p className="mt-2 text-center font-body text-[14px] text-[#A9AFB8]">So EBAN knows you're a real person. No talking. A person at EBAN reviews every video.</p>
           </>
         )}
@@ -271,7 +265,7 @@ const VerifyIdentity = () => {
                 <ol className="font-body text-[15px] text-paper list-decimal pl-5 space-y-1.5 mb-5">
                   <li>Find good light and take off glasses or a hat.</li>
                   <li>Fit your face inside the circle and look at the camera.</li>
-                  <li>Turn your head slowly when we tell you. It takes 12 seconds and sends by itself.</li>
+                  <li>Look at the camera and hold still. It takes 8 seconds and sends by itself.</li>
                 </ol>
                 <label className="flex items-start gap-3 font-body text-[13px] text-[#A9AFB8] mb-5 cursor-pointer">
                   <input id="kyc-consent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#D9A62A]" />

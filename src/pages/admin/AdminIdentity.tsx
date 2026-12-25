@@ -121,7 +121,7 @@ const AdminIdentity = () => {
         <div className="container mx-auto py-10 max-w-3xl">
           <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-2">Face checks</h1>
           <p className="font-body text-sm text-slate mb-6">
-            Check that it is one real person, the face is clear, they turn left and right, and they say their name and the numbers shown. Reviewed checks stay here with their result, and you can delete any of them.
+            Check that it is one real person, the face is clear, and it matches the photo on their ID. Reviewed checks stay here with their result, and you can delete any of them.
           </p>
           <ReviewTabs value={filter} onChange={setFilter} counts={counts} />
 
@@ -143,7 +143,7 @@ const AdminIdentity = () => {
                     </div>
                     <p className="font-body text-sm text-slate mt-1">{[r.role, r.email, new Date(r.created_at).toLocaleString()].filter(Boolean).join(" · ")}</p>
                     <p className="font-body text-sm text-ink mt-2">
-                      {r.challenge_code === "left-first" || r.challenge_code === "right-first"
+                      {r.challenge_code === "still" ? <>Asked to <strong>look at the camera</strong></> : r.challenge_code === "left-first" || r.challenge_code === "right-first"
                         ? <>Asked to turn: <strong>{r.challenge_code === "left-first" ? "left, then right" : "right, then left"}</strong></>
                         : <>Asked to say: <strong className="tracking-widest">{r.challenge_code ? r.challenge_code.split("").join(" ") : "-"}</strong></>}
                     </p>

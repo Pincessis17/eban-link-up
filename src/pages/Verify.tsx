@@ -131,7 +131,7 @@ const Verify = () => {
 
                   {[
                     { n: 1, title: "Passport or ID card", sub: "Take a photo of your passport or national ID card.", sent: idSent, label: declined ? "Try again" : "Start: upload passport or ID", go: startStep1 },
-                    { n: 2, title: "Short face check", sub: "Opens by itself after your ID. 12 seconds, no talking.", sent: faceSent, label: "Start: face check", go: () => navigate("/verify-identity") },
+                    { n: 2, title: "Short face check", sub: "Opens by itself after your ID. 8 seconds, just look at the camera.", sent: faceSent, label: "Start: face check", go: () => navigate("/verify-identity") },
                   ].map((st) => {
                     const now = st.n === 1 ? !idSent : idSent && !faceSent;
                     return (
