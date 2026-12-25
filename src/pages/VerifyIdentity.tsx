@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Clock, XCircle, RotateCcw, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -333,9 +333,6 @@ const VerifyIdentity = () => {
                     <button ref={blobRef.current ? undefined : nextRef} onClick={recordAgain} className={blobRef.current ? "inline-flex items-center gap-1.5 border border-white/25 text-xs font-body font-semibold px-5 py-3 rounded-xl text-paper/80" : "inline-flex items-center gap-1.5 bg-gradient-gold text-accent-foreground text-sm font-body font-bold px-6 py-3.5 rounded-xl"}><RotateCcw className="w-3.5 h-3.5" aria-hidden /> Record again</button>
                     {blobRef.current && <button ref={nextRef} onClick={send} className="bg-gradient-gold text-accent-foreground font-body font-semibold text-xs px-6 py-3 rounded-xl">Try sending again</button>}
                   </div>
-                )}
-                {phase === "done" && (
-                  <Link to={idSent ? "/verify" : "/verify-id"} className="inline-block mt-3 text-xs font-semibold text-gold hover:underline">{idSent ? "See your status" : "Next: upload your ID"}</Link>
                 )}
               </div>
             )}
