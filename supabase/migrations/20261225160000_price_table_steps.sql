@@ -1,0 +1,4 @@
+-- Price table can work in steps: every weight up to a row's kg pays that row's price (1-3 kg one price, 4-6 kg the next...).
+-- Applied to production with apply_migration (price_table_steps). price_point() gains a 'steps' mode read from pricing->>'mode';
+-- the table was set to 3 kg bands: 3/6/9/12/15/18/21/23 kg -> $28/46/64/80/96/112/128/140.
+-- See the applied function in the database for the full body.

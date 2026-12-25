@@ -96,14 +96,19 @@ const AdminFees = () => {
           <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 md:px-6">
             <div>
               <p className="font-body text-[12px] font-extrabold tracking-[0.14em] text-brass">WHAT PEOPLE SEE · TAP A PRICE TO CHANGE IT</p>
-              <p className="mt-1 font-body text-[13px] text-paper/60">EBAN keeps what's left after the traveler and handling. In-between weights are worked out smoothly.</p>
+              <p className="mt-1 font-body text-[13px] text-paper/60">EBAN keeps what's left after the traveler and handling.</p>
+            </div>
+            <div role="radiogroup" aria-label="Weights between rows" className="flex rounded-xl bg-white/5 p-1 font-body text-[13px] font-bold">
+              {([["steps", "Price bands"], ["smooth", "Smooth"]] as const).map(([m, l]) => (
+                <button key={m} type="button" role="radio" aria-checked={p.mode === m} onClick={() => set({ mode: m })} className={`min-h-10 rounded-lg px-3 ${p.mode === m ? "bg-brass text-ink" : "text-paper/70 hover:text-paper"}`}>{l}</button>
+              ))}
             </div>
           </div>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[640px] font-body text-[14px]">
               <thead className="text-left text-paper/60">
                 <tr>
-                  <th className="px-5 py-2 font-medium md:px-6">Weight (kg)</th>
+                  <th className="px-5 py-2 font-medium md:px-6">{p.mode === "steps" ? "Up to (kg)" : "Weight (kg)"}</th>
                   <th className="px-2 py-2 font-medium">Traveler gets</th>
                   <th className="px-2 py-2 font-medium">Handling</th>
                   <th className="px-2 py-2 font-medium text-brass">Sender pays</th>
@@ -118,6 +123,12 @@ const AdminFees = () => {
                   return (
                     <tr key={i} className="border-t border-white/10 align-top">
                       <td className="px-5 py-2 md:px-6">
+                        {p.mode === "steps" && Number.isFinite(r.kg) && (() => {
+                          const sorted = [...rows].filter((x) => Number.isFinite(x.kg)).sort((a, b) => a.kg - b.kg);
+                          const k = sorted.findIndex((x) => x === r);
+                          const from = k <= 0 ? 0 : sorted[k - 1].kg;
+                          return <p className="mb-1 text-[11px] font-bold text-brass">{k <= 0 ? `Up to ${r.kg} kg` : `Over ${from} to ${r.kg} kg`}</p>;
+                        })()}
                         <input aria-label={`Row ${i + 1} weight in kg`} type="number" min="0.5" step="0.5" inputMode="decimal" className={`${cell} font-bold`} value={Number.isNaN(r.kg) ? "" : r.kg} onChange={(e) => setRow(i, { kg: num(e.target.value) })} />
                       </td>
                       {(["traveler", "handling"] as const).map((k) => (

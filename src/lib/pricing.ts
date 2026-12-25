@@ -18,6 +18,8 @@ export interface Pricing {
   handling: HandlingBand[];
   /** The editable price table. When set, it decides every price (weights in between are worked out smoothly). */
   table: PriceRow[] | null;
+  /** "steps": every weight up to a row's kg pays that row's price. "smooth": in between rows is worked out on a straight line. */
+  mode: "steps" | "smooth";
   maxKg: number;
   route: Route;
   allowPriceChanges: boolean;
@@ -40,6 +42,7 @@ export const DEFAULT_PRICING: Pricing = {
     { upto: 23, fee: 21 },
   ],
   table: null,
+  mode: "smooth",
   maxKg: 23,
   route: { origin_country: "Ghana", origin_city: "Accra", destination_country: "Mauritius", destination_city: "Port Louis" },
   allowPriceChanges: false,
@@ -53,6 +56,7 @@ export const pricePoint = (kg: number, p: Pricing): { pay: number; handling: num
   const t = p.table && p.table.length ? [...p.table].sort((a, b) => a.kg - b.kg) : null;
   if (!t || !kg || kg <= 0) return null;
   const at = (r: PriceRow) => ({ pay: r.traveler, handling: r.handling, total: r.total });
+  if (p.mode === "steps") return at(t.find((r) => kg <= r.kg) ?? t[t.length - 1]);
   if (kg <= t[0].kg) return at(t[0]);
   for (let i = 1; i < t.length; i++) {
     const a = t[i - 1];
@@ -145,6 +149,7 @@ export function usePricing(): Pricing {
           firstKg: Number(pr.traveler?.first_kg ?? DEFAULT_PRICING.firstKg),
           bands: (pr.traveler?.bands as Band[]) ?? DEFAULT_PRICING.bands,
           handling: (pr.handling as HandlingBand[]) ?? DEFAULT_PRICING.handling,
+          mode: pr.mode === "steps" ? "steps" : "smooth",
           table: Array.isArray(pr.table) && pr.table.length ? (pr.table as any[]).map((r) => ({ kg: Number(r.kg), traveler: Number(r.traveler), handling: Number(r.handling), total: Number(r.total) })) : null,
           maxKg: Number(pr.max_kg ?? DEFAULT_PRICING.maxKg),
           route: (data.route as Route) ?? DEFAULT_PRICING.route,
@@ -164,5 +169,6 @@ export const pricingJson = (p: Pricing) => ({
   traveler: { first_kg: p.firstKg, bands: p.bands },
   handling: p.handling,
   ...(p.table ? { table: [...p.table].sort((a, b) => a.kg - b.kg) } : {}),
+  mode: p.mode,
   max_kg: p.maxKg,
 });
