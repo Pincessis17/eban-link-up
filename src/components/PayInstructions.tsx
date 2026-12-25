@@ -1,4 +1,4 @@
-import { PAYMENT_METHODS, detailParts } from "@/lib/paymentConfig";
+import { usePaymentMethods, detailParts } from "@/lib/paymentConfig";
 import { CopyButton } from "@/components/CopyButton";
 import { money } from "@/lib/marketplace";
 
@@ -7,6 +7,7 @@ import { money } from "@/lib/marketplace";
  * the amount, the account details and the reference, so nothing has to be retyped.
  */
 export const PayInstructions = ({ total, reference }: { total: number | null; reference: string }) => {
+  const PAYMENT_METHODS = usePaymentMethods();
   const methods = PAYMENT_METHODS.filter((m) => m.details.length > 0);
   if (methods.length === 0) {
     return (

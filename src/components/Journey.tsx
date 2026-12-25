@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Check, ChevronLeft, ChevronRight, Lock, MessageCircle, Phone, type LucideIcon } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { CopyButton } from "@/components/CopyButton";
-import { PAYMENT_METHODS, detailParts } from "@/lib/paymentConfig";
+import { usePaymentMethods, detailParts } from "@/lib/paymentConfig";
 
 import { useCurrency, amountFor } from "@/lib/currency";
 import { CurrencySwitch, UsdNote } from "@/components/CurrencySwitch";
@@ -539,6 +539,7 @@ export const PriceSplit = ({
 
 /** Where to send the money: Mobile money or Bank transfer, only the chosen one's details shown. */
 export const PayMethodCard = ({ total, price, fee, travelerName, reference, handling = 0 }: { total: number | null; price: number | null; fee: number; travelerName?: string; reference: string; handling?: number }) => {
+  const PAYMENT_METHODS = usePaymentMethods();
   const methods = PAYMENT_METHODS.filter((m) => m.details.length > 0);
   const [pick, setPick] = useState(0);
   const { fmt, currency, rates, isLocal, usd } = useCurrency();

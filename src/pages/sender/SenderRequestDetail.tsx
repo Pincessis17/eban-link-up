@@ -26,7 +26,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { PAYMENT_METHODS, paymentReference } from "@/lib/paymentConfig";
+import { usePaymentMethods, paymentReference } from "@/lib/paymentConfig";
 import { ebanFee, usePlatformFee } from "@/lib/fees";
 import { quote, usePricing } from "@/lib/pricing";
 import { SENDER_DELETABLE, IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
@@ -157,6 +157,7 @@ const DELIVERED = ["delivered", "completed"];
 const DROPPED = ["dropped_off", "handed_to_traveller", "in_transit", "delivered", "completed"];
 
 const SenderRequestDetail = () => {
+  const PAYMENT_METHODS = usePaymentMethods();
   const { id } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
   const [request, setRequest] = useState<DeliveryRequest | null>(null);

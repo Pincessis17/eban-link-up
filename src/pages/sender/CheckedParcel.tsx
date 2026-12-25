@@ -16,7 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { errMsg } from "@/lib/marketplace";
 import { useHandover } from "@/components/HandoverCard";
 import { pointsOf, type ParcelCheck } from "@/components/ParcelCheck";
-import { PAYMENT_METHODS, detailParts, paymentReference } from "@/lib/paymentConfig";
+import { usePaymentMethods, detailParts, paymentReference } from "@/lib/paymentConfig";
 import { formatMoney, useCurrency } from "@/lib/currency";
 import { loadEvidence } from "@/lib/evidence";
 import { IN_FLIGHT } from "@/lib/marketplace";
@@ -153,6 +153,7 @@ const YourSteps = ({ current, bookSub }: { current: number; bookSub: string }) =
 );
 
 export const CheckedParcel = (p: Props) => {
+  const PAYMENT_METHODS = usePaymentMethods();
   const { request: r, traveler: t, check, payment } = p;
   const { rates, usd } = useCurrency();
   const people = useHandoverPeople(r.id);

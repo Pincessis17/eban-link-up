@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { agentBtnGold, agentInput, agentLabel } from "@/pages/agent/AgentShell";
 import { AdminPlaces } from "@/pages/agent/AdminPlaces";
+import { AdminPayDetails } from "@/pages/admin/AdminPayDetails";
 
 type Member = { user_id: string; full_name: string | null; email: string | null; is_admin: boolean; is_agent: boolean; base: string | null; two_step: boolean; protected: boolean };
 type Kind = "Agent" | "Admin";
@@ -170,6 +171,7 @@ const AdminTeam = () => {
           </div>
 
           <AdminPlaces />
+          <AdminPayDetails />
           <p className="mt-6 flex items-center gap-2 font-body text-[13px] text-slate"><ShieldCheck className="h-4 w-4 text-forest" aria-hidden /> Every change here is recorded in the <Link to="/admin/audit" className="font-bold underline">audit log</Link>.</p>
         </div>
       </main>

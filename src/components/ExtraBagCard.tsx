@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { errMsg, money } from "@/lib/marketplace";
 import { usePlatformFee } from "@/lib/fees";
-import { PAYMENT_METHODS, paymentReference } from "@/lib/paymentConfig";
+import { usePaymentMethods, paymentReference } from "@/lib/paymentConfig";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export interface ExtraBag {
@@ -28,6 +28,7 @@ const Breakdown = ({ b }: { b: Pick<ExtraBag, "bag_cost" | "compensation" | "ser
  * escrow, half the bag cost goes to the traveler early and the rest follows delivery.
  */
 export const ExtraBagCard = ({ requestId, role, requestStatus }: { requestId: string; role: "sender" | "traveller"; requestStatus: string }) => {
+  const PAYMENT_METHODS = usePaymentMethods();
   const fee = usePlatformFee();
   const [bag, setBag] = useState<ExtraBag | null>(null);
   const [loaded, setLoaded] = useState(false);
