@@ -114,11 +114,10 @@ const Verify = () => {
           <main className="pb-8">
             <div className="flex items-center justify-between px-5 pb-1.5 pt-3">
               <button type="button" onClick={() => navigate(-1)} aria-label="Back" className="-ml-2 flex h-11 w-11 items-center justify-center text-ink"><ArrowLeft className="h-6 w-6" /></button>
-              <Link to={onward} className="inline-flex min-h-11 items-center font-body text-[14px] font-bold text-ink underline">Skip for now</Link>
             </div>
             <div className="px-5">
               <h1 className="mb-1 mt-1.5 font-display text-[30px] leading-[1.1] text-ink">Verify your identity.</h1>
-              <p className="mb-[18px] mt-1.5 font-body text-[15px] text-slate">You need this before you post or book. Two quick steps, one after the other. It protects you and the traveler. A person at EBAN checks them, usually within a day.</p>
+              <p className="mb-[18px] mt-1.5 font-body text-[15px] text-slate">You need this before you post or book. It protects you and the traveler. A person at EBAN checks it, usually within a day.</p>
 
               {!v.loaded ? <p role="status" className="font-body text-[14px] text-slate">Loading…</p> : (
                 <>
@@ -129,32 +128,20 @@ const Verify = () => {
                   )}
                   {waiting && <p role="status" className="mb-3 flex items-center gap-2 rounded-xl bg-[#F5EFE3] p-3 font-body text-[14px] text-ink"><Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> Checking your result. You can leave this page.</p>}
 
-                  {[
-                    { n: 1, title: "Passport or ID card", sub: "Take a photo of your passport or national ID card.", sent: idSent, label: declined ? "Try again" : "Start: upload passport or ID", go: startStep1 },
-                    { n: 2, title: "Short face check", sub: "Opens by itself after your ID.", sent: faceSent, label: "Start: face check", go: () => navigate("/verify-identity") },
-                  ].map((st) => {
-                    const now = st.n === 1 ? !idSent : idSent && !faceSent;
+                  {(() => {
+                    // One button: the ID photo first, and the face check opens by itself after it.
+                    const faceNext = idSent && !faceSent;
+                    const label = declined ? "Try again" : faceNext ? "Continue verification" : "Start verification";
                     return (
-                      <div key={st.n} className={`mb-3 rounded-2xl bg-white p-4 ${now ? "border-2 border-ink shadow-[0_0_0_3px_#F2D27E]" : "border border-line opacity-65"}`}>
-                        <div className="flex items-start gap-3">
-                          <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full font-body font-extrabold ${st.sent ? "bg-forest text-paper" : now ? "bg-brass text-ink" : "bg-[#EFE7D6] text-slate"}`}>
-                            {st.sent ? <Check className="h-4 w-4" aria-hidden /> : now ? st.n : <Lock className="h-4 w-4" aria-hidden />}
-                          </span>
-                          <div>
-                            <p className={`font-body text-[11px] font-extrabold uppercase tracking-[0.12em] ${now ? "text-brass-deep" : "text-slate"}`}>Step {st.n} · {st.sent ? "Sent" : now ? "Now" : "Next"}</p>
-                            <b className="font-body text-[16px] text-ink">{st.title}</b>
-                            <p className="font-body text-[13px] text-slate">{st.sent ? "Sent. EBAN is reviewing it." : st.sub}</p>
-                          </div>
-                        </div>
-                        {now && (
-                          <button type="button" onClick={st.go} disabled={state === "starting" || state === "too_many"}
-                            className="mt-3.5 flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">
-                            {state === "starting" && st.n === 1 ? <><Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> Opening…</> : <>{st.label} <ArrowRight className="h-4 w-4" aria-hidden /></>}
-                          </button>
-                        )}
-                      </div>
+                      <button type="button" onClick={faceNext ? () => navigate("/verify-identity") : startStep1} disabled={state === "starting" || state === "too_many"}
+                        className="mt-2 flex h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-brass font-body text-[17px] font-extrabold text-ink shadow-[0_10px_24px_-14px_rgba(212,160,23,.9)] disabled:opacity-60">
+                        {state === "starting" ? <><Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> Opening…</> : <>{label} <ArrowRight className="h-5 w-5" aria-hidden /></>}
+                      </button>
                     );
-                  })}
+                  })()}
+                  <Link to={onward} className="mt-3 flex h-[52px] w-full items-center justify-center rounded-2xl border-2 border-ink font-body text-[16px] font-bold text-ink hover:bg-ink/5">
+                    Skip for now
+                  </Link>
                   {state === "too_many" && <p role="alert" className="font-body text-[14px] text-red-800">You've tried 3 times today. Please try again tomorrow, or message EBAN if something isn't working.</p>}
                   {state === "error" && <p role="alert" className="font-body text-[14px] text-red-800">{message}</p>}
 
