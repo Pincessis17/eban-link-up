@@ -1,21 +1,30 @@
+// AD6 · Disputes: EBAN keeps holding the money while you decide.
 import { useCallback, useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
-import { AdminNav, ADMIN_SIDEBAR_OFFSET_CLASS } from "@/components/AdminNav";
-import { errMsg, money } from "@/lib/marketplace";
+import { AdminPage, adminCard, adminLabel, usdAdmin } from "@/components/AdminPage";
+import { errMsg } from "@/lib/marketplace";
+import { paymentReference } from "@/lib/paymentConfig";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 
 type Row = {
   id: string; request_id: string; reason: string; kind: string; status: string; resolution: string | null; admin_note: string | null; created_at: string;
-  route: string; sender: string; traveler: string; held: number | null; price: number | null; payout: string;
+  title: string; route: string; sender: string; traveler: string; held: number | null; price: number | null; payout: string;
+  wAccra: number | null; wArrival: number | null; seal: string | null; sealIntact: boolean | null;
 };
 
 const OUTCOMES = [
-  { key: "release", label: "Item arrived: pay the traveler", style: "bg-green-600 text-white" },
-  { key: "refund", label: "Not delivered: refund the sender", style: "bg-destructive text-destructive-foreground" },
-  { key: "back_to_delivered", label: "Send back to sender to confirm", style: "border border-border text-muted-foreground" },
+  { key: "release", label: "Item arrived: pay the traveler", style: "border-2 border-forest text-forest hover:bg-forest/5" },
+  { key: "refund", label: "Not delivered: refund the sender", style: "bg-brass text-ink shadow-[0_10px_24px_-14px_rgba(212,160,23,.9)] hover:brightness-105" },
+  { key: "back_to_delivered", label: "Send back to sender to confirm", style: "border-2 border-ink text-ink hover:bg-ink/5" },
 ] as const;
+
+const chipFor = (r: Row) =>
+  r.sealIntact === false ? { t: "Seal broken at arrivals", c: "bg-[#FBE9E4] text-kente" }
+  : r.kind === "not_received" ? { t: "Item not received", c: "bg-[#FBE9E4] text-kente" }
+  : { t: "Issue reported", c: "bg-paper-2 text-ink" };
 
 const AdminDisputes = () => {
   const [rows, setRows] = useState<Row[]>([]);
@@ -33,122 +42,138 @@ const AdminDisputes = () => {
       return;
     }
     const ids = list.map((d) => d.request_id);
-    const { data: reqs } = await supabase
-      .from("delivery_requests")
-      .select("id, origin_city, destination_city, agreed_price, sender_id, matched_traveller_id")
-      .in("id", ids);
-    const { data: pays } = await supabase.from("payments").select("request_id, amount, status").in("request_id", ids);
-    const senderIds = [...new Set((reqs ?? []).map((r) => r.sender_id))];
-    const travIds = [...new Set((reqs ?? []).map((r) => r.matched_traveller_id).filter(Boolean))] as string[];
-    const { data: senders } = await supabase.from("profiles").select("id, full_name").in("id", senderIds);
-    const { data: travs } = await supabase.from("traveller_profiles").select("id, name, payout_method, payout_account_name, payout_account_number, payout_provider").in("id", travIds);
+    const [{ data: reqs }, { data: pays }, { data: checks }] = await Promise.all([
+      supabase.from("delivery_requests").select("id, origin_city, destination_city, agreed_price, sender_id, matched_traveller_id, item_type, weight_kg").in("id", ids),
+      supabase.from("payments").select("request_id, amount, status").in("request_id", ids),
+      (supabase as any).from("parcel_checks").select("request_id, weight_kg, arrival_weight_kg, seal_number, seal_intact").in("request_id", ids),
+    ]);
+    const senderIds = [...new Set((reqs ?? []).map((r: any) => r.sender_id))];
+    const travIds = [...new Set((reqs ?? []).map((r: any) => r.matched_traveller_id).filter(Boolean))] as string[];
+    const [{ data: senders }, { data: travs }] = await Promise.all([
+      supabase.from("profiles").select("id, full_name").in("id", senderIds),
+      supabase.from("traveller_profiles").select("id, name, payout_method, payout_account_name, payout_account_number, payout_provider").in("id", travIds),
+    ]);
     setRows(
       list.map((d) => {
-        const r = (reqs ?? []).find((x) => x.id === d.request_id);
-        const t = (travs ?? []).find((x) => x.id === r?.matched_traveller_id);
-        const pay = (pays ?? []).find((p) => p.request_id === d.request_id);
+        const r: any = (reqs ?? []).find((x: any) => x.id === d.request_id);
+        const t: any = (travs ?? []).find((x: any) => x.id === r?.matched_traveller_id);
+        const pay: any = (pays ?? []).find((p: any) => p.request_id === d.request_id);
+        const c: any = ((checks as any[]) ?? []).find((x) => x.request_id === d.request_id);
         return {
           id: d.id, request_id: d.request_id, reason: d.reason, kind: d.kind ?? "general", status: d.status, resolution: d.resolution,
           admin_note: d.admin_note, created_at: d.created_at,
-          route: r ? `${r.origin_city} to ${r.destination_city}` : "Unknown route",
-          sender: (senders ?? []).find((s) => s.id === r?.sender_id)?.full_name ?? "Sender",
+          title: [r?.item_type, r?.weight_kg ? `${r.weight_kg} kg` : null, paymentReference(d.request_id)].filter(Boolean).join(" · "),
+          route: r ? `${r.origin_city} → ${r.destination_city}` : "Unknown route",
+          sender: (senders ?? []).find((s: any) => s.id === r?.sender_id)?.full_name ?? "Sender",
           traveler: t?.name ?? "Traveler",
           held: pay ? Number(pay.amount) : null,
           price: r?.agreed_price != null ? Number(r.agreed_price) : null,
-          payout: t?.payout_account_number ? `${t.payout_method === "mobile_money" ? "Mobile money" : "Bank"} ${t.payout_provider ?? ""} ${t.payout_account_number} (${t.payout_account_name ?? ""})` : "No payout details yet",
+          payout: t?.payout_account_number ? `${t.payout_provider ?? (t.payout_method === "mobile_money" ? "Mobile money" : "Bank")} · ${t.payout_account_name ?? ""} · ${t.payout_account_number}` : "No payout details yet",
+          wAccra: c?.weight_kg != null ? Number(c.weight_kg) : null,
+          wArrival: c?.arrival_weight_kg != null ? Number(c.arrival_weight_kg) : null,
+          seal: c?.seal_number ?? null,
+          sealIntact: c?.seal_intact ?? null,
         };
-      })
+      }),
     );
     setLoading(false);
   }, []);
   useLiveRefresh(load);
-
   useEffect(() => {
     load();
   }, [load]);
 
   const resolve = async (row: Row, outcome: string) => {
+    const ask =
+      outcome === "refund" ? `Refund ${row.sender}? The payment is marked refunded; you send the money back yourself.`
+      : outcome === "release" ? `Pay ${row.traveler}? They'll show up in Payouts.`
+      : `Send it back to ${row.sender} to confirm they got it?`;
+    if (!window.confirm(ask)) return;
     setBusy(row.id);
     const { error } = await supabase.rpc("admin_resolve_dispute" as any, { p_request_id: row.request_id, p_outcome: outcome, p_note: notes[row.id] ?? "" } as any);
     setBusy(null);
     if (error) return toast({ title: "Couldn't resolve", description: errMsg(error), variant: "destructive" });
-    toast({
-      title: outcome === "refund" ? "Marked refunded. Send the money back to the sender yourself." : outcome === "release" ? "Released. The traveler now shows in Payouts." : "Sent back to the sender.",
-    });
+    toast({ title: outcome === "refund" ? "Marked refunded. Send the money back to the sender yourself." : outcome === "release" ? "Released. The traveler now shows in Payouts." : "Sent back to the sender." });
     load();
   };
 
-  const open = rows.filter((r) => r.status === "open");
-  const done = rows.filter((r) => r.status !== "open");
+  const open = rows.filter((r) => r.status === "open" || r.status === "under_review");
+  const done = rows.filter((r) => !(r.status === "open" || r.status === "under_review"));
 
   return (
-    <div className="min-h-screen bg-paper">
-      <AdminNav />
-      <div className={ADMIN_SIDEBAR_OFFSET_CLASS}>
-        <div className="container mx-auto px-6 py-10 max-w-3xl">
-          <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-2">Disputes</h1>
-          <p className="font-body text-sm text-muted-foreground mb-8">
-            The payment stays held while a dispute is open. Read the sender's report, check with both people, then choose an outcome.
-            A refund only marks the payment as refunded; you send the money back yourself.
-          </p>
-          {loading && <p className="font-body text-sm text-muted-foreground">Loading...</p>}
-          <h2 className="font-display text-lg font-semibold mb-3">Open ({open.length})</h2>
-          <div className="grid gap-4 mb-10">
-            {!loading && open.length === 0 && <p className="font-body text-sm text-muted-foreground bg-card p-6 rounded-2xl border border-border">No open disputes.</p>}
-            {open.map((r) => (
-              <div key={r.id} className="p-5 rounded-xl border border-border bg-card">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-display text-sm font-bold text-foreground">{r.route}</p>
-                  <span className={`font-body text-xs font-semibold px-3 py-1 rounded-full ${r.kind === "not_received" ? "bg-red-100 text-red-700" : "bg-secondary text-muted-foreground"}`}>
-                    {r.kind === "not_received" ? "Item not received" : "Issue reported"}
-                  </span>
-                </div>
-                <p className="font-body text-sm text-slate mt-2">
-                  {r.sender} (sender) with {r.traveler} (traveler) · {new Date(r.created_at).toLocaleString()}
-                </p>
-                <p className="font-body text-sm text-foreground mt-3 whitespace-pre-wrap bg-secondary/50 rounded-lg p-3">{r.reason}</p>
-                <p className="font-body text-xs text-muted-foreground mt-3">
-                  Held: <strong className="text-foreground">{r.held != null ? money(r.held) : "-"}</strong> · Traveler's price: <strong className="text-foreground">{r.price != null ? money(r.price) : "-"}</strong>
-                </p>
-                <p className="font-body text-sm text-slate mt-2">Pay traveler to: {r.payout}</p>
-                <div className="mt-3">
-                  <EvidenceGallery requestId={r.request_id} compact />
-                </div>
-                <textarea
-                  rows={2}
-                  value={notes[r.id] ?? ""}
-                  onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
-                  placeholder="Note for your records (optional)"
-                  className="w-full mt-3 bg-background border border-border rounded-xl px-3 py-2 font-body text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-                />
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {OUTCOMES.map((o) => (
-                    <button key={o.key} disabled={busy === r.id} onClick={() => resolve(r, o.key)} className={`px-4 py-2 rounded-lg text-xs font-body font-semibold disabled:opacity-50 ${o.style}`}>
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+    <AdminPage title="Disputes" sub="EBAN keeps holding the money while you decide.">
+      {loading && <p className="font-body text-sm text-slate">Loading…</p>}
+      {!loading && open.length === 0 && <div className={`${adminCard} p-8 text-center font-body text-[15px] text-slate`}>No open disputes.</div>}
 
-          <button onClick={() => setShowResolved((v) => !v)} className="font-display text-lg font-semibold mb-3 text-left">
-            Resolved ({done.length}) {showResolved ? "▾" : "▸"}
+      <div className="space-y-5">
+        {open.map((r) => {
+          const chip = chipFor(r);
+          const lighter = r.wAccra != null && r.wArrival != null && r.wArrival < r.wAccra - 0.05;
+          return (
+            <article key={r.id} className={`${adminCard} max-w-[960px] p-5 md:p-6`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-body text-[19px] font-extrabold text-ink">{r.title}</p>
+                  <p className="font-body text-[13px] text-slate">{r.sender} (sender) · traveler {r.traveler} · {r.route} · opened {new Date(r.created_at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</p>
+                </div>
+                <span className={`rounded-full px-3 py-1.5 font-body text-[12px] font-bold ${chip.c}`}>{chip.t}</span>
+              </div>
+
+              <p className="mt-4 whitespace-pre-wrap rounded-2xl bg-paper p-4 font-body text-[15px] text-ink">{r.reason}</p>
+
+              <div className="mt-4">
+                <EvidenceGallery requestId={r.request_id} compact />
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-4">
+                <div className="rounded-xl bg-paper-2 p-3"><p className={adminLabel}>Weight in Accra</p><p className="font-body text-[16px] font-bold text-ink">{r.wAccra != null ? `${r.wAccra} kg` : "–"}</p></div>
+                <div className="rounded-xl bg-paper-2 p-3"><p className={adminLabel}>At arrivals</p><p className={`font-body text-[16px] font-bold ${lighter ? "text-kente" : "text-ink"}`}>{r.wArrival != null ? `${r.wArrival} kg` : "–"}</p></div>
+                <div className="rounded-xl bg-paper-2 p-3"><p className={adminLabel}>Seal</p><p className={`font-body text-[16px] font-bold ${r.sealIntact === false ? "text-kente" : "text-ink"}`}>{r.seal ?? "–"}{r.sealIntact === false ? " · broken" : r.sealIntact ? " · intact" : ""}</p></div>
+                <div className="rounded-xl bg-ink p-3 text-paper"><p className="font-body text-[11px] font-extrabold uppercase tracking-[0.14em] text-paper/70">Money held</p><p className="font-display text-[20px] text-brass">{r.held != null ? usdAdmin(r.held) : "–"}</p></div>
+              </div>
+              <p className="mt-3 font-body text-[13px] text-slate">Traveler's part {r.price != null ? usdAdmin(r.price) : "–"} · pay to: {r.payout}</p>
+
+              <label htmlFor={`note-${r.id}`} className="sr-only">Note for your records</label>
+              <textarea
+                id={`note-${r.id}`}
+                rows={2}
+                value={notes[r.id] ?? ""}
+                onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
+                placeholder="Note for your records (optional)"
+                className="mt-4 w-full resize-none rounded-xl border border-line bg-white px-3 py-2.5 font-body text-[14px] text-ink focus:border-ink focus:outline-none"
+              />
+              <div className="mt-4 grid gap-3 md:grid-cols-3">
+                {OUTCOMES.map((o) => (
+                  <button key={o.key} disabled={busy === r.id} onClick={() => resolve(r, o.key)} className={`min-h-[52px] rounded-2xl px-4 font-body text-[14px] font-bold disabled:opacity-50 ${o.style}`}>
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 font-body text-[12px] text-slate">A refund only marks the payment refunded. You send the money back yourself.</p>
+            </article>
+          );
+        })}
+      </div>
+
+      {done.length > 0 && (
+        <div className="mt-8">
+          <button onClick={() => setShowResolved((v) => !v)} className="inline-flex min-h-11 items-center gap-2 font-display text-[22px] text-ink">
+            Resolved ({done.length}) <ChevronDown className={`h-5 w-5 transition-transform ${showResolved ? "rotate-180" : ""}`} aria-hidden />
           </button>
           {showResolved && (
-            <div className="grid gap-3">
+            <div className={`${adminCard} mt-3 divide-y divide-line`}>
               {done.map((r) => (
-                <div key={r.id} className="p-4 rounded-xl border border-border bg-card font-body text-sm">
-                  <p className="font-semibold text-foreground">{r.route} · {r.resolution === "release" ? "Traveler paid" : r.resolution === "refund" ? "Sender refunded" : "Sent back to sender"}</p>
-                  <p className="text-xs text-muted-foreground mt-1">{r.reason}</p>
-                  {r.admin_note && <p className="text-xs text-foreground mt-1">Note: {r.admin_note}</p>}
+                <div key={r.id} className="px-5 py-3 font-body text-[14px]">
+                  <p className="font-bold text-ink">{r.title} · {r.resolution === "release" ? "Traveler paid" : r.resolution === "refund" ? "Sender refunded" : "Sent back to sender"}</p>
+                  <p className="text-[13px] text-slate">{r.reason}</p>
+                  {r.admin_note && <p className="text-[13px] text-ink">Note: {r.admin_note}</p>}
                 </div>
               ))}
             </div>
           )}
         </div>
-      </div>
-    </div>
+      )}
+    </AdminPage>
   );
 };
 

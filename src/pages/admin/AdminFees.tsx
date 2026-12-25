@@ -1,25 +1,36 @@
-import { useEffect, useState } from "react";
+// AD7 · Prices: one editable table. Each row is a weight; type what the traveler gets, the handling and what the
+// sender pays. EBAN's part is what's left. Weights in between rows are worked out smoothly (same in the database).
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
-import { AdminNav, ADMIN_SIDEBAR_OFFSET_CLASS } from "@/components/AdminNav";
+import { AdminPage, adminCard, adminLabel } from "@/components/AdminPage";
 import { errMsg, money } from "@/lib/marketplace";
-import { DEFAULT_PRICING, pricingJson, quote, usePricing, type Pricing } from "@/lib/pricing";
+import { DEFAULT_PRICING, pricingJson, quote, usePricing, type Pricing, type PriceRow } from "@/lib/pricing";
 import { setRatesCache, useCurrency } from "@/lib/currency";
 
-const PREVIEW = [1, 2, 3, 5, 8, 10, 15, 23];
-
-const input =
-  "w-full min-h-11 bg-background border border-border rounded-xl px-3 font-body text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
-const label = "font-body text-[13px] font-semibold text-foreground mb-1.5 block";
+const field = "w-full min-h-11 rounded-xl border border-line bg-white px-3 font-body text-[15px] text-ink focus:border-ink focus:outline-none";
+const cell = "w-full min-w-[84px] h-11 rounded-lg border border-white/15 bg-white/5 px-2.5 font-body text-[15px] text-paper focus:border-brass focus:bg-white/10 focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none";
 const num = (v: string) => (v === "" ? NaN : Number(v));
+const ok = (n: number) => Number.isFinite(n) && n >= 0;
+const START: PriceRow[] = [1, 2, 3, 5, 8, 10, 15, 23].map((kg) => {
+  const q = quote(kg, "eban_checked", DEFAULT_PRICING);
+  return { kg, traveler: q.traveler, handling: q.handling, total: q.total };
+});
 
-/** EBAN's prices: what travelers get by weight, EBAN's fee, handling for EBAN-checked parcels, and the route. */
 const AdminFees = () => {
   const loaded = usePricing();
   const [p, setP] = useState<Pricing>(DEFAULT_PRICING);
+  const [rows, setRows] = useState<PriceRow[]>(START);
   const [saving, setSaving] = useState(false);
-  useEffect(() => setP(loaded), [loaded]);
+  const [tryKg, setTryKg] = useState("4");
+  useEffect(() => {
+    setP(loaded);
+    setRows(loaded.table ?? [1, 2, 3, 5, 8, 10, 15, 23].filter((k) => k <= loaded.maxKg).map((kg) => {
+      const q = quote(kg, "eban_checked", loaded);
+      return { kg, traveler: q.traveler, handling: q.handling, total: q.total };
+    }));
+  }, [loaded]);
   const { rates } = useCurrency();
   const [mur, setMur] = useState("");
   const [fxDate, setFxDate] = useState("");
@@ -29,16 +40,28 @@ const AdminFees = () => {
   }, [rates]);
 
   const set = (patch: Partial<Pricing>) => setP((x) => ({ ...x, ...patch }));
+  const setRow = (i: number, patch: Partial<PriceRow>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const rowProblem = (r: PriceRow) =>
+    !(Number.isFinite(r.kg) && r.kg > 0) ? "Weight must be more than 0"
+    : ![r.traveler, r.handling, r.total].every(ok) ? "Fill in every price"
+    : r.total < r.traveler + r.handling ? "Sender pays is less than traveler + handling"
+    : null;
+  const dupKg = new Set(rows.map((r) => r.kg)).size !== rows.length;
+  const tableOk = rows.length > 0 && rows.every((r) => !rowProblem(r)) && !dupKg;
   const valid =
-    p.fee.percent >= 0 && p.fee.percent <= 50 && p.fee.minimum >= 0 && p.firstKg >= 0 && p.maxKg > 0 &&
-    p.bands.every((b) => b.upto > 1 && b.per_kg >= 0) && p.handling.every((h) => h.upto > 0 && h.fee >= 0) &&
+    tableOk && p.maxKg > 0 && p.fee.percent >= 0 && p.fee.percent <= 50 && p.fee.minimum >= 0 &&
     [p.route.origin_city, p.route.origin_country, p.route.destination_country].every((x) => x.trim().length > 1) &&
     Number(mur) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(fxDate);
+
+  const draft: Pricing = useMemo(() => ({ ...p, table: tableOk ? rows : p.table }), [p, rows, tableOk]);
+  const tk = Number(tryKg.replace(",", "."));
+  const tq = tk > 0 && tk <= p.maxKg ? quote(tk, "eban_checked", draft) : null;
+  const biggest = Math.max(0, ...rows.map((r) => r.kg || 0));
 
   const save = async () => {
     if (!valid) return;
     setSaving(true);
-    const sorted: Pricing = { ...p, bands: [...p.bands].sort((a, b) => a.upto - b.upto), handling: [...p.handling].sort((a, b) => a.upto - b.upto) };
+    const sorted: Pricing = { ...p, table: [...rows].sort((a, b) => a.kg - b.kg) };
     const { error } = await (supabase as any)
       .from("platform_settings")
       .update({
@@ -54,126 +77,136 @@ const AdminFees = () => {
     setSaving(false);
     if (error) return toast({ title: "Couldn't save", description: errMsg(error), variant: "destructive" });
     setP(sorted);
+    setRows(sorted.table!);
     setRatesCache({ MUR: Number(mur), updated: fxDate });
     toast({ title: "Prices saved", description: "New and unpaid parcels use them now. Paid parcels keep their price." });
   };
 
+  const saveBtn = (
+    <button onClick={save} disabled={!valid || saving} className="min-h-[52px] rounded-2xl bg-brass px-8 font-body text-[16px] font-extrabold text-ink shadow-[0_10px_24px_-14px_rgba(212,160,23,.9)] hover:brightness-105 disabled:opacity-50">
+      {saving ? "Saving…" : "Save prices"}
+    </button>
+  );
+
   return (
-    <div className="min-h-screen bg-paper">
-      <AdminNav />
-      <div className={ADMIN_SIDEBAR_OFFSET_CLASS}>
-        <div className="container mx-auto px-4 sm:px-6 py-10 max-w-3xl space-y-6">
-          <div>
-            <h1 className="font-display text-3xl md:text-[38px] leading-tight text-ink">Prices</h1>
-            <p className="font-body text-sm text-muted-foreground mt-1">One price per weight. Senders see the total; travelers see what they get.</p>
-          </div>
-
-          {/* Preview first: the numbers people actually see. */}
-          <div className="rounded-2xl bg-ink text-paper overflow-hidden">
-            <p className="px-5 pt-4 font-body text-[12px] font-bold tracking-[0.14em] text-brass">WHAT PEOPLE SEE</p>
-            <div className="overflow-x-auto">
-              <table className="w-full font-body text-sm mt-2">
-                <thead className="text-paper/60 text-left">
-                  <tr>
-                    <th className="px-5 py-2 font-medium">Weight</th>
-                    <th className="px-3 py-2 font-medium">Traveler</th>
-                    <th className="px-3 py-2 font-medium">Fee</th>
-                    <th className="px-3 py-2 font-medium">Handling</th>
-                    <th className="px-3 py-2 font-medium text-brass">Sender pays</th>
-                    <th className="px-5 py-2 font-medium">Direct</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {PREVIEW.filter((kg) => kg <= p.maxKg).map((kg) => {
-                    const q = quote(kg, "eban_checked", p);
-                    return (
-                      <tr key={kg} className="border-t border-white/10">
-                        <td className="px-5 py-2.5 font-semibold">{kg} kg</td>
-                        <td className="px-3 py-2.5">{money(q.traveler)}</td>
-                        <td className="px-3 py-2.5">{money(q.fee)}</td>
-                        <td className="px-3 py-2.5">{money(q.handling)}</td>
-                        <td className="px-3 py-2.5 font-display text-lg text-brass">{money(q.total)}</td>
-                        <td className="px-5 py-2.5 text-paper/70">{money(quote(kg, "direct", p).total)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+    <AdminPage title="Prices" sub="One price per weight. Senders see what they pay; travelers see what they get." action={saveBtn}>
+      <div className="space-y-6">
+        {/* The table people see, editable */}
+        <section className="overflow-hidden rounded-3xl bg-ink text-paper shadow-[0_30px_60px_-40px_rgba(12,17,25,.8)]">
+          <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 md:px-6">
+            <div>
+              <p className="font-body text-[12px] font-extrabold tracking-[0.14em] text-brass">WHAT PEOPLE SEE · TAP A PRICE TO CHANGE IT</p>
+              <p className="mt-1 font-body text-[13px] text-paper/60">EBAN keeps what's left after the traveler and handling. In-between weights are worked out smoothly.</p>
             </div>
           </div>
-
-          <section className="bg-card border border-border rounded-2xl p-5 space-y-4">
-            <h2 className="font-display text-xl text-ink">What the traveler gets</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="pf-first" className={label}>First kg (USD)</label>
-                <input id="pf-first" type="number" min="0" step="0.5" className={input} value={p.firstKg} onChange={(e) => set({ firstKg: num(e.target.value) })} />
-              </div>
-              <div>
-                <label htmlFor="pf-max" className={label}>Heaviest parcel (kg)</label>
-                <input id="pf-max" type="number" min="1" step="1" className={input} value={p.maxKg} onChange={(e) => set({ maxKg: num(e.target.value) })} />
-              </div>
-            </div>
-            <p className="font-body text-[13px] text-muted-foreground">Then each extra kg, up to:</p>
-            {p.bands.map((b, i) => (
-              <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-3 items-end">
-                <div>
-                  <label htmlFor={`pf-bu${i}`} className={label}>Up to (kg)</label>
-                  <input id={`pf-bu${i}`} type="number" min="1" step="0.5" className={input} value={b.upto} onChange={(e) => set({ bands: p.bands.map((x, j) => (j === i ? { ...x, upto: num(e.target.value) } : x)) })} />
-                </div>
-                <div>
-                  <label htmlFor={`pf-bp${i}`} className={label}>USD per kg</label>
-                  <input id={`pf-bp${i}`} type="number" min="0" step="0.5" className={input} value={b.per_kg} onChange={(e) => set({ bands: p.bands.map((x, j) => (j === i ? { ...x, per_kg: num(e.target.value) } : x)) })} />
-                </div>
-                <button type="button" aria-label={`Remove band up to ${b.upto} kg`} onClick={() => set({ bands: p.bands.filter((_, j) => j !== i) })} className="min-h-11 w-11 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:text-destructive">
-                  <Trash2 className="w-4 h-4" aria-hidden />
-                </button>
-              </div>
-            ))}
-            <button type="button" onClick={() => set({ bands: [...p.bands, { upto: (p.bands[p.bands.length - 1]?.upto ?? 1) + 5, per_kg: 5 }] })} className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-xl border border-border font-body text-sm font-semibold">
-              <Plus className="w-4 h-4" aria-hidden /> Add a band
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[640px] font-body text-[14px]">
+              <thead className="text-left text-paper/60">
+                <tr>
+                  <th className="px-5 py-2 font-medium md:px-6">Weight (kg)</th>
+                  <th className="px-2 py-2 font-medium">Traveler gets</th>
+                  <th className="px-2 py-2 font-medium">Handling</th>
+                  <th className="px-2 py-2 font-medium text-brass">Sender pays</th>
+                  <th className="px-2 py-2 font-medium">EBAN keeps</th>
+                  <th className="w-12 px-3 py-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => {
+                  const keeps = Math.round((r.total - r.traveler - r.handling) * 100) / 100;
+                  const prob = rowProblem(r) || (dupKg && rows.filter((x) => x.kg === r.kg).length > 1 ? "Two rows have this weight" : null);
+                  return (
+                    <tr key={i} className="border-t border-white/10 align-top">
+                      <td className="px-5 py-2 md:px-6">
+                        <input aria-label={`Row ${i + 1} weight in kg`} type="number" min="0.5" step="0.5" inputMode="decimal" className={`${cell} font-bold`} value={Number.isNaN(r.kg) ? "" : r.kg} onChange={(e) => setRow(i, { kg: num(e.target.value) })} />
+                      </td>
+                      {(["traveler", "handling"] as const).map((k) => (
+                        <td key={k} className="px-2 py-2">
+                          <div className="relative">
+                            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-paper/50">$</span>
+                            <input aria-label={`${r.kg} kg ${k === "traveler" ? "traveler gets" : "handling"}`} type="number" min="0" step="0.5" inputMode="decimal" className={`${cell} pl-6`} value={Number.isNaN(r[k]) ? "" : r[k]} onChange={(e) => setRow(i, { [k]: num(e.target.value) })} />
+                          </div>
+                        </td>
+                      ))}
+                      <td className="px-2 py-2">
+                        <div className="relative">
+                          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-brass/70">$</span>
+                          <input aria-label={`${r.kg} kg sender pays`} type="number" min="0" step="1" inputMode="decimal" className={`${cell} pl-6 border-brass/40 font-display text-[18px] text-brass`} value={Number.isNaN(r.total) ? "" : r.total} onChange={(e) => setRow(i, { total: num(e.target.value) })} />
+                        </div>
+                      </td>
+                      <td className="px-2 py-2">
+                        <p className={`flex h-11 items-center ${prob ? "text-[#FF9C8F]" : "text-paper/80"}`}>{Number.isFinite(keeps) ? money(keeps) : "–"}</p>
+                        {prob && <p className="-mt-1 max-w-[160px] text-[12px] leading-tight text-[#FF9C8F]">{prob}</p>}
+                      </td>
+                      <td className="px-3 py-2">
+                        <button type="button" aria-label={`Remove the ${r.kg} kg row`} disabled={rows.length <= 1} onClick={() => setRows((x) => x.filter((_, j) => j !== i))} className="flex h-11 w-11 items-center justify-center rounded-lg text-paper/50 hover:bg-white/10 hover:text-[#FF9C8F] disabled:opacity-30">
+                          <Trash2 className="h-4 w-4" aria-hidden />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-5 py-4 md:px-6">
+            <button
+              type="button"
+              onClick={() => {
+                const last = [...rows].sort((a, b) => a.kg - b.kg).pop();
+                setRows((x) => [...x, last ? { kg: last.kg + 1, traveler: last.traveler, handling: last.handling, total: last.total } : { kg: 1, traveler: 16, handling: 8, total: 27 }]);
+              }}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 px-4 font-body text-[14px] font-bold text-paper hover:border-brass hover:text-brass"
+            >
+              <Plus className="h-4 w-4" aria-hidden /> Add a weight
             </button>
-          </section>
-
-          <section className="bg-card border border-border rounded-2xl p-5 space-y-4">
-            <h2 className="font-display text-xl text-ink">EBAN's fee</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="pf-pct" className={label}>% of the traveler's pay</label>
-                <input id="pf-pct" type="number" min="0" max="50" step="0.5" className={input} value={p.fee.percent} onChange={(e) => set({ fee: { ...p.fee, percent: num(e.target.value) } })} />
-              </div>
-              <div>
-                <label htmlFor="pf-min" className={label}>At least (USD)</label>
-                <input id="pf-min" type="number" min="0" step="0.5" className={input} value={p.fee.minimum} onChange={(e) => set({ fee: { ...p.fee, minimum: num(e.target.value) } })} />
-              </div>
+            <div className="flex flex-wrap items-center gap-3 font-body text-[14px]">
+              <label htmlFor="pf-try" className="whitespace-nowrap text-paper/70">Try a weight</label>
+              <input id="pf-try" inputMode="decimal" value={tryKg} onChange={(e) => setTryKg(e.target.value.replace(/[^0-9.,]/g, "").slice(0, 5))} className="h-11 w-20 rounded-lg border border-white/15 bg-white/5 px-2 text-center font-body text-[15px] text-paper focus:border-brass focus:outline-none" />
+              <span className="whitespace-nowrap text-paper/70">kg →</span>
+              {tq ? (
+                <span className="text-paper">
+                  sender pays <b className="font-display text-[18px] text-brass">{money(tq.total)}</b> · traveler gets <b>{money(tq.traveler)}</b>
+                </span>
+              ) : (
+                <span className="text-paper/60">up to {p.maxKg} kg</span>
+              )}
             </div>
-          </section>
+          </div>
+        </section>
 
-          <section className="bg-card border border-border rounded-2xl p-5 space-y-4">
-            <h2 className="font-display text-xl text-ink">Handling (EBAN-checked)</h2>
-            <p className="font-body text-[13px] text-muted-foreground -mt-2">Covers getting the parcel to the traveler.</p>
-            {p.handling.map((h, i) => (
-              <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-3 items-end">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className={`${adminCard} space-y-4 p-5`}>
+            <h2 className="font-display text-[22px] text-ink">Parcels</h2>
+            <div>
+              <label htmlFor="pf-max" className={`${adminLabel} mb-1.5 block`}>Heaviest parcel (kg)</label>
+              <input id="pf-max" type="number" min="1" step="1" className={field} value={Number.isNaN(p.maxKg) ? "" : p.maxKg} onChange={(e) => set({ maxKg: num(e.target.value) })} />
+              {biggest > 0 && biggest < p.maxKg && <p className="mt-1.5 font-body text-[13px] text-brass-deep">Parcels over {biggest} kg pay the {biggest} kg price. Add a {p.maxKg} kg row to price them.</p>}
+            </div>
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 font-body text-[14px]">
+              <input type="checkbox" className="mt-1 h-5 w-5 accent-[#0C1119]" checked={p.allowPriceChanges} onChange={(e) => set({ allowPriceChanges: e.target.checked })} />
+              <span>
+                <span className="block font-bold text-ink">Let travelers change the price</span>
+                <span className="text-slate">Off: everyone pays the table above.</span>
+              </span>
+            </label>
+            {p.allowPriceChanges && (
+              <div className="grid grid-cols-2 gap-3 rounded-2xl bg-paper p-3">
+                <p className="col-span-2 font-body text-[13px] text-slate">EBAN's fee when a traveler sets their own price:</p>
                 <div>
-                  <label htmlFor={`pf-hu${i}`} className={label}>Up to (kg)</label>
-                  <input id={`pf-hu${i}`} type="number" min="0.5" step="0.5" className={input} value={h.upto} onChange={(e) => set({ handling: p.handling.map((x, j) => (j === i ? { ...x, upto: num(e.target.value) } : x)) })} />
+                  <label htmlFor="pf-pct" className={`${adminLabel} mb-1.5 block`}>% of their price</label>
+                  <input id="pf-pct" type="number" min="0" max="50" step="0.5" className={field} value={p.fee.percent} onChange={(e) => set({ fee: { ...p.fee, percent: num(e.target.value) } })} />
                 </div>
                 <div>
-                  <label htmlFor={`pf-hf${i}`} className={label}>Handling (USD)</label>
-                  <input id={`pf-hf${i}`} type="number" min="0" step="0.5" className={input} value={h.fee} onChange={(e) => set({ handling: p.handling.map((x, j) => (j === i ? { ...x, fee: num(e.target.value) } : x)) })} />
+                  <label htmlFor="pf-min" className={`${adminLabel} mb-1.5 block`}>At least (USD)</label>
+                  <input id="pf-min" type="number" min="0" step="0.5" className={field} value={p.fee.minimum} onChange={(e) => set({ fee: { ...p.fee, minimum: num(e.target.value) } })} />
                 </div>
-                <button type="button" aria-label={`Remove handling up to ${h.upto} kg`} onClick={() => set({ handling: p.handling.filter((_, j) => j !== i) })} className="min-h-11 w-11 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:text-destructive">
-                  <Trash2 className="w-4 h-4" aria-hidden />
-                </button>
               </div>
-            ))}
-            <button type="button" onClick={() => set({ handling: [...p.handling, { upto: (p.handling[p.handling.length - 1]?.upto ?? 0) + 5, fee: 10 }] })} className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-xl border border-border font-body text-sm font-semibold">
-              <Plus className="w-4 h-4" aria-hidden /> Add a step
-            </button>
+            )}
           </section>
 
-          <section className="bg-card border border-border rounded-2xl p-5 space-y-4">
-            <h2 className="font-display text-xl text-ink">Route</h2>
+          <section className={`${adminCard} space-y-4 p-5`}>
+            <h2 className="font-display text-[22px] text-ink">Route and rupees</h2>
             <div className="grid grid-cols-2 gap-3">
               {([
                 ["origin_city", "From (city)"],
@@ -182,43 +215,27 @@ const AdminFees = () => {
                 ["destination_country", "To (country)"],
               ] as const).map(([k, l]) => (
                 <div key={k}>
-                  <label htmlFor={`pf-${k}`} className={label}>{l}</label>
-                  <input id={`pf-${k}`} className={input} value={p.route[k]} onChange={(e) => set({ route: { ...p.route, [k]: e.target.value } })} />
+                  <label htmlFor={`pf-${k}`} className={`${adminLabel} mb-1.5 block`}>{l}</label>
+                  <input id={`pf-${k}`} className={field} value={p.route[k]} onChange={(e) => set({ route: { ...p.route, [k]: e.target.value } })} />
                 </div>
               ))}
-            </div>
-            <label className="flex items-start gap-3 font-body text-sm cursor-pointer min-h-11">
-              <input type="checkbox" className="mt-1 w-5 h-5" checked={p.allowPriceChanges} onChange={(e) => set({ allowPriceChanges: e.target.checked })} />
-              <span>
-                <span className="font-semibold text-foreground block">Let travelers change the price</span>
-                <span className="text-muted-foreground">Off: everyone pays the table above.</span>
-              </span>
-            </label>
-          </section>
-
-          <section className="bg-card border border-border rounded-2xl p-5 space-y-4">
-            <h2 className="font-display text-xl text-ink">Rupees</h2>
-            <p className="font-body text-[13px] text-muted-foreground -mt-2">People can see prices in Rs. EBAN still charges in US dollars.</p>
-            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="pf-mur" className={label}>Rs for $1</label>
-                <input id="pf-mur" type="number" min="1" step="0.1" className={input} value={mur} onChange={(e) => setMur(e.target.value)} />
+                <label htmlFor="pf-mur" className={`${adminLabel} mb-1.5 block`}>Rs for $1</label>
+                <input id="pf-mur" type="number" min="1" step="0.1" className={field} value={mur} onChange={(e) => setMur(e.target.value)} />
               </div>
               <div>
-                <label htmlFor="pf-fxdate" className={label}>Rates updated</label>
-                <input id="pf-fxdate" type="date" className={input} value={fxDate} onChange={(e) => setFxDate(e.target.value)} />
+                <label htmlFor="pf-fxdate" className={`${adminLabel} mb-1.5 block`}>Rates updated</label>
+                <input id="pf-fxdate" type="date" className={field} value={fxDate} onChange={(e) => setFxDate(e.target.value)} />
               </div>
             </div>
-            {Number(mur) > 0 && <p className="font-body text-[13px] text-muted-foreground">$72 shows as Rs {Math.round(72 * Number(mur)).toLocaleString("en-US")}.</p>}
+            <p className="font-body text-[13px] text-slate">People can see prices in Rs. EBAN still charges in US dollars.{Number(mur) > 0 && ` $72 shows as Rs ${Math.round(72 * Number(mur)).toLocaleString("en-US")}.`}</p>
           </section>
-
-          {!valid && <p role="alert" className="font-body text-sm text-destructive">Check the numbers: bands need a weight over 1 kg, and the route needs all three places, and the rupee rate needs a number and a date.</p>}
-          <button onClick={save} disabled={!valid || saving} className="w-full sm:w-auto min-h-[52px] bg-gradient-gold text-accent-foreground font-body text-base font-bold px-8 rounded-2xl hover:opacity-90 disabled:opacity-50">
-            {saving ? "Saving..." : "Save prices"}
-          </button>
         </div>
+
+        {!valid && <p role="alert" className="font-body text-[14px] text-kente">Fix the rows marked in red, and check the route and the rupee rate, then save.</p>}
+        <div className="md:hidden">{saveBtn}</div>
       </div>
-    </div>
+    </AdminPage>
   );
 };
 

@@ -1,21 +1,16 @@
-import { useEffect, useState, useCallback } from "react";
-import { Smartphone, Landmark, AlertTriangle } from "lucide-react";
+// AD4 · Traveler payouts: who's owed, where to send it, then "I've paid them".
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Landmark, MessageCircle, Smartphone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
-import { AdminNav, ADMIN_SIDEBAR_OFFSET_CLASS } from "@/components/AdminNav";
+import { AdminPage, adminCard, adminLabel, usdAdmin } from "@/components/AdminPage";
 import { CopyButton } from "@/components/CopyButton";
 import { useLiveRefresh } from "@/lib/liveRefresh";
-import { errMsg, money } from "@/lib/marketplace";
+import { errMsg } from "@/lib/marketplace";
 import { paymentReference } from "@/lib/paymentConfig";
+import { waHref } from "@/lib/maps";
 
-type Traveler = {
-  name: string | null;
-  phone: string | null;
-  payout_method: string | null;
-  payout_account_name: string | null;
-  payout_account_number: string | null;
-  payout_provider: string | null;
-};
+type Traveler = { name: string | null; phone: string | null; payout_method: string | null; payout_account_name: string | null; payout_account_number: string | null; payout_provider: string | null };
 type Payout = {
   id: string;
   request_id: string;
@@ -23,30 +18,28 @@ type Payout = {
   status: string;
   created_at: string;
   traveller_profiles: Traveler | null;
-  delivery_requests: { origin_city: string; destination_city: string } | null;
+  delivery_requests: { origin_city: string; destination_city: string; item_type: string | null; weight_kg: number | null } | null;
 };
+type Missing = { id: string; name: string | null; phone: string | null; parcels: number };
 
-const ago = (iso: string) => {
+const waiting = (iso: string) => {
   const h = Math.floor((Date.now() - new Date(iso).getTime()) / 3600000);
-  return h < 1 ? "just now" : h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
+  return h < 1 ? "just now" : h < 24 ? `${h} h` : `${Math.floor(h / 24)} d`;
 };
+const masked = (n: string) => (n.length > 4 ? `••• ${n.slice(-4)}` : n);
 
-/**
- * Traveler payouts. A payout is created automatically when the sender confirms receipt (or the payment
- * auto-releases). Send the money by mobile money or bank, then tick it off: the traveler is notified.
- */
 const AdminPayouts = () => {
   const [rows, setRows] = useState<Payout[]>([]);
+  const [missing, setMissing] = useState<Missing[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  // Travelers carrying a booked parcel who haven't said where to send their money yet.
-  const [missing, setMissing] = useState<{ id: string; name: string | null; phone: string | null; parcels: number }[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data } = await (supabase as any)
       .from("payouts")
       .select(
-        "id, request_id, amount, status, created_at, traveller_profiles:traveller_id(name, phone, payout_method, payout_account_name, payout_account_number, payout_provider), delivery_requests:request_id(origin_city, destination_city)",
+        "id, request_id, amount, status, created_at, traveller_profiles:traveller_id(name, phone, payout_method, payout_account_name, payout_account_number, payout_provider), delivery_requests:request_id(origin_city, destination_city, item_type, weight_kg)",
       )
       .order("created_at", { ascending: true });
     setRows((data as Payout[]) ?? []);
@@ -54,151 +47,182 @@ const AdminPayouts = () => {
       .from("delivery_requests")
       .select("id, traveller_profiles:matched_traveller_id(id, name, phone, payout_account_number)")
       .in("status", ["accepted_by_traveller", "paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered"]);
-    const byTraveler = new Map<string, { id: string; name: string | null; phone: string | null; parcels: number }>();
+    const by = new Map<string, Missing>();
     for (const r of (booked ?? []) as any[]) {
       const t = r.traveller_profiles;
       if (!t || t.payout_account_number) continue;
-      const cur = byTraveler.get(t.id) ?? { id: t.id, name: t.name, phone: t.phone, parcels: 0 };
+      const cur = by.get(t.id) ?? { id: t.id, name: t.name, phone: t.phone, parcels: 0 };
       cur.parcels += 1;
-      byTraveler.set(t.id, cur);
+      by.set(t.id, cur);
     }
-    setMissing([...byTraveler.values()]);
+    setMissing([...by.values()]);
     setLoading(false);
   }, []);
   useLiveRefresh(load);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const setStatus = async (p: Payout, status: "paid" | "failed" | "pending") => {
-    if (status === "paid" && !window.confirm(`Have you already sent ${money(p.amount)} to ${p.traveller_profiles?.name ?? "the traveler"}? They'll be told it's on its way.`)) return;
+    if (status === "paid" && !window.confirm(`Have you already sent ${usdAdmin(p.amount)} to ${p.traveller_profiles?.name ?? "the traveler"}? They'll be told it's on its way.`)) return;
     setBusy(p.id);
     const { error } = await supabase.from("payouts").update({ status }).eq("id", p.id);
     setBusy(null);
-    if (error) { toast({ title: "Couldn't update the payout", description: errMsg(error), variant: "destructive" }); return; }
+    if (error) return toast({ title: "Couldn't update the payout", description: errMsg(error), variant: "destructive" });
     toast({ title: status === "paid" ? "Marked paid. The traveler has been told." : status === "failed" ? "Marked as failed." : "Back on the to-pay list." });
     load();
   };
 
   const toPay = rows.filter((r) => r.status === "pending" || r.status === "processing" || r.status === "failed");
-  const paid = rows.filter((r) => r.status === "paid").reverse().slice(0, 20);
-  const totalOwed = toPay.reduce((s, r) => s + Number(r.amount || 0), 0);
+  const paid = rows.filter((r) => r.status === "paid");
+  const owed = toPay.reduce((s, r) => s + Number(r.amount || 0), 0);
+  const owedPeople = new Set(toPay.map((r) => r.traveller_profiles?.name ?? r.id)).size;
+  const paidTotal = paid.reduce((s, r) => s + Number(r.amount || 0), 0);
+  const noDetails = new Set([...missing.map((m) => m.id), ...toPay.filter((r) => !r.traveller_profiles?.payout_account_number).map((r) => r.traveller_profiles?.name ?? r.id)]).size;
+
+  const wa = (phone: string | null, name: string | null) =>
+    phone ? waHref(phone, `Hi ${name?.split(" ")[0] ?? ""}, it's EBAN. Please add your bank details on your Earnings page in the EBAN app so we can send your money.`) : null;
 
   return (
-    <div className={`min-h-screen bg-paper ${ADMIN_SIDEBAR_OFFSET_CLASS}`}>
-      <AdminNav />
-      <div className="container mx-auto px-4 sm:px-6 py-10 max-w-3xl">
-        <h1 className="font-display text-3xl md:text-[34px] leading-tight text-ink mb-2">Traveler payouts</h1>
-        <p className="font-body text-sm text-muted-foreground mb-6">Send the money, put the reference in the note, then tap "I've paid them".</p>
-
-        {missing.length > 0 && (
-          <div className="mb-8 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 font-body">
-            <p className="flex items-center gap-2 font-semibold text-amber-900"><AlertTriangle className="w-4 h-4" aria-hidden /> No payout details yet</p>
-            <ul className="mt-2 space-y-1 text-sm text-amber-900">
-              {missing.map((m) => (
-                <li key={m.id}>
-                  <strong>{m.name ?? "Traveler"}</strong> · {m.parcels} booked parcel{m.parcels === 1 ? "" : "s"}{m.phone ? ` · ${m.phone}` : ""}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs text-amber-800">They see a reminder in the app. A message speeds it up.</p>
-          </div>
-        )}
-
-        {loading && <p className="font-body text-sm text-muted-foreground" role="status">Loading...</p>}
-
-        <div className="flex items-baseline justify-between gap-3 mb-3">
-          <h2 className="font-display text-lg font-semibold">To pay ({toPay.length})</h2>
-          {toPay.length > 0 && <p className="font-body text-sm text-slate">Total owed: <strong className="text-ink">{money(totalOwed)}</strong></p>}
+    <AdminPage title="Traveler payouts" sub={`Send the money, put the reference in the note, then tap "I've paid them".`}>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl bg-ink p-5 text-paper">
+          <p className="font-body text-[11px] font-extrabold uppercase tracking-[0.12em] text-paper/70">Total owed</p>
+          <p className="mt-1 font-display text-[36px] leading-tight text-brass">{usdAdmin(owed)}</p>
+          <p className="font-body text-[13px] text-paper/75">{owedPeople} traveler{owedPeople === 1 ? "" : "s"} · {toPay.length} parcel{toPay.length === 1 ? "" : "s"}</p>
         </div>
-        <div className="grid gap-3 mb-10">
-          {!loading && toPay.length === 0 && (
-            <p className="font-body text-sm text-muted-foreground bg-card p-6 rounded-2xl border border-border">Nobody is waiting to be paid.</p>
-          )}
+        <div className={`${adminCard} p-5`}>
+          <p className={adminLabel}>Paid so far</p>
+          <p className="mt-1 font-display text-[36px] leading-tight text-ink">{usdAdmin(paidTotal)}</p>
+          <p className="font-body text-[13px] text-slate">{paid.length} parcel{paid.length === 1 ? "" : "s"}</p>
+        </div>
+        <div className={`rounded-2xl p-5 ${noDetails ? "bg-[#FFF3D6] text-brass-deep" : "border border-line bg-white text-ink"}`}>
+          <p className="font-body text-[11px] font-extrabold uppercase tracking-[0.12em] opacity-80">Missing bank details</p>
+          <p className="mt-1 font-display text-[36px] leading-tight">{noDetails}</p>
+          <p className="font-body text-[13px] opacity-80">They see a reminder in the app</p>
+        </div>
+      </div>
+
+      <h2 className="mb-3 mt-8 font-display text-[22px] text-ink">To pay ({toPay.length})</h2>
+      {loading ? (
+        <p className="font-body text-sm text-slate" role="status">Loading…</p>
+      ) : toPay.length === 0 ? (
+        <div className={`${adminCard} p-8 text-center font-body text-[15px] text-slate`}>Nobody is waiting to be paid.</div>
+      ) : (
+        <div className={`${adminCard} divide-y divide-line overflow-hidden`}>
+          <div className="hidden grid-cols-[1.2fr_1.4fr_110px_200px] gap-4 bg-paper/60 px-5 py-3 md:grid">
+            {["Traveler · for", "Send to", "Amount", ""].map((h) => <p key={h} className={adminLabel}>{h}</p>)}
+          </div>
           {toPay.map((r) => {
             const t = r.traveller_profiles;
             const momo = t?.payout_method === "mobile_money";
             const old = Date.now() - new Date(r.created_at).getTime() > 24 * 3600000;
+            const d = r.delivery_requests;
+            const ref = paymentReference(r.request_id);
+            const isOpen = open === r.id;
             return (
-              <div key={r.id} className={`p-5 rounded-xl border bg-card ${r.status === "failed" ? "border-destructive/40" : "border-border"}`}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-display text-2xl font-bold text-ink">{money(r.amount)}</span>
-                  <span className="font-body text-sm text-slate">to {t?.name ?? "Traveler"}</span>
-                  <span className={`ml-auto font-body text-xs font-semibold px-2.5 py-1 rounded-full ${old ? "bg-red-100 text-red-700" : "bg-secondary text-muted-foreground"}`}>
-                    Waiting {ago(r.created_at)}
-                  </span>
-                </div>
-                <p className="font-body text-xs text-slate mt-1">
-                  {r.delivery_requests?.origin_city} → {r.delivery_requests?.destination_city} · reference{" "}
-                  <span className="font-mono font-semibold text-ink">{paymentReference(r.request_id)}</span>
-                  {r.status === "failed" && <span className="text-destructive font-semibold"> · last attempt failed</span>}
-                </p>
-
-                {t?.payout_account_number ? (
-                  <div className="mt-3 rounded-lg bg-secondary/50 p-3 font-body text-sm">
-                    <p className="flex items-center gap-2 font-semibold text-ink">
-                      {momo ? <Smartphone className="w-4 h-4" aria-hidden /> : <Landmark className="w-4 h-4" aria-hidden />}
-                      {momo ? "Mobile money" : "Bank"}{t.payout_provider ? ` · ${t.payout_provider}` : ""}
+              <div key={r.id} className={r.status === "failed" ? "bg-[#FBE9E4]/40" : ""}>
+                <div className="grid gap-3 px-5 py-4 md:grid-cols-[1.2fr_1.4fr_110px_200px] md:items-center md:gap-4">
+                  <div className="min-w-0">
+                    <p className="font-body text-[15px] font-bold text-ink">{t?.name ?? "Traveler"}</p>
+                    <p className="font-body text-[12px] text-slate">
+                      {[d?.item_type, d?.weight_kg ? `${d.weight_kg} kg` : null, d ? `${d.origin_city} → ${d.destination_city}` : null].filter(Boolean).join(" · ")}
                     </p>
-                    <div className="mt-2 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs text-muted-foreground">{momo ? "Number" : "Account number"}</p>
-                        <p className="font-mono font-bold text-ink break-all">{t.payout_account_number}</p>
+                    <p className={`mt-1 inline-block rounded-full px-2 py-0.5 font-body text-[11px] font-bold ${old ? "bg-red-100 text-red-700" : "bg-paper-2 text-slate"}`}>
+                      Waiting {waiting(r.created_at)}{r.status === "failed" ? " · last transfer failed" : ""}
+                    </p>
+                  </div>
+                  <div className="min-w-0 font-body text-[14px]">
+                    {t?.payout_account_number ? (
+                      <button type="button" onClick={() => setOpen(isOpen ? null : r.id)} className="text-left">
+                        <span className="flex items-center gap-1.5 font-bold text-ink">
+                          {momo ? <Smartphone className="h-4 w-4" aria-hidden /> : <Landmark className="h-4 w-4" aria-hidden />}
+                          {t.payout_provider ?? (momo ? "Mobile money" : "Bank")} · {t.payout_account_name ?? t.name}
+                        </span>
+                        <span className="block text-[12px] text-slate">
+                          {momo ? "Number" : "Account"} {isOpen ? t.payout_account_number : masked(t.payout_account_number)} · ref <span className="font-mono font-bold text-ink">{ref}</span>{" "}
+                          <span className="font-bold text-brass-deep underline">{isOpen ? "hide" : "show"}</span>
+                        </span>
+                      </button>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-[#F7E7BE] px-2.5 py-1 text-[12px] font-bold text-brass-deep">No bank details yet</span>
+                        {wa(t?.phone ?? null, t?.name ?? null) && (
+                          <a href={wa(t?.phone ?? null, t?.name ?? null)!} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-bold text-forest underline">
+                            <MessageCircle className="h-4 w-4" aria-hidden /> Remind on WhatsApp
+                          </a>
+                        )}
                       </div>
+                    )}
+                  </div>
+                  <p className="font-display text-[22px] text-ink">{usdAdmin(r.amount)}</p>
+                  <div className="flex flex-wrap gap-2 md:justify-end">
+                    <button onClick={() => setStatus(r, "paid")} disabled={busy === r.id || !t?.payout_account_number} className="min-h-11 rounded-xl bg-ink px-4 font-body text-[14px] font-bold text-paper hover:brightness-125 disabled:opacity-40">
+                      I've paid them
+                    </button>
+                    {r.status !== "failed" ? (
+                      <button onClick={() => setStatus(r, "failed")} disabled={busy === r.id} className="min-h-11 rounded-xl border border-line px-3 font-body text-[13px] font-bold text-slate hover:text-kente disabled:opacity-50">
+                        Failed
+                      </button>
+                    ) : (
+                      <button onClick={() => setStatus(r, "pending")} disabled={busy === r.id} className="min-h-11 rounded-xl border border-line px-3 font-body text-[13px] font-bold text-slate disabled:opacity-50">
+                        Try again
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {isOpen && t?.payout_account_number && (
+                  <div className="mx-5 mb-4 grid gap-3 rounded-2xl bg-paper p-4 font-body text-[14px] sm:grid-cols-3">
+                    <div className="flex items-center justify-between gap-2 sm:block">
+                      <div><p className={adminLabel}>{momo ? "Number" : "Account number"}</p><p className="font-mono font-bold text-ink break-all">{t.payout_account_number}</p></div>
                       <CopyButton value={t.payout_account_number} label="account number" />
                     </div>
-                    {t.payout_account_name && <p className="mt-1 text-xs text-slate">Name on account: <strong className="text-ink">{t.payout_account_name}</strong></p>}
+                    <div><p className={adminLabel}>Name on account</p><p className="font-bold text-ink">{t.payout_account_name ?? "–"}</p></div>
+                    <div className="flex items-center justify-between gap-2 sm:block">
+                      <div><p className={adminLabel}>Reference for the note</p><p className="font-mono font-bold text-ink">{ref}</p></div>
+                      <CopyButton value={ref} label="reference" />
+                    </div>
                   </div>
-                ) : (
-                  <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 font-body text-sm text-amber-900 flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
-                    <span>
-                      No payout details yet. The traveler adds them on their Earnings page{t?.phone ? <>. You can also reach them at <strong>{t.phone}</strong></> : ""}.
-                    </span>
-                  </p>
                 )}
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    onClick={() => setStatus(r, "paid")}
-                    disabled={busy === r.id || !t?.payout_account_number}
-                    className="min-h-11 px-5 rounded-lg bg-green-600 text-white font-body text-sm font-semibold disabled:opacity-50"
-                  >
-                    I've paid them
-                  </button>
-                  {r.status !== "failed" ? (
-                    <button
-                      onClick={() => setStatus(r, "failed")}
-                      disabled={busy === r.id}
-                      className="min-h-11 px-4 rounded-lg border border-border font-body text-sm font-semibold text-muted-foreground disabled:opacity-50"
-                    >
-                      Transfer failed
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => setStatus(r, "pending")}
-                      disabled={busy === r.id}
-                      className="min-h-11 px-4 rounded-lg border border-border font-body text-sm font-semibold text-muted-foreground disabled:opacity-50"
-                    >
-                      Try again
-                    </button>
-                  )}
-                </div>
               </div>
             );
           })}
         </div>
+      )}
 
-        <h2 className="font-display text-lg font-semibold mb-3">Paid recently</h2>
-        <div className="grid gap-2">
-          {!loading && paid.length === 0 && <p className="font-body text-sm text-muted-foreground">Nothing paid yet.</p>}
-          {paid.map((r) => (
-            <div key={r.id} className="p-4 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3 font-body text-sm">
-              <span><strong className="text-ink">{money(r.amount)}</strong> to {r.traveller_profiles?.name ?? "Traveler"} · {r.delivery_requests?.origin_city} → {r.delivery_requests?.destination_city}</span>
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">Paid</span>
+      {missing.length > 0 && (
+        <div className="mt-6 rounded-2xl border-2 border-[#F2D27E] bg-[#FFF8E6] p-4 font-body">
+          <p className="flex items-center gap-2 font-bold text-brass-deep"><AlertTriangle className="h-4 w-4" aria-hidden /> Carrying a parcel, no bank details yet</p>
+          <ul className="mt-2 space-y-1.5 text-[14px] text-ink">
+            {missing.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span><b>{m.name ?? "Traveler"}</b> · {m.parcels} parcel{m.parcels === 1 ? "" : "s"}</span>
+                {wa(m.phone, m.name) && (
+                  <a href={wa(m.phone, m.name)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] font-bold text-forest underline">
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden /> Remind on WhatsApp
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <h2 className="mb-3 mt-8 font-display text-[22px] text-ink">Paid recently</h2>
+      {paid.length === 0 ? (
+        <p className="font-body text-[14px] text-slate">Nothing paid yet.</p>
+      ) : (
+        <div className={`${adminCard} divide-y divide-line`}>
+          {[...paid].reverse().slice(0, 20).map((r) => (
+            <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 font-body text-[14px]">
+              <span><b className="text-ink">{usdAdmin(r.amount)}</b> to {r.traveller_profiles?.name ?? "Traveler"} · {r.delivery_requests?.origin_city} → {r.delivery_requests?.destination_city}</span>
+              <span className="rounded-full bg-[#E3F0E8] px-3 py-1 text-[12px] font-bold text-forest">Paid</span>
             </div>
           ))}
         </div>
-      </div>
-    </div>
+      )}
+      <p className="mt-4 font-body text-[12px] text-slate">The name on the account should match the traveler's ID.</p>
+    </AdminPage>
   );
 };
 

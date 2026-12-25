@@ -7,6 +7,8 @@ import { DEFAULT_FEE, ebanFee, type FeeSettings } from "@/lib/fees";
 
 export type Band = { upto: number; per_kg: number };
 export type HandlingBand = { upto: number; fee: number };
+/** One row of the price table: at `kg`, the traveler gets `traveler`, EBAN handling is `handling`, the sender pays `total`. */
+export type PriceRow = { kg: number; traveler: number; handling: number; total: number };
 export type Route = { origin_country: string; origin_city: string; destination_country: string; destination_city: string };
 export type HandoverMode = "eban_checked" | "direct";
 
@@ -14,6 +16,8 @@ export interface Pricing {
   firstKg: number;
   bands: Band[];
   handling: HandlingBand[];
+  /** The editable price table. When set, it decides every price (weights in between are worked out smoothly). */
+  table: PriceRow[] | null;
   maxKg: number;
   route: Route;
   allowPriceChanges: boolean;
@@ -35,6 +39,7 @@ export const DEFAULT_PRICING: Pricing = {
     { upto: 15, fee: 13 },
     { upto: 23, fee: 21 },
   ],
+  table: null,
   maxKg: 23,
   route: { origin_country: "Ghana", origin_city: "Accra", destination_country: "Mauritius", destination_city: "Port Louis" },
   allowPriceChanges: false,
@@ -43,9 +48,28 @@ export const DEFAULT_PRICING: Pricing = {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+/** The table's numbers at any weight: below the first row it's the first row; in between, a straight line. Same as price_point in the database. */
+export const pricePoint = (kg: number, p: Pricing): { pay: number; handling: number; total: number } | null => {
+  const t = p.table && p.table.length ? [...p.table].sort((a, b) => a.kg - b.kg) : null;
+  if (!t || !kg || kg <= 0) return null;
+  const at = (r: PriceRow) => ({ pay: r.traveler, handling: r.handling, total: r.total });
+  if (kg <= t[0].kg) return at(t[0]);
+  for (let i = 1; i < t.length; i++) {
+    const a = t[i - 1];
+    const b = t[i];
+    if (kg <= b.kg) {
+      const f = b.kg === a.kg ? 1 : (kg - a.kg) / (b.kg - a.kg);
+      return { pay: a.traveler + f * (b.traveler - a.traveler), handling: a.handling + f * (b.handling - a.handling), total: a.total + f * (b.total - a.total) };
+    }
+  }
+  return at(t[t.length - 1]);
+};
+
 /** What the traveler gets for a parcel of `kg` (bands add up, like tax bands). */
 export const travelerPay = (kg: number, p: Pricing = DEFAULT_PRICING): number => {
   if (!kg || kg <= 0) return 0;
+  const pt = pricePoint(kg, p);
+  if (pt) return r2(pt.pay);
   let v = p.firstKg;
   let prev = 1;
   for (const b of p.bands) {
@@ -59,6 +83,8 @@ export const travelerPay = (kg: number, p: Pricing = DEFAULT_PRICING): number =>
 /** EBAN's handling for an EBAN-checked parcel: getting it to the traveler. */
 export const handlingFee = (kg: number, p: Pricing = DEFAULT_PRICING): number => {
   if (!kg || kg <= 0) return 0;
+  const pt = pricePoint(kg, p);
+  if (pt) return r2(pt.handling);
   let last = 0;
   for (const b of p.handling) {
     last = b.fee;
@@ -75,6 +101,14 @@ export interface Quote {
 }
 
 export const quote = (kg: number, mode: HandoverMode, p: Pricing = DEFAULT_PRICING): Quote => {
+  const pt = pricePoint(kg, p);
+  if (pt) {
+    const traveler = r2(pt.pay);
+    const handling = mode === "eban_checked" ? r2(pt.handling) : 0;
+    const total = mode === "eban_checked" ? Math.round(pt.total) : Math.round(pt.total - pt.handling);
+    const fee = Math.max(r2(total - traveler - handling), 0);
+    return { traveler, fee, handling, total: r2(traveler + fee + handling) };
+  }
   const traveler = travelerPay(kg, p);
   const handling = mode === "eban_checked" ? handlingFee(kg, p) : 0;
   const fee = ebanFee(traveler, p.fee, handling);
@@ -111,6 +145,7 @@ export function usePricing(): Pricing {
           firstKg: Number(pr.traveler?.first_kg ?? DEFAULT_PRICING.firstKg),
           bands: (pr.traveler?.bands as Band[]) ?? DEFAULT_PRICING.bands,
           handling: (pr.handling as HandlingBand[]) ?? DEFAULT_PRICING.handling,
+          table: Array.isArray(pr.table) && pr.table.length ? (pr.table as any[]).map((r) => ({ kg: Number(r.kg), traveler: Number(r.traveler), handling: Number(r.handling), total: Number(r.total) })) : null,
           maxKg: Number(pr.max_kg ?? DEFAULT_PRICING.maxKg),
           route: (data.route as Route) ?? DEFAULT_PRICING.route,
           allowPriceChanges: Boolean(data.allow_price_changes ?? false),
@@ -128,5 +163,6 @@ export function usePricing(): Pricing {
 export const pricingJson = (p: Pricing) => ({
   traveler: { first_kg: p.firstKg, bands: p.bands },
   handling: p.handling,
+  ...(p.table ? { table: [...p.table].sort((a, b) => a.kg - b.kg) } : {}),
   max_kg: p.maxKg,
 });

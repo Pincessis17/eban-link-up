@@ -222,7 +222,7 @@ const TravelerRequestDetail = () => {
   const Name = counterparty?.first_name ?? "The sender";
   const price = request ? request.agreed_price ?? request.offered_price : null;
   const handling = Number(request?.handling_fee ?? 0);
-  const serviceFee = price != null ? ebanFee(price, fee, handling) : 0;
+  const serviceFee = price != null ? ((request as any)?.eban_fee != null ? Number((request as any).eban_fee) : ebanFee(price, fee, handling)) : 0;
   const feeNote = `${fee.percent}%, at least ${money(fee.minimum)}`;
   const accepted = match?.status === "accepted";
   const s = request?.status ?? "";

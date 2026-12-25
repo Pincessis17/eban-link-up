@@ -287,7 +287,7 @@ const SenderRequestDetail = () => {
   const TName = counterparty?.first_name ?? "Your traveler";
   const price = request ? request.agreed_price ?? request.offered_price : null;
   const handling = Number(request?.handling_fee ?? 0);
-  const serviceFee = price != null ? ebanFee(price, feeSettings, handling) : 0;
+  const serviceFee = price != null ? ((request as any)?.eban_fee != null ? Number((request as any).eban_fee) : ebanFee(price, feeSettings, handling)) : 0;
   const total = price != null ? Number(price) + serviceFee + handling : null;
   const feeNote = `${feeSettings.percent}%, at least ${money(feeSettings.minimum)}`;
 
