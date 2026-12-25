@@ -264,8 +264,7 @@ const VerifyIdentity = () => {
               <>
                 <ol className="font-body text-[15px] text-paper list-decimal pl-5 space-y-1.5 mb-5">
                   <li>Find good light and take off glasses or a hat.</li>
-                  <li>Fit your face inside the circle and look at the camera.</li>
-                  <li>Look at the camera and hold still. It sends by itself.</li>
+                  <li>Fit your face inside the circle, look at the camera and hold still. It sends by itself.</li>
                 </ol>
                 <label className="flex items-start gap-3 font-body text-[13px] text-[#A9AFB8] mb-5 cursor-pointer">
                   <input id="kyc-consent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#D9A62A]" />
