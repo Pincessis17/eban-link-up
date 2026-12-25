@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -134,15 +134,17 @@ const VerifyId = () => {
               </div>
             ) : (
               <>
-                <label className="mx-auto mt-[30px] flex h-[76px] w-[76px] cursor-pointer items-center justify-center rounded-full border-4 border-paper focus-within:ring-2 focus-within:ring-brass" aria-label="Take the photo">
-                  <span className="h-[60px] w-[60px] rounded-full bg-brass" aria-hidden />
-                  <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take the photo" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                </label>
-                <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center font-body text-[13px] font-bold text-brass underline">
-                  Or choose a photo or PDF
-                  <input type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                </label>
-                <p className="mt-2 font-body text-[13px] text-[#A9AFB8]">The face check opens straight after.</p>
+                <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                  <label className="flex h-[56px] cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-brass font-body text-[16px] font-extrabold text-ink shadow-[0_10px_24px_-12px_rgba(212,160,23,.9)] focus-within:ring-2 focus-within:ring-paper hover:brightness-105">
+                    <Camera className="h-5 w-5" aria-hidden /> Take a photo
+                    <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                  </label>
+                  <label className="flex h-[56px] cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-white/25 font-body text-[16px] font-bold text-paper focus-within:ring-2 focus-within:ring-brass hover:border-brass hover:text-brass">
+                    <Upload className="h-5 w-5" aria-hidden /> Upload a file
+                    <input type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                  </label>
+                </div>
+                <p className="mt-3 font-body text-[13px] text-[#A9AFB8]">A photo or PDF of your {docType === "Passport" ? "passport photo page" : "ID card"}.</p>
               </>
             )}
           </form>

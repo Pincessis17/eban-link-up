@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Minus, Plus, ShieldCheck, Handshake, Calculator } from "lucide-react";
+import { Minus, Plus, ShieldCheck, Lock, PackageCheck, ArrowRight } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { SenderNav } from "@/components/SenderNav";
 import { TravelerNav } from "@/components/TravelerNav";
@@ -10,154 +10,141 @@ import { CurrencySwitch, UsdNote } from "@/components/CurrencySwitch";
 
 const QUICK = [1, 2, 5, 10, 23];
 
-/** "How much for X kg?" for senders and travelers. Same numbers as booking, from the admin Prices page. */
+/** "How much for X kg?" Senders see what they pay, travelers what they get. Same numbers as booking, from the admin Prices page. */
 const PriceCalculator = () => {
   const { profile } = useAuth();
   const isTraveler = profile?.role === "Traveller";
   const pricing = usePricing();
   const { fmt, rates, isLocal } = useCurrency();
-  const [view, setView] = useState<"send" | "carry">(isTraveler ? "carry" : "send");
   const [kgText, setKgText] = useState("2");
   const kg = Math.max(0, Number(kgText.replace(",", ".")) || 0);
   const tooHeavy = kg > pricing.maxKg;
-  const checked = quote(kg, "eban_checked", pricing);
-  const direct = quote(kg, "direct", pricing);
+  const q = quote(kg, "eban_checked", pricing);
+  const amount = isTraveler ? q.traveler : q.total;
   const Nav = isTraveler ? TravelerNav : SenderNav;
-
   const setKg = (n: number) => setKgText(String(Math.max(0.5, Math.min(pricing.maxKg, Math.round(n * 2) / 2))));
 
+  const points = isTraveler
+    ? [
+        [PackageCheck, "Parcels come checked and sealed by EBAN"],
+        [Lock, "The sender pays EBAN before you fly"],
+        [ShieldCheck, "Paid once EBAN receives it at arrivals"],
+      ]
+    : [
+        [ShieldCheck, "EBAN checks and seals it at drop-off"],
+        [Lock, "Nothing is charged until a traveler accepts"],
+        [PackageCheck, "EBAN holds your money until it arrives"],
+      ];
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-paper">
       <Nav />
-      <div className="bg-ink text-[#FAF6EE]">
-        <div className="h-1.5" style={{ background: "repeating-linear-gradient(90deg, hsl(var(--ink)) 0 18px, #D4A017 18px 30px, #1F7A4D 30px 44px, #B3261E 44px 52px)" }} />
-        <div className="mx-auto max-w-xl px-5 pt-6 pb-8">
-          <p className="font-body text-[12px] font-bold tracking-[.12em] text-gold flex items-center gap-2">
-            <Calculator className="w-4 h-4" aria-hidden /> PRICES · {routeLabel(pricing.route).toUpperCase()}
-          </p>
-          <div className="flex items-end justify-between gap-3 mt-2">
-            <h1 className="font-display text-[32px] leading-tight min-w-0">What will it cost?</h1>
-            <CurrencySwitch dark className="shrink-0" />
+      <main className="mx-auto max-w-5xl px-5 pt-6 pb-28 lg:pt-12">
+        <div className="flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <p className="font-body text-[12px] font-extrabold tracking-[.14em] text-brass-deep">PRICES · {routeLabel(pricing.route).toUpperCase()}</p>
+            <h1 className="mt-1 font-display text-[34px] leading-tight text-ink lg:text-[44px]">{isTraveler ? "What will you earn?" : "What will it cost?"}</h1>
           </div>
-
-          <div role="tablist" aria-label="Show prices for" className="mt-5 flex gap-1 p-1 rounded-2xl bg-[#1C222E]">
-            {([["send", "I'm sending"], ["carry", "I'm carrying"]] as const).map(([k, label]) => (
-              <button
-                key={k}
-                role="tab"
-                type="button"
-                aria-selected={view === k}
-                onClick={() => setView(k)}
-                className={`flex-1 min-h-11 rounded-xl font-body text-sm font-bold ${view === k ? "bg-gold text-ink" : "text-[#FAF6EE]"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <label htmlFor="calc-kg" className="block mt-6 font-body text-sm text-[#B9B2A4]">Weight</label>
-          <div className="mt-2 flex items-center gap-3">
-            <button type="button" onClick={() => setKg(kg - 0.5)} aria-label="Half a kilo less" className="h-14 w-14 shrink-0 rounded-2xl border border-[#3A4150] flex items-center justify-center hover:bg-white/10">
-              <Minus className="w-6 h-6" aria-hidden />
-            </button>
-            <div className="flex-1 min-w-0 flex items-baseline justify-center gap-2 rounded-2xl bg-[#1C222E] border border-[#3A4150] focus-within:border-gold h-14 px-3">
-              <input
-                id="calc-kg"
-                inputMode="decimal"
-                value={kgText}
-                onChange={(e) => setKgText(e.target.value.replace(/[^0-9.,]/g, "").slice(0, 5))}
-                className="w-20 bg-transparent text-center font-display text-[32px] leading-none text-gold focus:outline-none"
-              />
-              <span className="font-body text-lg text-[#B9B2A4]">kg</span>
-            </div>
-            <button type="button" onClick={() => setKg(kg + 0.5)} aria-label="Half a kilo more" className="h-14 w-14 shrink-0 rounded-2xl border border-[#3A4150] flex items-center justify-center hover:bg-white/10">
-              <Plus className="w-6 h-6" aria-hidden />
-            </button>
-          </div>
-          <input
-            type="range"
-            min={0.5}
-            max={pricing.maxKg}
-            step={0.5}
-            value={Math.min(Math.max(kg, 0.5), pricing.maxKg)}
-            onChange={(e) => setKgText(e.target.value)}
-            aria-label="Weight in kg"
-            className="mt-4 w-full accent-[#D4A017]"
-          />
-          <div className="mt-3 flex flex-wrap gap-2">
-            {QUICK.filter((q) => q <= pricing.maxKg).map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => setKgText(String(q))}
-                className={`min-h-11 px-4 rounded-xl font-body text-sm font-bold ${kg === q ? "bg-gold text-ink" : "border border-[#3A4150] text-[#FAF6EE] hover:bg-white/10"}`}
-              >
-                {q} kg
-              </button>
-            ))}
-          </div>
+          <CurrencySwitch className="shrink-0" />
         </div>
-      </div>
 
-      <div className="mx-auto max-w-xl px-5 py-6 pb-28 space-y-4">
-        {kg <= 0 ? (
-          <p className="font-body text-slate">Type a weight to see the price.</p>
-        ) : tooHeavy ? (
-          <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 font-body text-sm text-destructive">
-            EBAN takes parcels up to {pricing.maxKg} kg. Split it into two parcels.
-          </p>
-        ) : view === "carry" ? (
-          <>
-            <section className="rounded-3xl bg-ink text-[#FAF6EE] p-6 font-body">
-              <p className="text-xs font-bold tracking-[.1em] text-gold">YOU GET FOR {kg} KG</p>
-              <p className="font-display text-[48px] leading-none text-gold mt-2">{fmt(checked.traveler)}</p>
-              <UsdNote usd={checked.traveler} className="text-[#B9B2A4] mt-2" />
-              <p className="text-sm mt-4">You keep all of it. EBAN's fee is paid by the sender, on top.</p>
-            </section>
-            <section className="rounded-2xl border border-border bg-card p-4 font-body text-sm">
-              <p className="font-semibold text-ink mb-2">What the sender pays</p>
-              <div className="flex justify-between py-1.5"><span className="text-slate">EBAN-checked</span><strong className="text-ink">{fmt(checked.total)}</strong></div>
-              <div className="flex justify-between py-1.5"><span className="text-slate">Direct handover</span><strong className="text-ink">{fmt(direct.total)}</strong></div>
-            </section>
-            <Link to="/traveler/new-trip" className="flex items-center justify-center min-h-[52px] rounded-2xl bg-gold font-body font-bold text-ink">
-              Post a trip
-            </Link>
-          </>
-        ) : (
-          <>
-            {([
-              { q: checked, title: "EBAN-checked", tag: "SAFEST", icon: ShieldCheck, line: "Drop it at EBAN. We check it, seal it and hand it over.", dark: true },
-              { q: direct, title: "Direct handover", tag: null, icon: Handshake, line: "You meet the traveler yourself.", dark: false },
-            ] as const).map(({ q, title, tag, icon: Icon, line, dark }) => (
-              <section
-                key={title}
-                className={`relative rounded-3xl p-5 font-body ${dark ? "bg-ink text-[#FAF6EE] border-[3px] border-gold" : "bg-card border border-border text-ink"}`}
-              >
-                {tag && <span className="absolute -top-3 right-5 rounded-full bg-gold px-3 py-1 text-[11px] font-bold text-ink">{tag}</span>}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-2 font-bold text-[16px]"><Icon className={`w-5 h-5 ${dark ? "text-[#3FBF7F]" : "text-gold-dark"}`} aria-hidden /> {title}</p>
-                    <p className={`text-[13px] mt-1 ${dark ? "text-[#B9B2A4]" : "text-slate"}`}>{line}</p>
-                  </div>
-                  <p className={`font-display ${isLocal ? "text-[28px]" : "text-[34px]"} leading-none shrink-0 whitespace-nowrap ${dark ? "text-gold" : "text-ink"}`}>{fmt(q.total)}</p>
+        <div className="mt-6 overflow-hidden rounded-[28px] border border-line bg-white shadow-[0_1px_0_#E4DCCB,0_30px_60px_-36px_rgba(12,17,25,.5)] lg:grid lg:grid-cols-[1fr_1.05fr]">
+          {/* Price first on phones, so it never hides below the fold */}
+          <section className="relative bg-ink p-6 pb-5 text-paper lg:order-2 lg:p-9 lg:pb-9" aria-live="polite">
+            <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: "repeating-linear-gradient(90deg, #0C1119 0 18px, #D4A017 18px 30px, #1F7A4D 30px 44px, #B3261E 44px 52px)" }} />
+            {kg <= 0 ? (
+              <p className="pt-2 font-body text-paper/80">Type a weight to see the price.</p>
+            ) : tooHeavy ? (
+              <p role="alert" className="pt-2 font-body text-[15px] text-red-200">EBAN takes parcels up to {pricing.maxKg} kg. Split it into two parcels.</p>
+            ) : (
+              <>
+                <p className="pt-2 font-body text-[12px] font-extrabold tracking-[.14em] text-brass">{isTraveler ? "YOU GET" : "YOU PAY · ALL IN"} · {kg} KG</p>
+                <p className={`mt-2 font-display leading-none text-gold ${isLocal ? "text-[48px] lg:text-[64px]" : "text-[56px] lg:text-[84px]"}`}>{fmt(amount)}</p>
+                <UsdNote usd={amount} className="mt-2 text-paper/60" />
+                <p className="mt-3 font-body text-[15px] text-paper/80">{isTraveler ? "You keep all of it." : "One price, all in. Nothing else to pay."}</p>
+                <div className="hidden lg:block">
+                <ul className="mt-6 space-y-3 border-t border-white/10 pt-5">
+                  {points.map(([Icon, t]) => (
+                    <li key={t as string} className="flex items-center gap-3 font-body text-[15px] text-paper">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10"><Icon className="h-4 w-4 text-gold" aria-hidden /></span>
+                      {t as string}
+                    </li>
+                  ))}
+                </ul>
+                <Link to={isTraveler ? "/traveler/new-trip" : "/sender/trips"} className="mt-7 flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-gold font-body text-[16px] font-bold text-ink hover:brightness-105">
+                  {isTraveler ? "Post a trip" : "Find a traveler"} <ArrowRight className="h-5 w-5" aria-hidden />
+                </Link>
                 </div>
-                <UsdNote usd={q.total} className={`mt-2 text-right ${dark ? "text-[#B9B2A4]" : "text-slate"}`} />
-                <div className={`mt-3 pt-3 border-t text-[13px] space-y-1 ${dark ? "border-[#3A4150] text-[#B9B2A4]" : "border-border text-slate"}`}>
-                  <div className="flex justify-between"><span>Traveler gets</span><span>{fmt(q.traveler)}</span></div>
-                  <div className="flex justify-between"><span>EBAN fee</span><span>{fmt(q.fee)}</span></div>
-                  {q.handling > 0 && <div className="flex justify-between"><span>Handling</span><span>{fmt(q.handling)}</span></div>}
-                </div>
-              </section>
-            ))}
-            <Link to="/sender/trips" className="flex items-center justify-center min-h-[52px] rounded-2xl bg-gold font-body font-bold text-ink">
-              Find a traveler
-            </Link>
-          </>
-        )}
-        <p className="font-body text-xs text-muted-foreground">
-          EBAN charges in US dollars.{isLocal && ` Rupees at Rs ${rates.MUR} to $1${rates.updated ? `, updated ${rates.updated}` : ""}.`}
-        </p>
-      </div>
+              </>
+            )}
+          </section>
+
+          <section className="p-6 lg:order-1 lg:row-span-2 lg:p-9">
+            <label htmlFor="calc-kg" className="font-body text-[12px] font-extrabold tracking-[.14em] text-slate">HOW HEAVY IS IT?</label>
+            <div className="mt-3 flex items-center gap-3">
+              <button type="button" onClick={() => setKg(kg - 0.5)} aria-label="Half a kilo less" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-ink text-ink hover:bg-ink hover:text-paper">
+                <Minus className="h-6 w-6" aria-hidden />
+              </button>
+              <div className="flex h-16 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl border-2 border-line bg-paper px-3 focus-within:border-gold">
+                <input
+                  id="calc-kg"
+                  inputMode="decimal"
+                  value={kgText}
+                  onChange={(e) => setKgText(e.target.value.replace(/[^0-9.,]/g, "").slice(0, 5))}
+                  className="w-24 bg-transparent text-center font-display text-[40px] leading-none text-ink focus:outline-none"
+                />
+                <span className="font-body text-lg font-bold text-slate">kg</span>
+              </div>
+              <button type="button" onClick={() => setKg(kg + 0.5)} aria-label="Half a kilo more" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-ink text-paper hover:brightness-125">
+                <Plus className="h-6 w-6" aria-hidden />
+              </button>
+            </div>
+            <input
+              type="range"
+              min={0.5}
+              max={pricing.maxKg}
+              step={0.5}
+              value={Math.min(Math.max(kg, 0.5), pricing.maxKg)}
+              onChange={(e) => setKgText(e.target.value)}
+              aria-label="Weight in kg"
+              className="mt-6 w-full accent-[#D4A017]"
+            />
+            <div className="mt-1 flex justify-between font-body text-[12px] text-slate"><span>0.5 kg</span><span>{pricing.maxKg} kg</span></div>
+            <p className="mt-6 font-body text-[12px] font-extrabold tracking-[.14em] text-slate">QUICK PICKS</p>
+            <div className="mt-2 grid grid-cols-5 gap-2">
+              {QUICK.filter((n) => n <= pricing.maxKg).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setKgText(String(n))}
+                  className={`min-h-12 rounded-xl font-body text-[15px] font-bold ${kg === n ? "bg-gold text-ink shadow-[0_6px_16px_-8px_rgba(212,160,23,.9)]" : "border border-line bg-paper text-ink hover:border-ink"}`}
+                >
+                  {n} kg
+                </button>
+              ))}
+            </div>
+            <p className="mt-6 rounded-2xl bg-paper p-4 font-body text-[13px] text-slate">
+              EBAN charges in US dollars.{isLocal && ` Rupees at Rs ${rates.MUR} to $1${rates.updated ? `, updated ${rates.updated}` : ""}.`}
+            </p>
+          </section>
+
+          {kg > 0 && !tooHeavy && (
+            <section className="bg-ink px-6 pb-6 pt-1 text-paper lg:hidden">
+                <ul className="space-y-3 border-t border-white/10 pt-5">
+                  {points.map(([Icon, t]) => (
+                    <li key={t as string} className="flex items-center gap-3 font-body text-[15px] text-paper">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10"><Icon className="h-4 w-4 text-gold" aria-hidden /></span>
+                      {t as string}
+                    </li>
+                  ))}
+                </ul>
+                <Link to={isTraveler ? "/traveler/new-trip" : "/sender/trips"} className="mt-7 flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-gold font-body text-[16px] font-bold text-ink hover:brightness-105">
+                  {isTraveler ? "Post a trip" : "Find a traveler"} <ArrowRight className="h-5 w-5" aria-hidden />
+                </Link>
+            </section>
+          )}
+        </div>
+      </main>
     </div>
   );
 };
