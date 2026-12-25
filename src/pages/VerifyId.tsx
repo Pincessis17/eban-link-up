@@ -55,7 +55,7 @@ const VerifyId = () => {
         toast({ title: "ID sent", description: "Both checks are in. EBAN will review them, usually within a day." });
         navigate("/verify", { replace: true });
       } else {
-        toast({ title: "ID sent. Now the face check", description: "Last step: an 8-second video of your face." });
+        toast({ title: "ID sent. Now the face check", description: "Last step: a short video of your face." });
         navigate("/verify-identity", { replace: true });
       }
     } catch (err) {

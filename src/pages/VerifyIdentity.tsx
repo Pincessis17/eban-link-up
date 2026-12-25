@@ -238,7 +238,7 @@ const VerifyIdentity = () => {
         </div>
         {phase === "idle" && (
           <>
-            <h1 className="mt-6 text-center font-display text-[28px] leading-tight">An 8-second face check</h1>
+            <h1 className="mt-6 text-center font-display text-[28px] leading-tight">A quick face check</h1>
             <p className="mt-2 text-center font-body text-[14px] text-[#A9AFB8]">So EBAN knows you're a real person. No talking. A person at EBAN reviews every video.</p>
           </>
         )}
@@ -265,7 +265,7 @@ const VerifyIdentity = () => {
                 <ol className="font-body text-[15px] text-paper list-decimal pl-5 space-y-1.5 mb-5">
                   <li>Find good light and take off glasses or a hat.</li>
                   <li>Fit your face inside the circle and look at the camera.</li>
-                  <li>Look at the camera and hold still. It takes 8 seconds and sends by itself.</li>
+                  <li>Look at the camera and hold still. It sends by itself.</li>
                 </ol>
                 <label className="flex items-start gap-3 font-body text-[13px] text-[#A9AFB8] mb-5 cursor-pointer">
                   <input id="kyc-consent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#D9A62A]" />

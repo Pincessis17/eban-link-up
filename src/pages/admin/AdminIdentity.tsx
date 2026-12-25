@@ -142,11 +142,6 @@ const AdminIdentity = () => {
                       <ReviewBadge status={r.status} />
                     </div>
                     <p className="font-body text-sm text-slate mt-1">{[r.role, r.email, new Date(r.created_at).toLocaleString()].filter(Boolean).join(" · ")}</p>
-                    <p className="font-body text-sm text-ink mt-2">
-                      {r.challenge_code === "still" ? <>Asked to <strong>look at the camera</strong></> : r.challenge_code === "left-first" || r.challenge_code === "right-first"
-                        ? <>Asked to turn: <strong>{r.challenge_code === "left-first" ? "left, then right" : "right, then left"}</strong></>
-                        : <>Asked to say: <strong className="tracking-widest">{r.challenge_code ? r.challenge_code.split("").join(" ") : "-"}</strong></>}
-                    </p>
                     {r.status === "rejected" && r.reviewer_note && <p className="font-body text-sm text-kente mt-1">Reason: {r.reviewer_note}</p>}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">

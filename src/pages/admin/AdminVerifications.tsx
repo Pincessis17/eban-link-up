@@ -353,11 +353,7 @@ const AdminVerifications = () => {
                   </div>
                   {sel.face && (
                     <div className="mt-2 flex items-center justify-between gap-2 font-body text-[12px] text-slate">
-                      <span>
-                        {sel.face.challenge === "still" ? <>Asked to <b className="text-ink">look at the camera</b></> : sel.face.challenge === "left-first" || sel.face.challenge === "right-first"
-                          ? <>Asked to turn <b className="text-ink">{sel.face.challenge === "left-first" ? "left, then right" : "right, then left"}</b></>
-                          : sel.face.challenge ? <>Asked to say <b className="tracking-widest text-ink">{sel.face.challenge.split("").join(" ")}</b></> : `Sent ${ago(sel.face.createdAt)}`}
-                      </span>
+                      <span>Sent {ago(sel.face.createdAt)}</span>
                       <AdminDeleteButton
                         title="Delete this face check?"
                         description={`${sel.name}'s face check video and its record will be permanently removed. They will need to record again. This can't be undone.`}
@@ -368,11 +364,6 @@ const AdminVerifications = () => {
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2">
-                <span className="rounded-full bg-[#E3F0E8] px-3 py-1.5 font-body text-[12px] font-bold text-forest">Name on the ID is {sel.name}?</span>
-                {both && <span className="rounded-full bg-paper-2 px-3 py-1.5 font-body text-[12px] font-bold text-ink">Face matches the ID photo?</span>}
-                {sel.face && <span className="rounded-full bg-paper-2 px-3 py-1.5 font-body text-[12px] font-bold text-ink">One real, live person?</span>}
-              </div>
 
               {[sel.doc, sel.face].some((x) => x?.status === "rejected" && x?.note) && (
                 <p className="mt-4 rounded-xl bg-kente/10 p-3 font-body text-[14px] text-kente">Declined: {sel.doc?.note || sel.face?.note}</p>
