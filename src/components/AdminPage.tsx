@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 import { AdminNav, ADMIN_SIDEBAR_OFFSET_CLASS } from "@/components/AdminNav";
 import { KenteBar } from "@/components/MockupUI";
 
-export const AdminPage = ({ title, sub, action, children }: { title: string; sub?: string; action?: ReactNode; children: ReactNode }) => (
+export const AdminPage = ({ title, sub, action, children, wide = false }: { title: string; sub?: string; action?: ReactNode; children: ReactNode; wide?: boolean }) => (
   <div className="min-h-screen bg-paper">
     <AdminNav />
     <div className={ADMIN_SIDEBAR_OFFSET_CLASS}>
       <div className="hidden md:block"><KenteBar /></div>
-      <main className="mx-auto max-w-6xl px-5 pb-16 pt-6 md:px-8 md:pt-8">
+      <main className={`mx-auto px-5 pb-16 pt-6 md:px-8 md:pt-8 ${wide ? "max-w-none" : "max-w-6xl"}`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="font-display text-[32px] leading-tight text-ink md:text-[38px]">{title}</h1>
