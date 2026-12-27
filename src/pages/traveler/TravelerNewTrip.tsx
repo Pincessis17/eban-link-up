@@ -12,6 +12,8 @@ import { errMsg } from "@/lib/marketplace";
 import { code3, smallCaps, usd0 } from "@/components/MockupUI";
 
 const BOOKED = ["matched", "accepted_by_traveller", "paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered", "disputed"];
+// Phones give date boxes a minimum width of their own; this keeps them inside their column.
+const dateField = "min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left";
 const field = "h-12 w-full rounded-xl border border-line bg-white px-4 font-body text-[15px] text-ink placeholder:text-slate/60 focus:outline-none focus:border-brass focus:ring-2 focus:ring-brass/25";
 
 const TravelerNewTrip = () => {
@@ -114,9 +116,9 @@ const TravelerNewTrip = () => {
                 <div className="flex-1 rounded-xl bg-paper-2 p-3 text-right"><p className={smallCaps}>To</p><p className="font-body text-[24px] font-extrabold text-ink">{code3(r.destination_city)}</p><p className="font-body text-[12px] text-slate">{r.destination_city}</p></div>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><label htmlFor="nt-dep" className={smallCaps}>Departure</label><input id="nt-dep" type="date" min={today} disabled={booked} value={f.departure} onChange={(e) => setF({ ...f, departure: e.target.value })} className={`${field} mt-1 px-3`} /></div>
-              <div><label htmlFor="nt-arr" className={smallCaps}>Arrival</label><input id="nt-arr" type="date" min={f.departure || today} value={f.arrival} onChange={(e) => setF({ ...f, arrival: e.target.value })} className={`${field} mt-1 px-3`} /></div>
+            <div className="grid grid-cols-2 gap-3 [&>div]:min-w-0">
+              <div><label htmlFor="nt-dep" className={smallCaps}>Departure</label><input id="nt-dep" type="date" min={today} disabled={booked} value={f.departure} onChange={(e) => setF({ ...f, departure: e.target.value })} className={`${field} ${dateField} mt-1 px-3`} /></div>
+              <div><label htmlFor="nt-arr" className={smallCaps}>Arrival</label><input id="nt-arr" type="date" min={f.departure || today} value={f.arrival} onChange={(e) => setF({ ...f, arrival: e.target.value })} className={`${field} ${dateField} mt-1 px-3`} /></div>
               <div><label htmlFor="nt-air" className={smallCaps}>Airline</label><input id="nt-air" maxLength={60} placeholder="e.g. Kenya Airways" value={f.airline} onChange={(e) => setF({ ...f, airline: e.target.value })} className={`${field} mt-1`} /></div>
               <div><label htmlFor="nt-fl" className={smallCaps}>Flight number (optional)</label><input id="nt-fl" maxLength={12} placeholder="e.g. KQ 515" value={f.flight} onChange={(e) => setF({ ...f, flight: e.target.value })} className={`${field} mt-1`} /></div>
             </div>

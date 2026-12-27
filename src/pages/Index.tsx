@@ -65,7 +65,7 @@ const Header = () => {
         ) : (
           <>
             <Link to="/login" className="hidden min-h-11 items-center px-3 font-body text-[14px] font-bold text-ink sm:inline-flex">Log in</Link>
-            <Link to="/signup?as=traveler&next=/traveler/new-trip" className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink px-4 font-body text-[13px] font-bold text-ink">Become a traveler</Link>
+            <Link to="/signup" className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 font-body text-[13px] font-extrabold text-paper">Get started</Link>
           </>
         )}
       </nav>
@@ -120,6 +120,26 @@ const BookingCard = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => {
   );
 };
 
+/** The one route that is open, shown in the sky beside the plane (mockup F, option A).
+ *  Phones get a wide, short strip above the plane; bigger screens get the full card. */
+const RouteBadge = () => (
+  <div className="absolute inset-x-4 top-1 z-10 rounded-[18px] bg-ink px-4 py-3 text-paper shadow-[0_18px_30px_-14px_rgba(12,17,25,.6)] md:inset-x-auto md:right-6 md:top-2 md:w-[200px] md:p-4 lg:left-0 lg:right-auto lg:-top-2" role="note" aria-label="Open route: Accra to Mauritius. Our only route for now.">
+    <div className="flex items-center justify-between gap-3 md:block" aria-hidden>
+      <div>
+        <p className="flex items-center gap-2 font-body text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#2FBF71]">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#2FBF71] shadow-[0_0_0_4px_rgba(47,191,113,.25)]" /> Open now
+        </p>
+        <p className="mt-1 font-body text-[12px] font-bold text-[#E8C45E] md:hidden">Our only route for now</p>
+      </div>
+      <p className="flex items-center gap-2 font-body text-[24px] font-extrabold leading-none tracking-[0.02em] md:mt-2.5 md:justify-between md:gap-0 md:text-[30px]">
+        <span>ACC</span><span className="text-[18px] text-brass md:text-[20px]">✈</span><span>MRU</span>
+      </p>
+      <p className="mt-1 hidden justify-between font-body text-[12px] text-[#C9CED6] md:flex"><span>Accra</span><span>Mauritius</span></p>
+      <p className="mt-2.5 hidden border-t border-dashed border-[#3A4352] pt-2 font-body text-[12px] font-bold text-[#E8C45E] md:block">Our only route for now</p>
+    </div>
+  </div>
+);
+
 const Hero = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => (
   <section>
     <div className="relative overflow-hidden" style={{ background: "linear-gradient(180deg,#FBF7EF 0%,#FDEAC5 45%,#F6D9A6 100%)" }}>
@@ -127,12 +147,12 @@ const Hero = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => (
       <Header />
       <div className="relative mx-auto max-w-6xl lg:grid lg:grid-cols-[1.3fr_1fr] lg:items-end lg:gap-8">
         <div className="relative z-10 px-5 pt-7 lg:pb-24 lg:pt-6 [@media(min-width:1024px)_and_(max-height:820px)]:pt-2 [@media(min-width:1024px)_and_(max-height:820px)]:pb-16">
-          <p className={eyebrow}>Accra ⇄ Mauritius</p>
-          <h1 className="mt-2.5 font-display text-[42px] leading-[1.05] text-ink md:text-[60px] lg:text-[58px] xl:text-[62px] [@media(min-width:1024px)_and_(max-height:820px)]:text-[48px] [@media(min-width:1024px)_and_(max-height:820px)]:mt-1.5">Send it with someone already flying.</h1>
+          <h1 className="font-display text-[42px] leading-[1.05] text-ink md:text-[60px] lg:text-[58px] xl:text-[62px] [@media(min-width:1024px)_and_(max-height:820px)]:text-[48px] [@media(min-width:1024px)_and_(max-height:820px)]:mt-1.5">Send it with someone already flying.</h1>
           <p className="mt-3 max-w-[300px] font-body text-[15px] text-slate md:max-w-[440px] md:text-[18px] lg:max-w-[560px]">EBAN checks it, seals it, and holds your money till it lands.</p>
           <div className="mt-6 hidden max-w-[520px] lg:block [@media(min-width:1024px)_and_(max-height:820px)]:mt-4"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
         </div>
         <div className="relative h-[490px] md:h-[560px] lg:mt-0 lg:h-[600px] lg:self-start">
+          <RouteBadge />
           <img src={heroArt} alt="A plane climbing above a stack of sealed parcels" className="hero-art absolute bottom-[30px] left-1/2 h-[457px] w-[390px] max-w-none -translate-x-1/2 object-cover md:h-[540px] md:w-[460px] lg:h-[570px] lg:w-[486px]" />
           <style>{`.hero-art{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%);mask-image:linear-gradient(180deg,transparent 0,#000 16%)}
 @media (min-width:430px){.hero-art{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(180deg,transparent 0,#000 16%),linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);mask-composite:intersect}}

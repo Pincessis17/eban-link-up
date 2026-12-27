@@ -36,6 +36,7 @@ const AdminPayments = lazy(() => import("./pages/admin/AdminPayments"));
 const AdminFees = lazy(() => import("./pages/admin/AdminFees"));
 import Login from "./pages/Login.tsx";
 import Signup from "./pages/Signup.tsx";
+const Welcome = lazy(() => import("./pages/Welcome"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const LegalPage = lazy(() => import("./pages/LegalPage"));
 import { LegalGate } from "@/components/LegalGate";
@@ -114,6 +115,7 @@ const App = () => (
               }
             />
             <Route path="/admin/identity" element={<ProtectedRoute requireRole="Admin"><AdminIdentity /></ProtectedRoute>} />
+            <Route path="/welcome" element={<ProtectedRoute><Welcome /></ProtectedRoute>} />
             <Route path="/verify" element={<ProtectedRoute><Verify /></ProtectedRoute>} />
             <Route path="/verify-id" element={<ProtectedRoute><VerifyId /></ProtectedRoute>} />
             <Route path="/verify-identity" element={<ProtectedRoute><VerifyIdentity /></ProtectedRoute>} />

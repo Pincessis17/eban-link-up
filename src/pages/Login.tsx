@@ -46,6 +46,10 @@ const Login = () => {
         navigate(role === "Sender" ? "/verify?welcome=1" : takeNext("Traveller"), { replace: true });
         return;
       }
+      if (backFromGoogle && isNew && !role && profile.role !== "Admin") {
+        navigate("/welcome", { replace: true });
+        return;
+      }
       navigate(await takeNextFor(profile.role, user.id), { replace: true });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -15,14 +15,19 @@ import { EbanWordmark } from "@/components/Brand";
 const RESEND_SECONDS = 60;
 const strongEnough = (p: string) => p.length >= 8 && /[A-Za-z]/.test(p) && /\d/.test(p);
 
-/** Where a new account goes once the email is confirmed: senders verify their ID first (they can skip). */
-const afterSignup = (role: "Sender" | "Traveller") => (role === "Sender" ? "/verify?welcome=1" : takeNext("Traveller"));
+/** Where a new account goes once the email is confirmed. No side picked yet: they choose it next.
+ *  Senders verify their ID first (they can skip). */
+const afterSignup = (picked: "Sender" | "Traveller" | null) =>
+  picked === null ? "/welcome" : picked === "Sender" ? "/verify?welcome=1" : takeNext("Traveller");
 
 const Signup = () => {
   const { signUp } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const role: "Sender" | "Traveller" = (params.get("as") ?? "").toLowerCase().startsWith("travel") ? "Traveller" : "Sender";
+  // A link can still pick the side (?as=traveler or ?as=sender); otherwise they choose right after sign-up.
+  const as = (params.get("as") ?? "").toLowerCase();
+  const picked: "Sender" | "Traveller" | null = as.startsWith("travel") ? "Traveller" : as.startsWith("send") ? "Sender" : null;
+  const role: "Sender" | "Traveller" = picked ?? "Sender";
   useEffect(() => { rememberNext(params.get("next")); }, [params]);
 
   const [first, setFirst] = useState("");
@@ -60,7 +65,7 @@ const Signup = () => {
       window.scrollTo(0, 0);
       return;
     }
-    navigate(afterSignup(role), { replace: true });
+    navigate(afterSignup(picked), { replace: true });
   };
 
   const confirm = async (e: React.FormEvent) => {
@@ -71,7 +76,7 @@ const Signup = () => {
     const { error: err } = await supabase.auth.verifyOtp({ email: codeFor, token: code, type: "signup" });
     setLoading(false);
     if (err) return setError(/expired|invalid/i.test(err.message) ? "That code is wrong or has expired. Check the latest email, or send a new code." : friendlyAuthError(err.message));
-    navigate(afterSignup(role), { replace: true });
+    navigate(afterSignup(picked), { replace: true });
   };
 
   const resend = async () => {
@@ -132,7 +137,7 @@ const Signup = () => {
         </div>
         <AuthDesktopHead title="Create an account" sub="Send parcels with someone already flying, or carry them and earn. It takes a minute." />
         <form onSubmit={create} className="relative -mt-[26px] min-h-[600px] rounded-t-[32px] bg-[#FFFDF8] px-[22px] pb-8 pt-[26px] shadow-[0_-8px_24px_-18px_rgba(12,17,25,.4)] lg:mt-6 lg:min-h-0 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none">
-          <GoogleButton label="Sign up with Google" signupRole={role} onError={setError} />
+          <GoogleButton label="Sign up with Google" signupRole={picked ?? undefined} onError={setError} />
           <OrLine />
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
