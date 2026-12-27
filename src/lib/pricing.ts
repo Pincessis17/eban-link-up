@@ -140,7 +140,7 @@ export function usePricing(): Pricing {
     let alive = true;
     (supabase as any)
       .from("platform_settings")
-      .select("*")
+      .select("fee_percent, fee_minimum, pricing, route, allow_price_changes, fx")
       .maybeSingle()
       .then(({ data }: { data: any }) => {
         if (!alive || !data) return;

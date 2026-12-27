@@ -117,7 +117,7 @@ const AdminNotes = () => {
 
           {/* The open note */}
           {sel && (
-            <div className={full ? "fixed inset-0 z-50 flex flex-col bg-white p-4 md:p-6" : `${adminCard} min-w-0 p-4 md:p-6`} role={full ? "dialog" : undefined} aria-modal={full || undefined} aria-label={full ? sel.title || "Note" : undefined}>
+            <div className={full ? "fixed inset-0 z-50 flex flex-col bg-white p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-6" : `${adminCard} min-w-0 p-4 md:p-6`} role={full ? "dialog" : undefined} aria-modal={full || undefined} aria-label={full ? sel.title || "Note" : undefined}>
               <div className="flex flex-wrap items-center gap-3">
                 <input aria-label="Title" value={sel.title} maxLength={120} onChange={(e) => change({ ...sel, title: e.target.value })} className="min-w-0 flex-1 rounded-xl border-2 border-transparent bg-transparent px-2 py-1 font-display text-[28px] text-ink hover:border-line focus:border-ink focus:outline-none" />
                 <span className={`font-body text-[12px] font-bold ${status === "error" ? "text-kente" : "text-slate"}`} aria-live="polite">

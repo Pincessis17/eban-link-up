@@ -65,10 +65,10 @@ const Login = () => {
   return (
     <AuthShell>
       <div className="lg:flex lg:flex-col lg:justify-center lg:px-10 lg:py-6">
-        <div className="relative h-[230px] overflow-hidden lg:hidden" style={{ background: "linear-gradient(180deg,#FBF7EF 0%,#FDEAC5 100%)" }}>
+        <div className="relative h-[230px] overflow-hidden lg:hidden" style={{ height: "calc(230px + env(safe-area-inset-top))", background: "linear-gradient(180deg,#FBF7EF 0%,#FDEAC5 100%)" }}>
           <Kente />
           <img src={heroArt} alt="" className="absolute -bottom-[34px] -right-6 h-[188px] w-[160px] object-cover" style={{ WebkitMaskImage: "linear-gradient(90deg,transparent 0,#000 30%)", maskImage: "linear-gradient(90deg,transparent 0,#000 30%)" }} />
-          <div className="relative px-[22px] pt-[22px]">
+          <div className="relative px-[22px] pt-[22px]" style={{ paddingTop: "calc(22px + env(safe-area-inset-top))" }}>
             <Link to="/?view=site" aria-label="EBAN homepage"><EbanWordmark className="h-10" /></Link>
             <h1 className="mb-1.5 mt-6 font-display text-[36px] leading-[1.05] text-ink">Welcome back.</h1>
             <p className="max-w-[200px] font-body text-[14px] text-slate">Sign in to manage your parcels and trips.</p>

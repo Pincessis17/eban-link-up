@@ -120,15 +120,15 @@ const Signup = () => {
   return (
     <AuthShell>
       <div className="relative lg:px-10 lg:py-6">
-        <div className="relative h-[230px] overflow-hidden lg:hidden" style={{ background: "linear-gradient(180deg,#FBF7EF 0%,#FDEAC5 100%)" }}>
+        <div className="relative h-[230px] overflow-hidden lg:hidden" style={{ height: "calc(230px + env(safe-area-inset-top))", background: "linear-gradient(180deg,#FBF7EF 0%,#FDEAC5 100%)" }}>
           <Kente />
           <img src={heroArt} alt="" className="absolute -bottom-[34px] -right-6 h-[188px] w-[160px] object-cover" style={{ WebkitMaskImage: "linear-gradient(90deg,transparent 0,#000 30%)", maskImage: "linear-gradient(90deg,transparent 0,#000 30%)" }} />
-          <div className="relative px-[22px] pt-[22px]">
+          <div className="relative px-[22px] pt-[22px]" style={{ paddingTop: "calc(22px + env(safe-area-inset-top))" }}>
             <Link to="/?view=site" aria-label="EBAN homepage"><EbanWordmark className="h-10" /></Link>
             <h1 className="mb-1.5 mt-5 font-display text-[34px] leading-[1.05] text-ink">Create your account</h1>
             <p className="max-w-[210px] font-body text-[14px] text-slate">Join EBAN to send items or travel and earn.</p>
           </div>
-          <Link to="/?view=site" aria-label="Close" className="absolute right-3 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/70 text-ink"><X className="h-4 w-4" /></Link>
+          <Link to="/?view=site" aria-label="Close" style={{ top: "calc(16px + env(safe-area-inset-top))" }} className="absolute right-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/70 text-ink"><X className="h-4 w-4" /></Link>
         </div>
         <AuthDesktopHead title="Create an account" sub="Send parcels with someone already flying, or carry them and earn. It takes a minute." />
         <form onSubmit={create} className="relative -mt-[26px] min-h-[600px] rounded-t-[32px] bg-[#FFFDF8] px-[22px] pb-8 pt-[26px] shadow-[0_-8px_24px_-18px_rgba(12,17,25,.4)] lg:mt-6 lg:min-h-0 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none">
