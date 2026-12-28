@@ -2,6 +2,7 @@
 // and where from and to. Admins read the demand per route on /admin/waitlist.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import globe from "@/assets/landing-globe.svg";
 import { ArrowLeftRight, ArrowRight, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -74,19 +75,21 @@ export const RouteWaitlist = () => {
   };
 
   return (
-    <section id="waitlist" className="scroll-mt-4 bg-ink text-paper">
-      <div className="mx-auto max-w-6xl px-5 py-11 lg:flex lg:items-center lg:justify-between lg:gap-14 lg:py-14">
-        <div>
-          <p className="font-body text-[11px] font-extrabold uppercase tracking-[0.16em] text-brass">New routes</p>
-          <h2 className="mt-2 font-display text-[30px] leading-[1.1] md:text-[40px]">Not flying Accra ⇄ Mauritius?</h2>
-          <p className="mt-3 max-w-md font-body text-[15px] leading-relaxed text-[#C9CED6]">
-            Tell us your route. When enough people ask for the same one, we open it, and you hear first.
-          </p>
+    <section id="waitlist" className="mx-auto max-w-6xl scroll-mt-4 px-4 pb-4 md:px-5">
+      <div className="relative overflow-hidden rounded-3xl border border-[#EBDDBF] bg-[linear-gradient(115deg,#F9E3B4_0%,#FCF1DA_48%,#FFFBF2_100%)] lg:grid lg:grid-cols-[minmax(0,.85fr)_minmax(0,1fr)] ">
+        <div aria-hidden className="relative h-[330px] overflow-hidden lg:h-auto lg:min-h-[440px] lg:overflow-visible">
+          <img src={globe} alt="" loading="lazy" className="absolute left-1/2 top-[-14px] w-[400px] max-w-none -translate-x-1/2 lg:left-[-56px] lg:top-1/2 lg:w-[560px] lg:-translate-y-[46%] lg:translate-x-0" />
         </div>
-        <button type="button" onClick={() => setOpen(true)}
-          className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[17px] font-extrabold text-ink transition-transform active:scale-[0.97] lg:mt-0 lg:w-[320px] lg:shrink-0">
-          Join the waitlist <ArrowRight className="h-4 w-4" aria-hidden />
-        </button>
+        <div className="relative px-5 pb-8 pt-6 md:px-10 md:pb-10 lg:self-center lg:py-12 lg:pl-8">
+          <h2 className="mt-2 font-display text-[32px] leading-[1.08] text-ink md:text-[44px]">Where should <span className="whitespace-nowrap">EBAN go next?</span></h2>
+          <p className="mt-3 max-w-[460px] font-body text-[15px] leading-relaxed text-slate md:text-[17px]">
+            Tell us your route. We'll tell you when it opens.
+          </p>
+          <button type="button" onClick={() => setOpen(true)}
+            className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-ink font-body text-[17px] font-extrabold text-paper transition-transform active:scale-[0.97] sm:w-[260px]">
+            Join the waitlist <ArrowRight className="h-4 w-4 text-brass" aria-hidden />
+          </button>
+        </div>
       </div>
 
       <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) { setError(null); if (done) { setDone(null); setFrom(""); setTo(""); } } }}>
