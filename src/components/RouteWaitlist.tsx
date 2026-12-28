@@ -1,11 +1,12 @@
 // Landing page waitlist for routes EBAN hasn't opened yet. People say if they send, travel or both,
 // and where from and to. Admins read the demand per route on /admin/waitlist.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { errMsg } from "@/lib/marketplace";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 type Side = "sending" | "traveling" | "both";
 const SIDES: { v: Side; label: string }[] = [
@@ -20,8 +21,25 @@ const label = "mb-1.5 block font-body text-[13px] font-bold text-ink";
 const isGhana = (s: string) => /accra|ghana|kumasi|kotoka/i.test(s);
 const isMauritius = (s: string) => /mauritius|port louis|maurice/i.test(s);
 
+const OPEN_EVENT = "eban:open-waitlist";
+
+/** Small link for elsewhere on the page. Opens the same waitlist popup. */
+export const WaitlistLink = ({ className = "" }: { className?: string }) => (
+  <p className={`text-center font-body text-[14px] text-slate ${className}`}>
+    Different route?{" "}
+    <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
+      className="inline-flex min-h-11 items-center font-extrabold text-ink underline underline-offset-2">Join the waitlist</button>
+  </p>
+);
+
 export const RouteWaitlist = () => {
   const { user } = useAuth();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, show);
+    return () => window.removeEventListener(OPEN_EVENT, show);
+  }, []);
   const [side, setSide] = useState<Side | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -57,16 +75,24 @@ export const RouteWaitlist = () => {
 
   return (
     <section id="waitlist" className="scroll-mt-4 bg-ink text-paper">
-      <div className="mx-auto max-w-6xl px-5 py-12 lg:grid lg:grid-cols-[minmax(0,1fr)_520px] lg:gap-14 lg:py-16">
+      <div className="mx-auto max-w-6xl px-5 py-11 lg:flex lg:items-center lg:justify-between lg:gap-14 lg:py-14">
         <div>
           <p className="font-body text-[11px] font-extrabold uppercase tracking-[0.16em] text-brass">New routes</p>
-          <h2 className="mt-2 font-display text-[30px] leading-[1.1] md:text-[40px]">Not flying Accra ⇄ Mauritius? Join the waitlist.</h2>
+          <h2 className="mt-2 font-display text-[30px] leading-[1.1] md:text-[40px]">Not flying Accra ⇄ Mauritius?</h2>
           <p className="mt-3 max-w-md font-body text-[15px] leading-relaxed text-[#C9CED6]">
             Tell us your route. When enough people ask for the same one, we open it, and you hear first.
           </p>
         </div>
+        <button type="button" onClick={() => setOpen(true)}
+          className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brass font-body text-[17px] font-extrabold text-ink transition-transform active:scale-[0.97] lg:mt-0 lg:w-[320px] lg:shrink-0">
+          Join the waitlist <ArrowRight className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
 
-        <div className="mt-7 rounded-2xl bg-paper p-5 text-ink shadow-[0_20px_40px_-20px_rgba(0,0,0,.6)] lg:mt-0">
+      <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) { setError(null); if (done) { setDone(null); setFrom(""); setTo(""); } } }}>
+        <DialogContent className="block max-h-[92dvh] w-[calc(100%-24px)] max-w-[520px] overflow-y-auto rounded-2xl border-line bg-paper p-5 text-ink sm:rounded-2xl sm:p-6 [&>button:last-child]:right-2 [&>button:last-child]:top-2 [&>button:last-child]:flex [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center">
+          <DialogTitle className={done ? "sr-only" : "pr-10 font-display text-[26px] font-normal leading-tight"}>Join the waitlist</DialogTitle>
+          <DialogDescription className={done ? "sr-only" : "mb-4 mt-1 font-body text-[14px] text-slate"}>Tell us where you want EBAN next.</DialogDescription>
           {done ? (
             <div className="py-6 text-center" role="status">
               <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-forest text-white"><Check className="h-6 w-6" aria-hidden /></span>
@@ -134,8 +160,8 @@ export const RouteWaitlist = () => {
               <p className="mt-2.5 text-center font-body text-[12px] text-slate">We only use this to tell you when your route opens.</p>
             </form>
           )}
-        </div>
-      </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 };

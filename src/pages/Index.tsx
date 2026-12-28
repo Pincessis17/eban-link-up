@@ -13,7 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { quote, usePricing } from "@/lib/pricing";
 import { formatMoney, useCurrency } from "@/lib/currency";
 import { EbanWordmark } from "@/components/Brand";
-import { RouteWaitlist } from "@/components/RouteWaitlist";
+import { RouteWaitlist, WaitlistLink } from "@/components/RouteWaitlist";
 
 const KENTE = { background: "repeating-linear-gradient(90deg,#A33327 0 18px,#D9A62A 18px 30px,#1F5B40 30px 44px,#0C1119 44px 50px)" };
 const card = "rounded-2xl border border-line bg-white shadow-[0_1px_0_#E4DCCB,0_12px_28px_-18px_rgba(12,17,25,.35)]";
@@ -131,7 +131,7 @@ const Hero = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => (
           <p className={eyebrow}>Accra ⇄ Mauritius</p>
           <h1 className="mt-2.5 font-display text-[34px] leading-[1.08] text-ink md:text-[56px] lg:text-[58px] xl:text-[62px] [@media(min-width:1024px)_and_(max-height:820px)]:text-[48px] [@media(min-width:1024px)_and_(max-height:820px)]:mt-1.5">Send what matters.<span className="block">Without the expensive shipping.</span></h1>
           <p className="mt-3 max-w-[330px] font-body text-[15px] text-slate md:max-w-[440px] md:text-[18px] lg:max-w-[560px]">Connect with trusted travelers already heading your way and get your parcels delivered across borders for less.</p>
-          <div className="mt-6 hidden max-w-[520px] lg:block [@media(min-width:1024px)_and_(max-height:820px)]:mt-4"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
+          <div className="mt-6 hidden max-w-[520px] lg:block [@media(min-width:1024px)_and_(max-height:820px)]:mt-4"><BookingCard tripsThisMonth={tripsThisMonth} /><WaitlistLink className="mt-2" /></div>
         </div>
         <div className="relative h-[490px] md:h-[560px] lg:mt-0 lg:h-[600px] lg:self-start">
           <img src={heroArt} alt="A plane climbing above a stack of sealed parcels" className="hero-art absolute bottom-[30px] left-1/2 h-[457px] w-[390px] max-w-none -translate-x-1/2 object-cover md:h-[540px] md:w-[460px] lg:h-[570px] lg:w-[486px]" />
@@ -142,7 +142,7 @@ const Hero = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => (
       </div>
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[31px] bg-[#F6CF8B]" />
     </div>
-    <div className="relative mx-auto -mt-[90px] max-w-md px-4 md:max-w-2xl md:px-5 lg:hidden"><BookingCard tripsThisMonth={tripsThisMonth} /></div>
+    <div className="relative mx-auto -mt-[90px] max-w-md px-4 md:max-w-2xl md:px-5 lg:hidden"><BookingCard tripsThisMonth={tripsThisMonth} /><WaitlistLink className="mt-2" /></div>
   </section>
 );
 
