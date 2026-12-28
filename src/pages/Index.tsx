@@ -5,7 +5,6 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, ArrowLeftRight, Check, Minus, Plus } from "lucide-react";
 import ebanSymbol from "@/assets/eban-symbol.png";
 import heroArt from "@/assets/landing-hero.jpg";
-import windowArt from "@/assets/landing-window.jpg";
 import safePhoto from "@/assets/landing-safe.jpg";
 import { supabase } from "@/integrations/supabase/client";
 import { SUPPORT_WHATSAPP_URL } from "@/lib/siteConfig";
@@ -341,21 +340,18 @@ const StillStuck = () => (
 const Cta = () => {
   const { user } = useAuth();
   return (
-    <section className="mx-auto max-w-6xl px-4 pb-10 md:px-5 md:pb-14">
-      <div className="relative overflow-hidden rounded-3xl bg-ink text-paper">
-        <div aria-hidden className="absolute inset-x-0 top-0 z-10 h-1.5" style={KENTE} />
-        <div className="relative z-10 px-5 pb-2 pt-10 md:px-10 lg:max-w-[600px] lg:py-20 lg:pl-12 lg:pr-0">
-          <h2 className="mt-2.5 font-display text-[36px] leading-[1.06] md:text-[50px]">Closer to home.<span className="block">Further together.</span></h2>
-          <p className="mt-4 max-w-[430px] font-body text-[15px] leading-relaxed text-[#D5D9DF] md:text-[17px]">
-            Send for less, or earn as you travel.
-          </p>
-          <div className="mt-6 grid gap-2.5 sm:grid-cols-2 md:max-w-[440px]">
-            <Link to={startLink(!!user, "/sender/new-request")} className="flex h-14 items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Send a parcel <ArrowRight className="h-4 w-4" aria-hidden /></Link>
-            <Link to="/signup?as=traveler&next=/traveler/new-trip" className="flex h-14 items-center justify-center rounded-xl border-[1.5px] border-brass bg-ink/60 font-body text-[16px] font-extrabold text-paper">Earn as a traveler</Link>
-          </div>
+    <section className="bg-brass">
+      <div className="mx-auto max-w-6xl px-5 py-11 lg:py-14"><div className="max-w-3xl lg:flex lg:max-w-none lg:items-center lg:justify-between lg:gap-10">
+        <div>
+          <h2 className="font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Closer to home.<span className="block">Further together.</span></h2>
+          <p className="mt-3 font-body text-[15px] font-semibold text-ink md:text-[17px]">Send for less, or earn as you travel.</p>
         </div>
-        <img src={windowArt} alt="" loading="lazy" className="mx-auto -mb-[70px] mt-4 block w-full max-w-[420px] [mask-image:linear-gradient(180deg,transparent_0,#000_9%)] lg:absolute lg:right-[-70px] lg:top-1/2 lg:m-0 lg:h-[112%] lg:w-auto lg:max-w-none lg:-translate-y-1/2 lg:[mask-image:linear-gradient(90deg,transparent_0,#000_14%)] xl:right-0" />
-      </div>
+        <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:mt-0 lg:w-[460px] lg:shrink-0">
+          <Link to={startLink(!!user, "/sender/new-request")} className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-ink font-body text-[16px] font-extrabold text-paper">Send a parcel <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+          <Link to="/signup?as=traveler&next=/traveler/new-trip" className="flex h-[52px] items-center justify-center rounded-xl border-[1.5px] border-ink font-body text-[16px] font-extrabold text-ink">Earn as a traveler</Link>
+        </div>
+      </div></div>
+      <div aria-hidden className="h-1.5" style={KENTE} />
     </section>
   );
 };
