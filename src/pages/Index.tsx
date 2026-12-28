@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { quote, usePricing } from "@/lib/pricing";
 import { formatMoney, useCurrency } from "@/lib/currency";
 import { EbanWordmark } from "@/components/Brand";
+import { RouteWaitlist } from "@/components/RouteWaitlist";
 
 const KENTE = { background: "repeating-linear-gradient(90deg,#A33327 0 18px,#D9A62A 18px 30px,#1F5B40 30px 44px,#0C1119 44px 50px)" };
 const card = "rounded-2xl border border-line bg-white shadow-[0_1px_0_#E4DCCB,0_12px_28px_-18px_rgba(12,17,25,.35)]";
@@ -358,6 +359,7 @@ const Footer = () => (
       <EbanWordmark className="h-10" label />
       <p className="mt-1 flex flex-wrap gap-x-1 font-body text-[13px] text-slate">
         <span>Accra ⇄ Mauritius ·</span>
+        <a href="#waitlist" className="underline-offset-2 hover:underline">Other routes</a><span>·</span>
         <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">Support</a><span>·</span>
         <a href="#faq" className="underline-offset-2 hover:underline">Rules</a><span>·</span>
         <Link to="/terms" className="underline-offset-2 hover:underline">Terms</Link><span>·</span>
@@ -400,6 +402,7 @@ const Index = () => {
       <SafeByDesign />
       <Prices />
       <Faq />
+      <RouteWaitlist />
       <Cta />
       <Footer />
     </div>

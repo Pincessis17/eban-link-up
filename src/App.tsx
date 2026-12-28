@@ -12,6 +12,7 @@ const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
 const AdminSecurity = lazy(() => import("./pages/admin/AdminSecurity"));
 const AdminTeam = lazy(() => import("./pages/admin/AdminTeam"));
 const AdminNotes = lazy(() => import("./pages/admin/AdminNotes"));
+const AdminWaitlist = lazy(() => import("./pages/admin/AdminWaitlist"));
 const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
 const AdminIdentity = lazy(() => import("./pages/admin/AdminIdentity"));
 const VerifyIdentity = lazy(() => import("./pages/VerifyIdentity"));
@@ -123,6 +124,7 @@ const App = () => (
             <Route path="/admin" element={<ProtectedRoute requireRole="Admin"><AdminOverview /></ProtectedRoute>} />
             <Route path="/admin/team" element={<ProtectedRoute requireRole="Admin"><AdminTeam /></ProtectedRoute>} />
             <Route path="/admin/notes" element={<ProtectedRoute requireRole="Admin"><AdminNotes /></ProtectedRoute>} />
+            <Route path="/admin/waitlist" element={<ProtectedRoute requireRole="Admin"><AdminWaitlist /></ProtectedRoute>} />
             <Route path="/admin/audit" element={<ProtectedRoute requireRole="Admin"><AdminAudit /></ProtectedRoute>} />
             <Route path="/admin/security" element={<ProtectedRoute requireRole="Admin" skipAdminGate><AdminSecurity /></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />

@@ -26,6 +26,7 @@ const MORE: { to: string; label: string }[] = [
   { to: "/admin/match", label: "Smart matcher" },
   { to: "/admin/travelers", label: "Travelers" },
   { to: "/admin/identity", label: "Face checks" },
+  { to: "/admin/waitlist", label: "Route waitlist" },
   { to: "/admin/feedback", label: "Feedback" },
   { to: "/admin/audit", label: "Audit log" },
   { to: "/admin/security", label: "Security" },
