@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { takeNext } from "@/lib/nextPage";
+import { travelerPay, usePricing } from "@/lib/pricing";
 import { Kente } from "@/components/AuthParts";
 import { EbanWordmark } from "@/components/Brand";
 
@@ -13,6 +14,7 @@ type Side = "Sender" | "Traveller";
 const Welcome = () => {
   const { profile, switchRole } = useAuth();
   const navigate = useNavigate();
+  const pricing = usePricing();
   const [busy, setBusy] = useState<Side | null>(null);
   const [error, setError] = useState<string | null>(null);
   const first = (profile?.full_name ?? "").trim().split(/\s+/)[0];
@@ -57,7 +59,7 @@ const Welcome = () => {
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-paper text-forest" aria-hidden><ArrowRight className="h-4 w-4" /></span>
             </span>
             <span className="mt-1.5 block font-display text-[26px] leading-[1.1]">{busy === "Traveller" ? "Opening…" : "Carry and earn"}</span>
-            <span className="mt-1 block font-body text-[14px] text-[#D7E6DD]">Post your trip and earn from $30 with as little as 1 kg of spare space.</span>
+            <span className="mt-1 block font-body text-[14px] text-[#D7E6DD]">Post your trip and earn from ${Math.round(travelerPay(1, pricing))} with as little as 1 kg of spare space.</span>
           </button>
         </div>
 
