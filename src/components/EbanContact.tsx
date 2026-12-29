@@ -93,18 +93,40 @@ function useSupportHours() {
   return h;
 }
 
-export const EbanAgentBar = ({ onChat }: { onChat: () => void }) => {
+export type EbanAgent = { base: string; name: string | null; phone: string; named: boolean };
+const FALLBACK: EbanAgent = { base: "", name: null, phone: SUPPORT_PHONE, named: false };
+
+/** The agent for this parcel right now: Accra until the traveler has it, Mauritius after. `stage` is the check status, so it updates when the parcel moves. */
+export function useEbanAgent(requestId: string, stage?: string | null): EbanAgent {
+  const [agent, setAgent] = useState<EbanAgent>(FALLBACK);
+  useEffect(() => {
+    let live = true;
+    (supabase as any).rpc("eban_agent_for", { p_request: requestId }).then(({ data }: { data: { base: string; name: string | null; phone: string | null }[] | null }) => {
+      const a = data?.[0];
+      // No number saved for this end yet: keep the general EBAN line, without naming someone else.
+      if (live) setAgent(a?.phone ? { base: a.base, name: a.name, phone: a.phone, named: !!a.name } : FALLBACK);
+    });
+    return () => { live = false; };
+  }, [requestId, stage]);
+  return agent;
+}
+export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
+export const EbanAgentBar = ({ requestId, stage, onChat }: { requestId: string; stage?: string | null; onChat: () => void }) => {
   const hours = useSupportHours();
+  const agent = useEbanAgent(requestId, stage);
+  const who = agent.named ? agent.name! : "EBAN";
   return (
   <div className="flex items-center gap-2.5 rounded-[14px] bg-ink px-3 py-2.5 text-paper">
-    <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-brass font-body text-[13px] font-extrabold text-ink" aria-hidden>EB</span>
+    <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-brass font-body text-[13px] font-extrabold text-ink" aria-hidden>{agent.named ? who.slice(0, 2).toUpperCase() : "EB"}</span>
     <div className="min-w-0 flex-1 leading-tight">
-      <p className="font-body text-[14px] font-bold">Your EBAN agent</p>
-      <p className="font-body text-[12px] text-[#C9CED6]">{hours ? `Here to help, ${hours}` : "Here to help with this parcel"}</p>
+      <p className="truncate font-body text-[14px] font-bold">{agent.named ? who : "Your EBAN agent"}</p>
+      <p className="font-body text-[12px] text-[#C9CED6]">{agent.named ? `Agent, ${agent.base}` : hours ? `Here to help, ${hours}` : "Here to help with this parcel"}</p>
+      {agent.named && hours && <p className="whitespace-nowrap font-body text-[12px] text-[#C9CED6]">{hours}</p>}
     </div>
-    <button type="button" onClick={onChat} aria-label="Chat with EBAN" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1A2230] text-brass"><MessageCircle className="h-[18px] w-[18px]" /></button>
-    <a href={waHref(SUPPORT_PHONE)} target="_blank" rel="noreferrer" aria-label="WhatsApp EBAN" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1A2230] font-body text-[11px] font-extrabold text-[#4ADE80]">WA</a>
-    <a href={`tel:${SUPPORT_PHONE}`} aria-label="Call EBAN" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1A2230] text-brass"><Phone className="h-[18px] w-[18px]" /></a>
+    <button type="button" onClick={onChat} aria-label="Chat with EBAN" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1A2230] text-brass"><MessageCircle className="h-[18px] w-[18px]" /></button>
+    <a href={waHref(agent.phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${who}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1A2230] font-body text-[11px] font-extrabold text-[#4ADE80]">WA</a>
+    <a href={telHref(agent.phone)} aria-label={`Call ${who}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1A2230] text-brass"><Phone className="h-[18px] w-[18px]" /></a>
   </div>
   );
 };

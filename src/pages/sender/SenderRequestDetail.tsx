@@ -383,7 +383,7 @@ const SenderRequestDetail = () => {
   const canPay = verification.submitted || verification.verified;
 
   // In the corner on every page except the chat step itself; tapping it opens the chat step.
-  const agentBar = checkedMode && hasTraveler ? <EbanAgentBar onChat={() => setEbanChat(true)} /> : null;
+  const agentBar = checkedMode && hasTraveler ? <EbanAgentBar requestId={request.id} stage={check?.status} onChat={() => setEbanChat(true)} /> : null;
   const ebanSheet = checkedMode ? <EbanChatSheet requestId={request.id} open={ebanChat} onOpenChange={setEbanChat} /> : null;
   const chat = hasTraveler && !checkedMode && steps[viewing]?.key !== "agree" ? (
     <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} raised={viewing >= 0} onOpenPage={() => goTo(1)} />

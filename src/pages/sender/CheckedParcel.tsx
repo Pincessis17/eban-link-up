@@ -329,7 +329,7 @@ export const CheckedParcel = (p: Props) => {
           </ol>
         </section>
         <p className="rounded-2xl bg-red-50 p-4 font-body text-[14px] text-red-800">Can't make it? Message EBAN before the time so we can move it.</p>
-        <EbanAgentBar onChat={p.onChat} />
+        <EbanAgentBar requestId={r.id} stage={check?.status} onChat={p.onChat} />
       </>
     ) : (
       <>
@@ -340,7 +340,7 @@ export const CheckedParcel = (p: Props) => {
           <p className="font-body text-[14px] text-slate">You'll get a notification with the day, time and place, usually today.</p>
           <button type="button" onClick={p.onChat} className="mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-ink px-4 font-body text-[13px] font-bold text-paper"><MessageCircle className="h-4 w-4" aria-hidden /> Chat with your EBAN agent</button>
         </div>
-        <EbanAgentBar onChat={p.onChat} />
+        <EbanAgentBar requestId={r.id} stage={check?.status} onChat={p.onChat} />
       </>
     );
   } else if (current === 3 || current === 4) {
@@ -445,7 +445,7 @@ export const CheckedParcel = (p: Props) => {
             <div><p className={smallCaps}>Your traveler</p><p className="font-body text-[16px] font-bold text-ink">{tFull}</p><p className="font-body text-[12px] font-bold text-forest">{t.verified ? "ID verified" : "ID not verified"}{p.tripDate ? ` · ${day(p.tripDate)}` : ""}</p></div>
           </div>
         )}
-        {t && !["submitted", "matched", "cancelled"].includes(s) && current !== 2 && <div className="mt-3"><EbanAgentBar onChat={p.onChat} /></div>}
+        {t && !["submitted", "matched", "cancelled"].includes(s) && current !== 2 && <div className="mt-3"><EbanAgentBar requestId={r.id} stage={check?.status} onChat={p.onChat} /></div>}
       </section>
         }
         main={

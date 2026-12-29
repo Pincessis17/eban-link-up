@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, MapPin, Phone, Plane } from "lucide-react";
-import { EbanAgentBar, EbanChatSheet, MeetHere } from "@/components/EbanContact";
+import { EbanAgentBar, EbanChatSheet, MeetHere, telHref, useEbanAgent } from "@/components/EbanContact";
 import { mapsHref } from "@/lib/maps";
 import { ItemPhotosStrip } from "@/components/ItemPhotos";
 import { DesktopBar, JourneyColumns, journeyMain } from "@/components/JourneyLayout";
@@ -11,7 +11,6 @@ import { pointsOf, type ParcelCheck } from "@/components/ParcelCheck";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { RateCounterparty } from "@/components/RateCounterparty";
 import { useTravellerProfile } from "@/hooks/useTravellerProfile";
-import { SUPPORT_PHONE } from "@/lib/siteConfig";
 import { IN_FLIGHT } from "@/lib/marketplace";
 import { card, code3, GreenNote, KenteBar, shortDay, smallCaps, StepsList, usd0 } from "@/components/MockupUI";
 import { EbanWordmark } from "@/components/Brand";
@@ -27,6 +26,7 @@ type Props = {
 
 export const TravelerCheckedParcel = (p: Props) => {
   const { request: r, check, payout } = p;
+  const agent = useEbanAgent(r.id, check?.status);
   const { travellerProfile } = useTravellerProfile();
   const [chat, setChat] = useState(false);
   const pts = pointsOf(check);
@@ -207,7 +207,7 @@ export const TravelerCheckedParcel = (p: Props) => {
           {pts.arrival.directions && <p className="mt-1 pl-[22px] font-body text-[13px] text-paper/70">{pts.arrival.directions}</p>}
           <div className="mt-4 grid grid-cols-2 gap-2">
             <a href={mapsHref(pts.arrival.place ?? "SSR International Airport", pts.arrival.maps_url)} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center rounded-xl bg-brass font-body text-[14px] font-bold text-ink">Open in Maps</a>
-            <a href={`tel:${SUPPORT_PHONE}`} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-white/10 font-body text-[14px] font-bold text-paper"><Phone className="h-4 w-4" aria-hidden /> Call the agent</a>
+            <a href={telHref(agent.phone)} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-white/10 font-body text-[14px] font-bold text-paper"><Phone className="h-4 w-4" aria-hidden /> {agent.named ? `Call ${agent.name}` : "Call the agent"}</a>
           </div>
           {check?.status === "with_traveler" && <MeetHere requestId={r.id} check={check} stage="arrivals" />}
         </section>
@@ -244,7 +244,7 @@ export const TravelerCheckedParcel = (p: Props) => {
             </div>
             <div className="text-right"><p className={smallCaps}>You earn</p><p className="font-display text-[28px] leading-none text-forest">{earn}</p></div>
           </div>
-          <div className="mt-3"><EbanAgentBar onChat={() => setChat(true)} /></div>
+          <div className="mt-3"><EbanAgentBar requestId={r.id} stage={check?.status} onChat={() => setChat(true)} /></div>
         </section>
         }
         main={<div className="mt-4 space-y-4 lg:mt-0">{stage}</div>}
