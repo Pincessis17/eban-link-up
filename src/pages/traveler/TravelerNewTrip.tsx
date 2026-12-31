@@ -8,6 +8,7 @@ import { useTravellerProfile } from "@/hooks/useTravellerProfile";
 import { toast } from "@/hooks/use-toast";
 import { TravelerNav } from "@/components/TravelerNav";
 import { travelerPay, usePricing } from "@/lib/pricing";
+import { PriceList, TravelerParcelChoice } from "@/components/HandoverChoice";
 import { errMsg } from "@/lib/marketplace";
 import { code3, smallCaps, usd0 } from "@/components/MockupUI";
 
@@ -29,6 +30,8 @@ const TravelerNewTrip = () => {
   const [error, setError] = useState<string | null>(null);
   const [f, setF] = useState({ departure: "", arrival: "", airline: "", flight: "", restrictions: "" });
   const [kg, setKg] = useState(12);
+  // Off: only parcels an EBAN agent has checked and sealed. The safer choice is the starting one.
+  const [any, setAny] = useState(false);
   const [bank, setBank] = useState({ name: "", holder: "", number: "" });
 
   const hasPayout = !!(travellerProfile?.payout_method && travellerProfile?.payout_account_number);
@@ -40,6 +43,7 @@ const TravelerNewTrip = () => {
       if (!t) { toast({ title: "Trip not found", variant: "destructive" }); navigate("/traveler", { replace: true }); return; }
       setF({ departure: t.departure_date?.slice(0, 10) ?? "", arrival: t.arrival_date?.slice(0, 10) ?? "", airline: t.airline ?? "", flight: t.flight_number ?? "", restrictions: t.restricted_item_preferences ?? "" });
       setKg(Number(t.capacity_kg) || 12);
+      setAny(t.eban_checked_only === false);
       const { count } = await supabase.from("delivery_requests").select("id", { count: "exact", head: true }).eq("trip_id", editId).in("status", BOOKED);
       setBooked((count ?? 0) > 0);
       setReady(true);
@@ -62,7 +66,7 @@ const TravelerNewTrip = () => {
       capacity_kg: kg,
       airline: f.airline.trim() || null,
       flight_number: f.flight.trim().toUpperCase() || null,
-      eban_checked_only: true,
+      eban_checked_only: !(any && pricing.direct.on),
       restricted_item_preferences: f.restrictions.trim() || null,
     };
     if (editId) {
@@ -132,7 +136,13 @@ const TravelerNewTrip = () => {
               <p className="mt-1 font-body text-[13px] text-slate">From your luggage allowance. Up to {pricing.maxKg} kg a parcel.</p>
             </div>
             <div><label htmlFor="nt-res" className={smallCaps}>Anything you'd rather not carry? (optional)</label><input id="nt-res" maxLength={200} placeholder="e.g. no electronics" value={f.restrictions} onChange={(e) => setF({ ...f, restrictions: e.target.value })} className={`${field} mt-1`} /></div>
-            <div className="flex gap-3 rounded-2xl bg-paper-2 p-4"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brass-deep" aria-hidden /><p className="font-body text-[14px] text-ink"><b>Only EBAN-checked parcels.</b> <span className="text-slate">EBAN checks and seals each parcel and hands it to you at the airport. You never meet the sender.</span></p></div>
+            {pricing.direct.on && <TravelerParcelChoice any={any} setAny={setAny} pricing={pricing} />}
+            {pricing.direct.on && (any ? (
+              <PriceList key="any" title="What you earn, no agent" mode="direct" side="traveler" pricing={pricing} startOpen note={`For each parcel you check yourself, up to ${pricing.direct.maxKg} kg. If the sender uses our agent, you collect it at the airport and earn $${pricing.direct.bonus} less.`} />
+            ) : (
+              <PriceList key="checked" title="What you earn" mode="eban_checked" side="traveler" pricing={pricing} startOpen note="The amount is for each parcel." />
+            ))}
+            {!(any && pricing.direct.on) && <div className="flex gap-3 rounded-2xl bg-paper-2 p-4"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brass-deep" aria-hidden /><p className="font-body text-[14px] text-ink"><b>You never carry something nobody checked.</b> <span className="text-slate">EBAN checks and seals each parcel and hands it to you at the airport. You never meet the sender.</span></p></div>}
           </section>
         ) : (
           <section className="space-y-5">

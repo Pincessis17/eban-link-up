@@ -272,6 +272,7 @@ export const ChatScreen = ({
   nextHint,
   onCall,
   callLocked = false,
+  callHint,
   priceBar,
   children,
 }: {
@@ -286,6 +287,8 @@ export const ChatScreen = ({
   onCall?: () => void;
   /** Show the call button greyed out (calls open once the payment is confirmed). */
   callLocked?: boolean;
+  /** When calls open, for the greyed out button. */
+  callHint?: string;
   priceBar?: ReactNode;
   children: ReactNode;
 }) => {
@@ -393,8 +396,8 @@ export const ChatScreen = ({
           {!onCall && callLocked && (
             <button
               type="button"
-              onClick={() => toast({ title: "Calls open after payment", description: `Once EBAN confirms the payment you can call ${name} free from here. Until then, use the chat.` })}
-              aria-label={`Call ${name}: opens after payment`}
+              onClick={() => toast({ title: "Calls are closed today", description: callHint ?? "Calls open on the day you agree to meet." })}
+              aria-label={`Call ${name}: closed today`}
               className={`relative h-11 w-11 shrink-0 rounded-full border border-[#3A4150] text-[#8A8F9C] flex items-center justify-center ${ring}`}
             >
               <Phone className="w-5 h-5" aria-hidden />
@@ -488,59 +491,25 @@ export function useJustDone(stepKey: string | null, done: boolean) {
 }
 
 /** A dark card that splits the price: the traveler's price + EBAN's fee = what the sender pays. */
-export const PriceSplit = ({
-  view,
-  price,
-  fee,
-  feeNote,
-  travelerName,
-  senderName,
-  handling = 0,
-}: {
-  view: "sender" | "traveler";
-  price: number | null;
-  fee: number;
-  feeNote: string;
-  travelerName?: string;
-  senderName?: string;
-  handling?: number;
-}) => {
-  const total = price != null ? Number(price) + fee + Number(handling || 0) : null;
+export const PriceSplit = ({ view, price, total, senderName }: { view: "sender" | "traveler"; price: number | null; total: number | null; senderName?: string }) => {
+  const amount = view === "traveler" ? price : total;
   const { fmt } = useCurrency();
   return (
     <div className="rounded-2xl bg-ink text-[#FAF6EE] p-5 font-body">
-      <div className="flex justify-end mb-2">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-semibold">{view === "traveler" ? "You earn" : "You pay, all in"}</span>
         <CurrencySwitch dark />
       </div>
-      {view === "traveler" && (<>
-      <div className="flex justify-between text-sm py-1">
-        <span className="text-[#B9B2A4]">{view === "traveler" ? "You get" : `${travelerName ?? "The traveler"}'s price`}</span>
-        <span className="font-semibold">{fmt(price)}</span>
-      </div>
-      <div className="flex justify-between text-sm py-1">
-        <span className="text-[#B9B2A4]">+ EBAN's fee <span className="text-xs">({feeNote})</span></span>
-        <span className="font-semibold">{fmt(fee)}</span>
-      </div>
-      {handling ? (
-        <div className="flex justify-between text-sm py-1">
-          <span className="text-[#B9B2A4]">+ EBAN handling</span>
-          <span className="font-semibold">{fmt(handling)}</span>
-        </div>
-      ) : null}
-      </>)}
-      <div className={`${view === "traveler" ? "border-t border-[#3A4150] mt-2 pt-3" : ""} flex justify-between items-baseline`}>
-        <span className="font-semibold">{view === "traveler" ? `${senderName ?? "The sender"} pays` : "You pay"}</span>
-        <span className="font-display text-3xl text-gold">{fmt(total)}</span>
-      </div>
-      <UsdNote usd={total} className="text-[#B9B2A4] text-right mt-1" />
+      <p className="mt-1 font-display text-[40px] leading-none text-gold">{fmt(amount)}</p>
+      <UsdNote usd={amount} className="mt-1 text-[#B9B2A4]" />
+      <p className="mt-2 text-sm text-[#B9B2A4]">{view === "traveler" ? `${senderName ?? "The sender"} pays EBAN first. EBAN pays you after the parcel arrives.` : "EBAN holds it until your parcel arrives."}</p>
     </div>
   );
 };
 
 /** Where to send the money: Mobile money or Bank transfer, only the chosen one's details shown. */
-export const PayMethodCard = ({ total, price, fee, travelerName, reference, handling = 0 }: { total: number | null; price: number | null; fee: number; travelerName?: string; reference: string; handling?: number }) => {
-  const PAYMENT_METHODS = usePaymentMethods();
-  const methods = PAYMENT_METHODS.filter((m) => m.details.length > 0);
+export const PayMethodCard = ({ total, reference }: { total: number | null; reference: string }) => {
+  const methods = usePaymentMethods().filter((m) => m.details.length > 0);
   const [pick, setPick] = useState(0);
   const { fmt, currency, rates, isLocal, usd } = useCurrency();
   const amount = total != null ? amountFor(Number(total), currency, rates) : "";
@@ -566,7 +535,7 @@ export const PayMethodCard = ({ total, price, fee, travelerName, reference, hand
       </div>
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-[#B9B2A4]">
-          One price, all in. Send this exact amount.
+          One price, all in. EBAN holds it until your parcel arrives.
         </p>
         <CopyButton value={amount} label="amount" />
       </div>

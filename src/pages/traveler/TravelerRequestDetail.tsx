@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useNavigate, Link, useSearchParams, useLocation } from "react-router-dom";
-import { MessageCircle, Package, Wallet, MapPin, PackageCheck, Plane, Trophy, ShieldCheck } from "lucide-react";
+import { MessageCircle, Package, Wallet, PackageCheck, Plane, Trophy, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -9,7 +9,10 @@ import { SignaturePad } from "@/components/SignaturePad";
 import { ProfileLink } from "@/components/ProfileLink";
 import { PayoutReminder } from "@/components/PayoutPrompt";
 import { PriceChangeCard } from "@/components/PriceChangeCard";
-import { RequestMessages, CALL_OPEN_STATUSES } from "@/components/RequestMessages";
+import { RequestMessages } from "@/components/RequestMessages";
+import { ItemPhotosStrip } from "@/components/ItemPhotos";
+import { MeetingSummary } from "@/components/MeetingPlaces";
+import { useMeetings } from "@/lib/meetings";
 import { useCalls } from "@/components/CallProvider";
 import { CallButton } from "@/components/CallButton";
 import { CantTakeParcel } from "@/components/CantTakeParcel";
@@ -17,9 +20,9 @@ import { EvidencePicker } from "@/components/EvidencePicker";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
 import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
-import { IN_FLIGHT, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
+import { IN_FLIGHT, CHAT_OPEN_STATUSES, errMsg, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
-import { ebanFee, usePlatformFee } from "@/lib/fees";
+import { usePricing } from "@/lib/pricing";
 import { TravellerRecipientCard, DeliveryCodeForm } from "@/components/HandoverCard";
 import { useParcelCheck, TravelerCollect, ArrivalsHandIn, CheckedReport } from "@/components/ParcelCheck";
 import { useCurrency } from "@/lib/currency";
@@ -57,13 +60,6 @@ interface MatchDetail {
   delivery_requests: DeliveryRequest | null;
 }
 
-interface HandoffPreference {
-  id: string;
-  type: string;
-  scheduled_time: string | null;
-  location: string | null;
-}
-
 interface Payout {
   id: string;
   amount: number;
@@ -80,7 +76,7 @@ const btnGold = "w-full min-h-[52px] rounded-2xl bg-gold font-body font-bold tex
 const btnLine = "w-full min-h-[52px] rounded-2xl border border-border bg-card font-body font-bold text-[15px] text-ink hover:bg-secondary disabled:opacity-50";
 
 const TravelerRequestDetail = () => {
-  const fee = usePlatformFee();
+  const pricing = usePricing();
   const { startCall } = useCalls();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -88,7 +84,6 @@ const TravelerRequestDetail = () => {
   const { user } = useAuth();
   const { fmt } = useCurrency();
   const [match, setMatch] = useState<MatchDetail | null>(null);
-  const [handoff, setHandoff] = useState<HandoffPreference | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [showSignature, setShowSignature] = useState(false);
@@ -107,13 +102,11 @@ const TravelerRequestDetail = () => {
 
     if (matchData?.delivery_requests) {
       const reqId = (matchData.delivery_requests as unknown as DeliveryRequest).id;
-      const [{ data: handoffData }, { data: cp }, { data: ev }, { data: po }] = await Promise.all([
-        supabase.from("handoff_preferences").select("*").eq("request_id", reqId).maybeSingle(),
+      const [{ data: cp }, { data: ev }, { data: po }] = await Promise.all([
         supabase.rpc("get_request_counterparty", { p_request_id: reqId }),
         (supabase as any).from("request_evidence").select("kind").eq("request_id", reqId),
         (supabase as any).from("payouts").select("id, amount, status, received_confirmed_at, not_received_at").eq("request_id", reqId).maybeSingle(),
       ]);
-      setHandoff(handoffData);
       setCounterparty(cp?.[0] ?? null);
       setPhotoKinds(((ev ?? []) as { kind: string }[]).map((e) => e.kind));
       setPayout((po as Payout | null) ?? null);
@@ -131,11 +124,12 @@ const TravelerRequestDetail = () => {
   const handleAccept = async () => {
     if (!match || !request) return;
     setBusy(true);
-    const { error: matchError } = await supabase.from("matches").update({ status: "accepted" }).eq("id", match.id);
+    // The request first: it's the one with rules (photos needed), so a refusal leaves nothing half accepted.
     const { error: reqError } = await supabase.from("delivery_requests").update({ status: "accepted_by_traveller" }).eq("id", request.id);
+    const { error: matchError } = reqError ? { error: null } : await supabase.from("matches").update({ status: "accepted" }).eq("id", match.id);
     setBusy(false);
     if (matchError || reqError) {
-      toast({ title: "Error", description: "Couldn't accept the request. Try again.", variant: "destructive" });
+      toast({ title: "Couldn't accept", description: errMsg(reqError ?? matchError, "Try again."), variant: "destructive" });
       return;
     }
     load();
@@ -153,22 +147,13 @@ const TravelerRequestDetail = () => {
     navigate("/traveler/requests");
   };
 
-  const confirmHandoff = async () => {
+  const askPhoto = async () => {
     if (!request) return;
     setBusy(true);
-    const { error } = await supabase.from("handoff_preferences").insert({
-      request_id: request.id,
-      // Where and when are agreed in the chat; this only records that the traveler confirmed it.
-      type: "custom",
-      scheduled_time: null,
-      location: "Agreed in the chat",
-    });
+    const { error } = await (supabase as any).rpc("ask_clearer_photo", { p_request: request.id });
     setBusy(false);
-    if (error) {
-      toast({ title: "Error", description: "Couldn't save your handoff choice. Try again.", variant: "destructive" });
-      return;
-    }
-    load();
+    if (error) return toast({ title: "Couldn't ask", description: errMsg(error), variant: "destructive" });
+    toast({ title: "We asked the sender", description: "You'll get a notification when they add photos." });
   };
 
   const advanceStatus = async (nextStatus: string, extra: Record<string, unknown> = {}) => {
@@ -217,23 +202,21 @@ const TravelerRequestDetail = () => {
   };
 
   // ----- The journey -----
+  const s = request?.status ?? "";
+  const meetings = useMeetings(request?.id, request?.handover_mode === "direct" && CHAT_OPEN_STATUSES.includes(s));
   const stepParam = params.get("step");
   const name = counterparty?.first_name ?? "the sender";
   const Name = counterparty?.first_name ?? "The sender";
   const price = request ? request.agreed_price ?? request.offered_price : null;
   const handling = Number(request?.handling_fee ?? 0);
-  const serviceFee = price != null ? ((request as any)?.eban_fee != null ? Number((request as any).eban_fee) : ebanFee(price, fee, handling)) : 0;
-  const feeNote = `${fee.percent}%, at least ${money(fee.minimum)}`;
   const accepted = match?.status === "accepted";
-  const s = request?.status ?? "";
 
   const checkedMode = request?.handover_mode === "eban_checked";
   const { check } = useParcelCheck(request?.id, checkedMode && PAID_PLUS.includes(s), s);
   const allSteps: JourneyStep[] = [
-    { key: "chat", title: `Chat with ${Name}`, sub: accepted ? `Price agreed: ${fmt(price)}` : "Agree a price", done: accepted, soft: true, icon: MessageCircle },
+    { key: "chat", title: "Agree where to meet", sub: meetings.bothAgreed ? "Both places agreed" : `In the chat with ${name}`, done: meetings.bothAgreed || COLLECTED.includes(s), soft: true, icon: MessageCircle },
     { key: "accept", title: "Accept the parcel", sub: checkedMode ? "EBAN checks it for you" : "Check what's inside", done: accepted, icon: Package },
     { key: "pay", title: `${Name} pays`, sub: "EBAN holds the money", done: PAID_PLUS.includes(s), icon: Wallet },
-    { key: "handover", title: "Agree the handover", sub: handoff ? "Agreed in the chat" : "Where and when, in chat", done: !!handoff, icon: MapPin },
     { key: "collect", title: "Collect the parcel", sub: "Check it, take a photo", done: COLLECTED.includes(s), icon: PackageCheck },
     { key: "deliver", title: "Deliver it", sub: "Photo and delivery code", done: DELIVERED.includes(s), icon: Plane },
     { key: "airport", title: "Collect at the airport", sub: s === "paid" ? "EBAN is checking it" : "From your EBAN agent", done: COLLECTED.includes(s), icon: ShieldCheck },
@@ -241,9 +224,11 @@ const TravelerRequestDetail = () => {
     { key: "arrivals", title: "Hand to EBAN at arrivals", sub: "Right after you land", done: DELIVERED.includes(s), icon: PackageCheck },
     { key: "paid", title: `Get paid ${fmt(price)}`, sub: payout?.received_confirmed_at ? "Received" : "The finish line", done: !!payout?.received_confirmed_at, icon: Trophy, finish: true },
   ];
-  const steps = allSteps.filter((x) =>
-    checkedMode ? !["handover", "collect", "deliver"].includes(x.key) : !["airport", "fly", "arrivals"].includes(x.key),
-  );
+  // No agent: the chat opens once the sender has paid, so it comes after that step.
+  const steps = checkedMode
+    ? allSteps.filter((x) => !["chat", "collect", "deliver"].includes(x.key))
+    : ["accept", "pay", "chat", "collect", "deliver", "paid"].map((k) => allSteps.find((x) => x.key === k)!);
+  const chatIdx = steps.findIndex((x) => x.key === "chat");
   const { states, current: currentIdx } = journeyStates(steps);
   const openIdx = stepParam ? Math.max(0, steps.findIndex((x) => x.key === stepParam)) : -1;
   // The chat is always reachable, whatever step you're on.
@@ -336,8 +321,8 @@ const TravelerRequestDetail = () => {
   }
 
   // In the corner on every page except the chat step itself; tapping it opens the chat step.
-  const chat = viewing === 0 ? null : (
-    <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} raised={viewing >= 0} onOpenPage={() => goTo(0)} />
+  const chat = viewing === chatIdx || !CHAT_OPEN_STATUSES.includes(request.status) ? null : (
+    <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} raised={viewing >= 0} onOpenPage={() => goTo(chatIdx)} />
   );
 
   const parcelFacts = (
@@ -364,7 +349,7 @@ const TravelerRequestDetail = () => {
     </div>
   );
 
-  const split = <PriceSplit view="traveler" price={price} fee={serviceFee} handling={handling} feeNote={feeNote} senderName={counterparty?.first_name} />;
+  const split = <PriceSplit view="traveler" price={price} total={null} senderName={counterparty?.first_name} />;
   const reportIssue = IN_FLIGHT.includes(request.status) && (
     <div className="text-center pt-2"><ReportIssueButton requestId={request.id} onDone={load} /></div>
   );
@@ -390,7 +375,7 @@ const TravelerRequestDetail = () => {
             counterparty && (
               <div className="flex flex-wrap items-center gap-3 [&_a]:text-gold [&_button]:text-gold">
                 <ProfileLink requestId={request.id} name={counterparty.first_name} />
-                <CallButton requestId={request.id} status={request.status} name={counterparty.first_name} />
+                {CHAT_OPEN_STATUSES.includes(s) && <CallButton requestId={request.id} meetings={meetings} name={counterparty.first_name} />}
               </div>
             )
           }
@@ -428,11 +413,12 @@ const TravelerRequestDetail = () => {
           onNext={next != null ? () => goTo(next) : undefined}
           nextOpen={nextOpen}
           nextHint={nextHint(viewing)}
-          onCall={CALL_OPEN_STATUSES.includes(request.status) ? () => startCall(request.id, counterparty?.first_name ?? "them") : undefined}
-          callLocked={["matched", "accepted_by_traveller"].includes(request.status)}
-          priceBar={<PriceChangeCard compact requestId={request.id} role="traveller" requestStatus={request.status} price={price} handling={handling} otherName={counterparty?.first_name} onChanged={load} />}
+          onCall={meetings.callsOpen ? () => startCall(request.id, counterparty?.first_name ?? "them") : undefined}
+          callLocked={!meetings.callsOpen}
+          callHint={meetings.callHint}
+          priceBar={pricing.allowPriceChanges && <PriceChangeCard compact requestId={request.id} role="traveller" requestStatus={request.status} price={price} handling={handling} otherName={counterparty?.first_name} onChanged={load} />}
         >
-          <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} variant="page" />
+          <RequestMessages requestId={request.id} status={request.status} otherName={counterparty?.first_name} variant="page" tripDate={request.preferred_date} />
         </ChatScreen>
       );
       break;
@@ -452,6 +438,11 @@ const TravelerRequestDetail = () => {
         >
           <PayoutReminder />
           {parcelFacts}
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <ItemPhotosStrip requestId={request.id} label={`${Name}'s photos of the items`} empty={`${Name} hasn't added photos yet. You can accept once they do.`} refreshKey={photoKinds.join(",")} />
+            {!accepted && <button type="button" onClick={askPhoto} disabled={busy} className="mt-3 min-h-11 font-body text-[14px] font-bold text-brass-deep underline disabled:opacity-50">Ask for a clearer photo</button>}
+          </div>
+          {!accepted && <Note tone="gold" title="There is no EBAN agent on this parcel">You meet {name} and check everything yourself before you take it. Customs treats you as responsible for what is in your luggage.</Note>}
           {split}
           {!accepted && (
             <button type="button" onClick={handleDecline} disabled={busy} className={btnLine}>
@@ -472,27 +463,7 @@ const TravelerRequestDetail = () => {
           {!step.done && <PriceChangeCard requestId={request.id} role="traveller" requestStatus={request.status} price={price} handling={handling} otherName={counterparty?.first_name} onChanged={load} />}
           {!step.done && <Note tone="gold" title="Nothing to do here yet">We'll send you a notification the moment EBAN confirms the payment. This step opens the next one by itself.</Note>}
           {!step.done && request.status === "accepted_by_traveller" && <CantTakeParcel requestId={request.id} paid={false} senderName={counterparty?.first_name} />}
-          <OpenChatButton name={counterparty?.first_name} />
-        </StepPage>
-      );
-      break;
-    case "handover":
-      page = (
-        <StepPage
-          {...common}
-          title="Agree the handover"
-          intro={handoff ? <>Done: you and {name} agreed where and when in the chat.</> : <>Use the chat to agree where and when you'll collect the parcel. Then confirm it here.</>}
-          primary={
-            !handoff ? (
-              <button type="button" onClick={confirmHandoff} disabled={busy} className="flex-1 min-h-[52px] rounded-2xl bg-gold font-body font-bold text-[15px] text-ink disabled:opacity-50">
-                Confirm handoff
-              </button>
-            ) : undefined
-          }
-        >
-          <OpenChatButton name={counterparty?.first_name} />
-          <CallButton requestId={request.id} status={request.status} name={counterparty?.first_name} />
-          {!handoff && <Note>Pick somewhere public and busy. Agree a time that leaves you enough room before your flight.</Note>}
+          {step.done && <OpenChatButton name={counterparty?.first_name} />}
         </StepPage>
       );
       break;
@@ -508,10 +479,18 @@ const TravelerRequestDetail = () => {
             <Note tone="gold" title="Before you take it">
               <ul className="list-disc pl-5 space-y-1">
                 <li>Ask {name} to open it, and look inside yourself.</li>
-                <li>Check it matches what's described and the weight you agreed.</li>
+                <li>Check every item against the list and photos below. If something isn't on the list, don't take it.</li>
+                <li>Check the weight: it should be about {request.weight_kg} kg.</li>
                 <li>Don't take anything sealed that you can't check.</li>
               </ul>
             </Note>
+          )}
+          {canCollect && <MeetingSummary m={meetings} leg="dropoff" />}
+          {canCollect && (
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <p className="mb-3 font-body text-sm text-ink">{request.item_description}</p>
+              <ItemPhotosStrip requestId={request.id} label={`${Name}'s photos of the items`} />
+            </div>
           )}
           {canCollect && !photoKinds.includes("handover_photo") && (
             <EvidencePicker
@@ -525,7 +504,7 @@ const TravelerRequestDetail = () => {
           )}
           {canCollect && photoKinds.includes("handover_photo") && !showSignature && (
             <button type="button" onClick={() => setShowSignature(true)} disabled={busy} className={btnGold}>
-              2. Sign to confirm you have it
+              2. I checked everything: sign to confirm
             </button>
           )}
           {canCollect && photoKinds.includes("handover_photo") && showSignature && (
@@ -533,7 +512,7 @@ const TravelerRequestDetail = () => {
           )}
           <EvidenceGallery requestId={request.id} refreshKey={photoKinds.join(",")} />
           {canCollect && <CantTakeParcel requestId={request.id} paid senderName={counterparty?.first_name} />}
-          <CallButton requestId={request.id} status={request.status} name={counterparty?.first_name} />
+          {canCollect && <CallButton requestId={request.id} meetings={meetings} name={counterparty?.first_name} />}
           {reportIssue}
         </StepPage>
       );
@@ -599,7 +578,9 @@ const TravelerRequestDetail = () => {
             ) : undefined
           }
         >
+          {!step.done && <MeetingSummary m={meetings} leg="pickup" />}
           <TravellerRecipientCard requestId={request.id} status={request.status} />
+          {!step.done && <CallButton requestId={request.id} meetings={meetings} name={counterparty?.first_name} />}
           {request.status === "in_transit" &&
             (!photoKinds.includes("delivery_photo") ? (
               <EvidencePicker

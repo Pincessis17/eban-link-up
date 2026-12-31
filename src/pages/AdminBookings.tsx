@@ -12,6 +12,8 @@ type Row = {
   sender_name: string | null; dropoff_name: string | null; collector_name: string | null; traveler_name: string | null;
   departure_date: string | null; dropoff_at: string | null; pickup_at: string | null; collect_at: string | null; seal_number: string | null;
   matched_at: string | null; origin_city: string; destination_city: string; code_locked: boolean;
+  /** No agent: the places they agreed, or undefined when an EBAN agent handles it. */
+  meet?: { dropoff?: string; pickup?: string };
 };
 
 const short = (n?: string | null) => {
@@ -30,6 +32,8 @@ function stageOf(r: Row): Stage {
   if (r.status === "submitted") return { label: "Waiting for traveler", tone: "bg-[#F5EFE3] text-ink", next: "Matching", group: "other" };
   if (r.status === "matched") return { label: "Traveler deciding", tone: "bg-[#F5EFE3] text-ink", next: "Traveler accepts", group: "other" };
   if (r.status === "accepted_by_traveller") return { label: "Accepted, not paid", tone: "bg-[#F5E3B5] text-[#7A5A10]", next: "Sender pays EBAN", group: "unpaid" };
+  if (r.meet && ["paid", "dropped_off"].includes(r.status)) return { label: "Paid, no agent", tone: "bg-[#E5F0E8] text-forest", next: r.meet.dropoff ? `Meet ${r.meet.dropoff}` : "Meeting place not agreed", group: "other" };
+  if (r.meet && ["handed_to_traveller", "in_transit"].includes(r.status)) return { label: "With traveler, no agent", tone: "bg-ink text-paper", next: r.meet.pickup ? `Hand over ${r.meet.pickup}` : "Pick-up place not agreed", group: "flight" };
   if (c === "awaiting_dropoff") return { label: "Paid", tone: "bg-[#E5F0E8] text-forest", next: r.dropoff_at ? `Drop-off ${dayTime(r.dropoff_at, "Africa/Accra")}` : "Drop-off not set", group: r.dropoff_at ? "other" : "time" };
   if (c === "checked") return { label: "Sealed", tone: "bg-[#F5EFE3] text-ink", next: r.collect_at ? `Hand to traveler ${dayTime(r.collect_at, "Africa/Accra")}` : "Collection time not set", group: r.collect_at ? "other" : "time" };
   if (c === "with_traveler") return { label: "In flight", tone: "bg-ink text-paper", next: r.pickup_at ? `Pick-up ${dayTime(r.pickup_at, "Indian/Mauritius")}` : "Pick-up not set", group: "flight" };
@@ -53,7 +57,17 @@ const AdminBookings = () => {
   const [q, setQ] = useState("");
   const load = useCallback(async () => {
     const { data } = await (supabase as any).rpc("admin_parcels");
-    setRows((data ?? []) as Row[]);
+    const list = (data ?? []) as Row[];
+    const [{ data: direct }, { data: places }] = await Promise.all([
+      (supabase as any).from("delivery_requests").select("id").eq("handover_mode", "direct"),
+      (supabase as any).from("request_meetings").select("request_id, leg, place, meet_at").eq("status", "agreed"),
+    ]);
+    const meet = new Map<string, { dropoff?: string; pickup?: string }>((Array.isArray(direct) ? direct : []).map((d: { id: string }) => [d.id, {}]));
+    for (const p of (Array.isArray(places) ? places : []) as { request_id: string; leg: "dropoff" | "pickup"; place: string; meet_at: string }[]) {
+      const m = meet.get(p.request_id);
+      if (m) m[p.leg] = `${dayTime(p.meet_at, p.leg === "dropoff" ? "Africa/Accra" : "Indian/Mauritius")}, ${p.place}`;
+    }
+    setRows(list.map((r) => ({ ...r, meet: meet.get(r.id) })));
   }, []);
   useEffect(() => { load(); }, [load]);
   useLiveRefresh(load);
@@ -125,7 +139,7 @@ const AdminBookings = () => {
           </table>
         )}
       </div>
-      <p className="mt-3 font-body text-[12px] text-slate">EBAN-checked parcels. "Collected by" shows who picks it up in Mauritius when it isn't the sender.</p>
+      <p className="mt-3 font-body text-[12px] text-slate">"Collected by" shows who picks it up in Mauritius when it isn't the sender.</p>
     </AdminPage>
   );
 };

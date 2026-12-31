@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Send, MessageCircle, MessageCircleMore, UserRound, Lock, Phone, PhoneMissed, PhoneOff, ShieldCheck, X, ChevronDown } from "lucide-react";
+import { Send, MapPin, MessageCircle, MessageCircleMore, UserRound, Lock, Phone, PhoneMissed, PhoneOff, ShieldCheck, X, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { errMsg, CHAT_OPEN_STATUSES } from "@/lib/marketplace";
 import { useCalls } from "@/components/CallProvider";
 import { useLiveRefresh } from "@/lib/liveRefresh";
-
-/** Calls open once the payment is held, until delivery (and during a dispute). */
-export const CALL_OPEN_STATUSES = ["paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered", "disputed"];
+import { LEGS, useMeetings, type Leg, type Meeting, type Meetings } from "@/lib/meetings";
+import { canEnter, MeetingBar, MeetingCard, MeetingForm } from "@/components/MeetingPlaces";
 
 interface CallLog {
   id: string;
@@ -59,6 +58,8 @@ export const RequestMessages = ({
   raised = false,
   variant = "bubble",
   onOpenPage,
+  tripDate,
+  youPaid,
 }: {
   requestId: string;
   status: string;
@@ -68,10 +69,15 @@ export const RequestMessages = ({
   variant?: "bubble" | "page";
   /** With the bubble: open the chat page instead of a pop-up. */
   onOpenPage?: () => void;
+  /** The flight date: the pick-up form starts on it. */
+  tripDate?: string | null;
+  /** Sender only: what they paid, for the first line of the chat. */
+  youPaid?: string;
 }) => {
   const { user } = useAuth();
   const chatOpen = CHAT_OPEN_STATUSES.includes(status);
-  const callsOpen = CALL_OPEN_STATUSES.includes(status);
+  const meetings = useMeetings(requestId, chatOpen);
+  const callsOpen = meetings.callsOpen;
   const { startCall, busy } = useCalls();
   const [calls, setCalls] = useState<CallLog[]>([]);
   const chatParam = (() => {
@@ -79,7 +85,6 @@ export const RequestMessages = ({
   })();
   // A link with ?chat=1 (e.g. "Chat" on the call screen) opens the chat: the chat page if there is one, else the pop-up.
   const [expanded, setExpanded] = useState(() => variant === "bubble" && !onOpenPage && chatParam);
-  const [contact, setContact] = useState<{ first_name: string; phone: string | null } | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [seenAt, setSeenAt] = useState(() => readSeen(requestId));
   const [body, setBody] = useState("");
@@ -142,11 +147,6 @@ export const RequestMessages = ({
   }, [variant]);
 
   useEffect(() => {
-    if (!chatOpen) return;
-    supabase.rpc("get_handover_contact", { p_request_id: requestId }).then(({ data }) => setContact(data?.[0] ?? null));
-  }, [requestId, chatOpen]);
-
-  useEffect(() => {
     if (!chatOpen || !user) return;
 
     const key = `eban-chat-available-${user.id}-${requestId}`;
@@ -177,7 +177,8 @@ export const RequestMessages = ({
   }, [load]);
 
   const lastTime = messages.length ? messages[messages.length - 1].created_at : "";
-  const timeline = [
+  const timeline: TimelineItem[] = [
+    ...meetings.rows.map((x) => ({ kind: "meet" as const, at: x.created_at, x })),
     ...messages.map((m) => ({ kind: "msg" as const, at: m.created_at, m })),
     ...calls.map((c) => ({ kind: "call" as const, at: c.created_at, c })),
   ].sort((a, b) => a.at.localeCompare(b.at));
@@ -296,27 +297,21 @@ export const RequestMessages = ({
   const panelBody = (
     <>
       <p className="font-body text-[11px] text-muted-foreground mb-3">
-        Ask questions and agree on the handover here. {callsOpen ? "You can also call free with the phone button." : "Free calls open here once the payment is confirmed."}
+        Chat here to confirm your drop-off and pick-up points. {meetings.callHint}
       </p>
       <p className="font-body text-[11px] text-foreground bg-gold/10 border border-gold/30 rounded-lg px-3 py-2 mb-3 flex items-start gap-2">
         <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-gold-dark" />
         It is safer to pay through EBAN. EBAN holds your money until the parcel arrives, and EBAN steps in if something goes wrong.
       </p>
-      {contact && (
-        <p className="font-body text-xs text-foreground bg-secondary/60 rounded-xl px-3 py-2 mb-3 flex items-center gap-2">
-          <Phone className="w-3.5 h-3.5 text-gold-dark shrink-0" />
-          <span>
-            Handover contact: <strong>{contact.first_name}</strong>
-            {contact.phone ? <> · <span className="font-mono">{contact.phone}</span></> : " (no phone number added yet, use the chat)"}
-          </span>
-        </p>
-      )}
 
       <div className="h-64 max-h-[45vh] overflow-y-auto space-y-2 mb-3 pr-1" role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
         {timeline.length === 0 && (
           <p className="font-body text-sm text-muted-foreground text-center py-6">No messages yet. Say hello.</p>
         )}
         {timeline.map((item) => {
+          if (item.kind === "meet") {
+            return <div key={`meet-${item.x.id}`} className="flex flex-col"><MeetingCard x={item.x} mine={item.x.proposed_by === user?.id} otherName={otherName ?? "them"} m={meetings} /></div>;
+          }
           if (item.kind === "call") {
             const c = item.c;
             const mine = c.caller_id === user?.id;
@@ -397,7 +392,7 @@ export const RequestMessages = ({
     if (!chatOpen) {
       const why =
         status === "cancelled" ? "This request was cancelled, so the chat is closed."
-        : ["draft", "submitted"].includes(status) ? "The chat opens once a traveler is matched with this request."
+        : ["draft", "submitted", "matched", "accepted_by_traveller"].includes(status) ? "The chat opens once the sender has paid and EBAN has confirmed it. Then you agree where to meet."
         : "The chat isn't open for this request right now.";
       return (
         <div className="m-4 rounded-2xl border border-border bg-card p-5 font-body text-sm text-ink flex items-start gap-2">
@@ -412,7 +407,9 @@ export const RequestMessages = ({
         otherName={otherName}
         userId={user?.id}
         timeline={timeline}
-        contact={contact}
+        meetings={meetings}
+        tripDate={tripDate}
+        youPaid={youPaid}
         callsOpen={callsOpen}
         onCall={call}
         callBusy={busy}
@@ -440,7 +437,7 @@ export const RequestMessages = ({
               <button onClick={() => setExpanded(false)} aria-label="Close" className="-m-3 h-11 w-11 shrink-0 flex items-center justify-center text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
             </div>
             <p className="font-body text-xs text-muted-foreground">
-              Chat opens as soon as a traveler is matched with this request and closes if the request is cancelled.
+              The chat opens once the sender has paid and EBAN has confirmed it.
             </p>
           </div>
         )}
@@ -483,6 +480,7 @@ export const RequestMessages = ({
 };
 
 type TimelineItem =
+  | { kind: "meet"; at: string; x: Meeting }
   | { kind: "msg"; at: string; m: Message }
   | { kind: "call"; at: string; c: CallLog };
 
@@ -506,7 +504,10 @@ const PageChat = ({
   otherName,
   userId,
   timeline,
-  contact,
+  meetings,
+  tripDate,
+  youPaid,
+  status,
   callsOpen,
   onCall,
   callBusy,
@@ -525,7 +526,9 @@ const PageChat = ({
   otherName?: string;
   userId?: string;
   timeline: TimelineItem[];
-  contact: { first_name: string; phone: string | null } | null;
+  meetings: Meetings;
+  tripDate?: string | null;
+  youPaid?: string;
   callsOpen: boolean;
   onCall: () => void;
   callBusy: boolean;
@@ -536,6 +539,7 @@ const PageChat = ({
   inputRef: React.RefObject<HTMLTextAreaElement & HTMLInputElement>;
 }) => {
   const listRef = useRef<HTMLDivElement>(null);
+  const [entering, setEntering] = useState<Leg | null>(null);
   const [tipOpen, setTipOpen] = useState(false);
   const [unseen, setUnseen] = useState(0);
   const stuck = useRef(true);
@@ -609,9 +613,11 @@ const PageChat = ({
   let lastDay = "";
   const who = otherName ?? "them";
   // Ready-made first messages: tapping one puts it in the box to edit or send.
-  const starters = [`Hi ${otherName ?? ""}!`.replace(" !", "!"), "When can we meet for the handover?", "Is the price okay for you?"];
+  const starters = [`Hi ${otherName ?? ""}!`.replace(" !", "!"), "When can we meet for the drop-off?", "Which area is easy for you?"];
+  const toEnter = (["dropoff", "pickup"] as const).filter((l) => canEnter(l, status) && !meetings.find(l, "agreed") && !meetings.find(l, "open"));
   return (
     <div className="relative flex flex-col h-full min-h-0 bg-paper">
+      <div className="group-data-[keyboard=true]:hidden"><MeetingBar m={meetings} status={status} onEdit={setEntering} /></div>
       <div
         ref={listRef}
         onScroll={onScroll}
@@ -635,23 +641,20 @@ const PageChat = ({
             </button>
             {tipOpen && (
               <div className="mt-2 rounded-2xl bg-card border border-border p-3 font-body text-xs text-slate space-y-2">
-                <p>Ask questions and agree on the handover here. {callsOpen ? "You can also call free with the phone button at the top." : "Free calls open once the payment is confirmed."}</p>
+                <p>{meetings.callHint} Calls are free in the app, and your phone number stays hidden.</p>
                 <p>If something goes wrong, EBAN steps in. Deals made outside EBAN aren't covered.</p>
-                {contact && (
-                  <p className="flex items-center gap-1.5 text-ink">
-                    <Phone className="w-3.5 h-3.5 text-gold-dark shrink-0" aria-hidden />
-                    Handover contact: <strong>{contact.first_name}</strong>
-                    {contact.phone ? <> · <span className="font-mono">{contact.phone}</span></> : " (no number yet)"}
-                  </p>
-                )}
               </div>
             )}
           </div>
 
+          <p className="mb-2 max-w-[92%] self-center rounded-xl bg-[#E3EFE7] px-3 py-2 text-center font-body text-[14px] font-semibold text-[#17442F]">
+            Payment confirmed. EBAN is holding {youPaid ?? "the money"} until delivery. You can chat here to confirm your drop-off and pick-up points.
+          </p>
+
           {count === 0 && (
             <div className="self-center text-center my-4 font-body">
               <p className="font-display text-xl text-ink">Say hello to {who}</p>
-              <p className="text-sm text-slate mt-1">Ask about the parcel and agree a price. Tap one to start:</p>
+              <p className="text-sm text-slate mt-1">Agree where and when to meet. Tap one to start:</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 {starters.map((t) => (
                   <button
@@ -676,6 +679,14 @@ const PageChat = ({
                 {day}
               </div>
             );
+            if (item.kind === "meet") {
+              return (
+                <div key={`meet-${item.x.id}`} className="contents">
+                  {sep}
+                  <MeetingCard x={item.x} mine={item.x.proposed_by === userId} otherName={who} m={meetings} onEdit={canEnter(item.x.leg, status) ? setEntering : undefined} />
+                </div>
+              );
+            }
             if (item.kind === "call") {
               const c = item.c;
               const mine = c.caller_id === userId;
@@ -759,6 +770,19 @@ const PageChat = ({
             Pay through EBAN to stay covered: refunds, disputes and ratings only work there.
           </p>
         )}
+        {entering ? (
+          <MeetingForm key={entering} requestId={requestId} leg={entering} m={meetings} otherName={who} tripDate={tripDate} onCancel={() => setEntering(null)} onDone={() => { setEntering(null); jumpDown(); }} />
+        ) : (
+        <>
+        {toEnter.length > 0 && (
+          <div className="mb-2 flex gap-2 group-data-[keyboard=true]:hidden">
+            {toEnter.map((l) => (
+              <button key={l} type="button" onClick={() => setEntering(l)} className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-forest px-2 font-body text-[14px] font-bold leading-tight text-white">
+                <MapPin className="h-4 w-4 shrink-0" aria-hidden /> Enter {LEGS[l].word} location
+              </button>
+            ))}
+          </div>
+        )}
         <form onSubmit={send} className="flex items-end gap-2">
           <textarea
             ref={inputRef}
@@ -785,6 +809,8 @@ const PageChat = ({
             <Send className="w-5 h-5" aria-hidden />
           </button>
         </form>
+        </>
+        )}
       </div>
     </div>
   );

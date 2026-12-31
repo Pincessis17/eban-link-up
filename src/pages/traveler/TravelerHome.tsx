@@ -131,7 +131,7 @@ const TravelerHome = () => {
     const checked = b.handover_mode === "eban_checked";
     const go = (step: string) => (b.link.includes("/requests/") ? `${b.link}?step=${step}` : b.link);
     const you = money(b.agreed_price ?? travelerPay(b.weight_kg, pricing));
-    if (b.status === "matched") return [{ to: go("chat"), title: `Accept the ${item}`, sub: `${b.weight_kg} kg · you get ${you}` }];
+    if (b.status === "matched") return [{ to: go("accept"), title: `Accept the ${item}`, sub: `${b.weight_kg} kg · you get ${you}` }];
     if (b.status === "dropped_off" && checked) return [{ to: go("airport"), title: `Collect the ${item} at the airport`, sub: "Sealed by EBAN" }];
     if (b.status === "paid" && !checked) return [{ to: go("collect"), title: `Collect the ${item}`, sub: "Check it, take a photo" }];
     if (b.status === "handed_to_traveller") return [{ to: go(checked ? "fly" : "deliver"), title: "Tap when you set off", sub: `${b.weight_kg} kg ${item}` }];
@@ -162,19 +162,19 @@ const TravelerHome = () => {
           <p role="status" className="py-16 text-center font-body text-slate">Loading your trips…</p>
         ) : upcoming.length === 0 ? (
           <>
-            <p className="mt-1 font-body text-[15px] text-slate">Flying {pricing.route.origin_city} ⇄ {pricing.route.destination_country}? Carry sealed parcels in your spare kilos and get paid.</p>
+            <p className="mt-1 font-body text-[15px] text-slate">Flying {pricing.route.origin_city} ⇄ {pricing.route.destination_country}? Carry parcels in your spare kilos and get paid.</p>
             <VerificationNudge why="so senders can book you and you can take parcels" />
             <section className="mt-5 rounded-3xl bg-ink p-5 text-paper">
               <p className="font-body text-[12px] font-extrabold tracking-[0.12em] text-brass">NO TRIPS YET</p>
               <p className="mt-1 font-display text-[26px] leading-tight">Post your next flight</p>
-              <p className="mt-1 font-body text-[14px] text-paper/80">Senders book your space. EBAN checks and seals every parcel.</p>
+              <p className="mt-1 font-body text-[14px] text-paper/80">Senders book your space. Choose only parcels checked and sealed by EBAN, or any parcel.</p>
               <Link to="/traveler/new-trip" className="mt-4 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Post a trip <ArrowRight className="h-4 w-4" aria-hidden /></Link>
             </section>
             <EarnCalculator />
             <section className="mt-8">
               <p className={smallCaps}>How it works</p>
               <ol className="mt-2">
-                {[["Post your flight", "Date and how many kilos you can spare."], ["Accept parcels", "You only see what's inside, never the sender."], ["Collect it sealed from EBAN", `At ${pricing.route.origin_city} airport, before you check in.`], ["Hand it to EBAN at arrivals", "Then you get paid."]].map(([t, sub], k) => (
+                {[["Post your flight", "Date and how many kilos you can spare."], ["Accept parcels", "You see what's inside, with photos, before you say yes."], ["Collect it sealed from EBAN", `At ${pricing.route.origin_city} airport, before you check in.`], ["Hand it to EBAN at arrivals", "Then you get paid."]].map(([t, sub], k) => (
                   <li key={t} className="flex gap-3.5 border-b border-line py-3.5 last:border-0">
                     <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-ink font-body text-[14px] font-extrabold text-brass">{k + 1}</span>
                     <span><b className="block font-body text-[16px] text-ink">{t}</b><span className="font-body text-[15px] text-slate">{sub}</span></span>

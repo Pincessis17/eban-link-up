@@ -11,6 +11,8 @@ export type HandlingBand = { upto: number; fee: number };
 export type PriceRow = { kg: number; traveler: number; handling: number; total: number };
 export type Route = { origin_country: string; origin_city: string; destination_country: string; destination_city: string };
 export type HandoverMode = "eban_checked" | "direct";
+/** Parcels without an agent: on or off, what the traveler earns on top for checking it themselves, and the heaviest one allowed. */
+export type DirectRules = { on: boolean; bonus: number; maxKg: number };
 
 export interface Pricing {
   firstKg: number;
@@ -21,6 +23,7 @@ export interface Pricing {
   /** "steps": every weight up to a row's kg pays that row's price. "smooth": in between rows is worked out on a straight line. */
   mode: "steps" | "smooth";
   maxKg: number;
+  direct: DirectRules;
   route: Route;
   allowPriceChanges: boolean;
   fee: FeeSettings;
@@ -44,6 +47,7 @@ export const DEFAULT_PRICING: Pricing = {
   table: null,
   mode: "smooth",
   maxKg: 23,
+  direct: { on: false, bonus: 0, maxKg: 5 },
   route: { origin_country: "Ghana", origin_city: "Accra", destination_country: "Mauritius", destination_city: "Port Louis" },
   allowPriceChanges: false,
   fee: DEFAULT_FEE,
@@ -104,7 +108,17 @@ export interface Quote {
   total: number; // what the sender pays
 }
 
+/** Can a parcel this heavy go without an agent? */
+export const directOk = (kg: number, p: Pricing) => p.direct.on && kg > 0 && kg <= p.direct.maxKg;
+
+/** The price for a weight, with an EBAN agent or without. Same as quote_parcel in the database. */
 export const quote = (kg: number, mode: HandoverMode, p: Pricing = DEFAULT_PRICING): Quote => {
+  const base = baseQuote(kg, mode, p);
+  if (mode !== "direct" || !(kg > 0)) return base;
+  return { ...base, traveler: r2(base.traveler + p.direct.bonus), total: r2(base.total + p.direct.bonus) };
+};
+
+const baseQuote = (kg: number, mode: HandoverMode, p: Pricing): Quote => {
   const pt = pricePoint(kg, p);
   if (pt) {
     const traveler = r2(pt.pay);
@@ -152,6 +166,7 @@ export function usePricing(): Pricing {
           mode: pr.mode === "steps" ? "steps" : "smooth",
           table: Array.isArray(pr.table) && pr.table.length ? (pr.table as any[]).map((r) => ({ kg: Number(r.kg), traveler: Number(r.traveler), handling: Number(r.handling), total: Number(r.total) })) : null,
           maxKg: Number(pr.max_kg ?? DEFAULT_PRICING.maxKg),
+          direct: { on: pr.direct?.on === true, bonus: Math.max(0, Number(pr.direct?.bonus ?? 0)), maxKg: Number(pr.direct?.max_kg ?? 5) },
           route: (data.route as Route) ?? DEFAULT_PRICING.route,
           allowPriceChanges: Boolean(data.allow_price_changes ?? false),
           fee: { percent: Number(data.fee_percent ?? DEFAULT_FEE.percent), minimum: Number(data.fee_minimum ?? DEFAULT_FEE.minimum) },
@@ -171,4 +186,5 @@ export const pricingJson = (p: Pricing) => ({
   ...(p.table ? { table: [...p.table].sort((a, b) => a.kg - b.kg) } : {}),
   mode: p.mode,
   max_kg: p.maxKg,
+  direct: { on: p.direct.on, bonus: p.direct.bonus, max_kg: p.direct.maxKg },
 });

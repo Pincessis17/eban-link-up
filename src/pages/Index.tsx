@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SUPPORT_WHATSAPP_URL } from "@/lib/siteConfig";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useAuth } from "@/hooks/useAuth";
-import { quote, usePricing } from "@/lib/pricing";
+import { directOk, quote, usePricing } from "@/lib/pricing";
 import { formatMoney, useCurrency } from "@/lib/currency";
 import { EbanWordmark } from "@/components/Brand";
 import { RouteWaitlist, WaitlistLink } from "@/components/RouteWaitlist";
@@ -238,7 +238,7 @@ const SafeByDesign = () => (
       <p className="font-body text-[11px] font-extrabold uppercase tracking-[0.16em] text-brass">Safe by design</p>
       <h2 className="mb-3 mt-2 font-display text-[30px] leading-[1.1] md:text-[44px]">A fence around your parcel.</h2>
       <ul className="max-w-xl">
-        {[["ID-checked travelers", "Every traveler passes an ID and face check."], ["Checked and sealed by EBAN", "We open, check and seal each parcel."], ["Money held till it lands", "EBAN pays the traveler only after the parcel lands."]].map(([t, s]) => (
+        {[["ID-checked travelers", "Every traveler passes an ID and face check."], ["Checked before it flies", "An EBAN agent checks and seals it, or the traveler checks it with you."], ["Money held till it lands", "EBAN pays the traveler only after the parcel lands."]].map(([t, s]) => (
           <li key={t} className="flex items-start gap-3 py-2.5">
             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-forest text-white"><Check className="h-3 w-3" aria-hidden /></span>
             <span><b className="block font-body text-[16px]">{t}</b><span className="font-body text-[14px] text-[#A9AFB8]">{s}</span></span>
@@ -286,9 +286,9 @@ const Prices = () => {
           <button type="button" onClick={() => set((parseFloat(kgText) || 0) + 0.5)} aria-label="More weight" className="flex h-14 w-[52px] items-center justify-center rounded-xl bg-[#F5EFE3] text-ink"><Plus className="h-5 w-5" /></button>
         </div>
         <div className="mt-3.5 rounded-xl bg-ink p-4 text-paper">
-          <p className="font-body text-[11px] font-extrabold tracking-[0.12em] text-brass">ALL IN · CHECKED AND SEALED</p>
+          <p className="font-body text-[11px] font-extrabold tracking-[0.12em] text-brass">ALL IN · WITH AN EBAN AGENT</p>
           <p className="flex items-baseline gap-2"><span className="font-display text-[44px] leading-tight">{p.kg > 0 ? `$${p.total.toLocaleString("en-US")}` : "—"}</span>{p.kg > 0 && <span className="font-body text-[14px] text-[#C9CED6]">≈ {formatMoney(p.total, "MUR", rates)}</span>}</p>
-          <p className="font-body text-[13px] text-[#C9CED6]">We check it, seal it and hand it to the traveler.</p>
+          <p className="font-body text-[13px] text-[#C9CED6]">We check it, seal it and hand it to the traveler.{directOk(p.kg, p.pricing) ? ` No agent: $${quote(p.kg, "direct", p.pricing).total}.` : ""}</p>
         </div>
         {p.n > 1 && <p className="mt-2.5 rounded-xl bg-[#F5EFE3] px-3 py-2.5 font-body text-[13px] text-ink">Over {p.max} kg goes as {p.n} parcels (one checked bag each). This is the total for all {p.n}.</p>}
         <Link to={startLink(!!user, "/sender/new-request")} className="mt-3.5 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Send a parcel <ArrowRight className="h-4 w-4" aria-hidden /></Link>
@@ -298,9 +298,9 @@ const Prices = () => {
 };
 
 const FAQS = [
-  ["What is EBAN?", "EBAN connects people sending parcels from Accra to Mauritius with ID-checked travelers who have spare luggage space on a flight they're already taking. EBAN checks and seals every parcel, and holds your payment until it lands."],
+  ["What is EBAN?", "EBAN connects people sending parcels from Accra to Mauritius with ID-checked travelers who have spare luggage space on a flight they're already taking. You can have an EBAN agent check and seal your parcel, or hand a small one to the traveler yourself. Either way, EBAN holds your payment until it lands."],
   ["How are travelers verified?", "Every traveler sends a photo of their passport or national ID and takes a short face check. The EBAN team reviews both, and only approved travelers can carry parcels."],
-  ["What can't I send?", "No cash, gold, medicines without a prescription, batteries, or anything illegal, dangerous or restricted by the airline or customs. EBAN opens and checks every parcel at drop-off and refuses anything that isn't allowed."],
+  ["What can't I send?", "No cash, gold, medicines without a prescription, batteries, or anything illegal, dangerous or restricted by the airline or customs. With an EBAN agent, we open and check your parcel at drop-off and refuse anything that isn't allowed. With no agent, the traveler checks it with you and can refuse it."],
   ["What if something goes wrong?", "Message your EBAN agent in the app or tap Report an issue. EBAN keeps holding your payment while the team looks into it, and refunds you if EBAN can't take or deliver your parcel."],
   ["What is the refund policy?", "Cancel after paying but before drop-off and you get the traveler's part plus $5 back. If what you bring doesn't match your photos, or isn't allowed, EBAN refuses it and refunds the traveler's part. If the traveler or EBAN cancels, or your parcel is lost or damaged with us, you get everything back."],
   ["What does the EBAN part of my price cover?", "Checking your parcel against your photos at drop-off, weighing and photographing it, sealing it with a numbered EBAN seal, the handovers at both airports, keeping it safe until pick-up, holding your money until it lands, and an EBAN agent you can chat with, call or WhatsApp."],

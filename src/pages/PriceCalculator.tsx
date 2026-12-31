@@ -4,7 +4,7 @@ import { Minus, Plus, ShieldCheck, Lock, PackageCheck, ArrowRight } from "lucide
 import { useAuth } from "@/hooks/useAuth";
 import { SenderNav } from "@/components/SenderNav";
 import { TravelerNav } from "@/components/TravelerNav";
-import { usePricing, quote, routeLabel } from "@/lib/pricing";
+import { usePricing, quote, directOk, routeLabel } from "@/lib/pricing";
 import { useCurrency } from "@/lib/currency";
 import { CurrencySwitch, UsdNote } from "@/components/CurrencySwitch";
 
@@ -21,12 +21,13 @@ const PriceCalculator = () => {
   const tooHeavy = kg > pricing.maxKg;
   const q = quote(kg, "eban_checked", pricing);
   const amount = isTraveler ? q.traveler : q.total;
+  const noAgent = directOk(kg, pricing) ? quote(kg, "direct", pricing) : null;
   const Nav = isTraveler ? TravelerNav : SenderNav;
   const setKg = (n: number) => setKgText(String(Math.max(0.5, Math.min(pricing.maxKg, Math.round(n * 2) / 2))));
 
   const points = isTraveler
     ? [
-        [PackageCheck, "Parcels come checked and sealed by EBAN"],
+        [PackageCheck, "Checked and sealed by EBAN, unless you choose any parcel"],
         [Lock, "The sender pays EBAN before you fly"],
         [ShieldCheck, "Paid once EBAN receives it at arrivals"],
       ]
@@ -58,10 +59,11 @@ const PriceCalculator = () => {
               <p role="alert" className="pt-2 font-body text-[15px] text-red-200">EBAN takes parcels up to {pricing.maxKg} kg. Split it into two parcels.</p>
             ) : (
               <>
-                <p className="pt-2 font-body text-[12px] font-extrabold tracking-[.14em] text-brass">{isTraveler ? "YOU GET" : "YOU PAY · ALL IN"} · {kg} KG</p>
+                <p className="pt-2 font-body text-[12px] font-extrabold tracking-[.14em] text-brass">{isTraveler ? "YOU GET" : "YOU PAY · WITH AN EBAN AGENT"} · {kg} KG</p>
                 <p className={`mt-2 font-display leading-none text-gold ${isLocal ? "text-[48px] lg:text-[64px]" : "text-[56px] lg:text-[84px]"}`}>{fmt(amount)}</p>
                 <UsdNote usd={amount} className="mt-2 text-paper/60" />
                 <p className="mt-3 font-body text-[15px] text-paper/80">{isTraveler ? "You keep all of it." : "One price, all in. Nothing else to pay."}</p>
+                {noAgent && <p className="mt-2 font-body text-[15px] text-paper/80">{isTraveler ? "You check it yourself, with no agent" : "With no EBAN agent"}: <b className="text-gold">{fmt(isTraveler ? noAgent.traveler : noAgent.total)}</b></p>}
                 <div className="hidden lg:block">
                 <ul className="mt-6 space-y-3 border-t border-white/10 pt-5">
                   {points.map(([Icon, t]) => (

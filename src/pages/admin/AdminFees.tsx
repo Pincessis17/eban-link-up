@@ -53,6 +53,7 @@ const AdminFees = () => {
   const tableOk = rows.length > 0 && rows.every((r) => !rowProblem(r)) && !dupKg;
   const valid =
     tableOk && p.maxKg > 0 && p.fee.percent >= 0 && p.fee.percent <= 50 && p.fee.minimum >= 0 &&
+    ok(p.direct.bonus) && p.direct.maxKg > 0 && p.direct.maxKg <= p.maxKg &&
     [p.route.origin_city, p.route.origin_country, p.route.destination_country].every((x) => x.trim().length > 1) &&
     Number(mur) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(fxDate);
 
@@ -70,6 +71,7 @@ const AdminFees = () => {
   const draft: Pricing = useMemo(() => ({ ...p, table: tableOk ? rows : p.table }), [p, rows, tableOk]);
   const tk = Number(tryKg.replace(",", "."));
   const tq = tk > 0 && tk <= p.maxKg ? quote(tk, "eban_checked", draft) : null;
+  const td = tq && draft.direct.on && tk <= draft.direct.maxKg ? quote(tk, "direct", draft) : null;
   const biggest = Math.max(0, ...rows.map((r) => r.kg || 0));
 
   const save = async () => {
@@ -220,6 +222,7 @@ const AdminFees = () => {
               {tq ? (
                 <span className="text-paper">
                   sender pays <b className="font-display text-[18px] text-brass">{money(tq.total)}</b> · traveler gets <b>{money(tq.traveler)}</b>
+                  {td && <span className="block text-paper/70">No agent: sender pays <b className="text-brass">{money(td.total)}</b> · traveler gets <b>{money(td.traveler)}</b></span>}
                 </span>
               ) : (
                 <span className="text-paper/60">up to {p.maxKg} kg</span>
@@ -236,6 +239,25 @@ const AdminFees = () => {
               <input id="pf-max" type="number" min="1" step="1" className={field} value={Number.isNaN(p.maxKg) ? "" : p.maxKg} onChange={(e) => set({ maxKg: num(e.target.value) })} />
               {biggest > 0 && biggest < p.maxKg && <p className="mt-1.5 font-body text-[13px] text-brass-deep">Parcels over {biggest} kg pay the {biggest} kg price. Add a {p.maxKg} kg row to price them.</p>}
             </div>
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 font-body text-[14px]">
+              <input type="checkbox" className="mt-1 h-5 w-5 accent-[#0C1119]" checked={p.direct.on} onChange={(e) => set({ direct: { ...p.direct, on: e.target.checked } })} />
+              <span>
+                <span className="block font-bold text-ink">Allow parcels with no agent</span>
+                <span className="text-slate">The sender meets the traveler. They pay no handling, and the traveler gets extra for checking it.</span>
+              </span>
+            </label>
+            {p.direct.on && (
+              <div className="grid grid-cols-2 gap-3 rounded-2xl bg-paper p-3">
+                <div>
+                  <label htmlFor="pf-dkg" className={`${adminLabel} mb-1.5 block`}>No agent: up to (kg)</label>
+                  <input id="pf-dkg" type="number" min="1" step="1" className={field} value={Number.isNaN(p.direct.maxKg) ? "" : p.direct.maxKg} onChange={(e) => set({ direct: { ...p.direct, maxKg: num(e.target.value) } })} />
+                </div>
+                <div>
+                  <label htmlFor="pf-dbonus" className={`${adminLabel} mb-1.5 block`}>Traveler's extra (USD)</label>
+                  <input id="pf-dbonus" type="number" min="0" step="0.5" className={field} value={Number.isNaN(p.direct.bonus) ? "" : p.direct.bonus} onChange={(e) => set({ direct: { ...p.direct, bonus: num(e.target.value) } })} />
+                </div>
+              </div>
+            )}
             <label className="flex min-h-11 cursor-pointer items-start gap-3 font-body text-[14px]">
               <input type="checkbox" className="mt-1 h-5 w-5 accent-[#0C1119]" checked={p.allowPriceChanges} onChange={(e) => set({ allowPriceChanges: e.target.checked })} />
               <span>

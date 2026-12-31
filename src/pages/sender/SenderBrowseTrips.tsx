@@ -8,12 +8,13 @@ import { SenderNav } from "@/components/SenderNav";
 import { EmptyIllustration } from "@/components/EmptyIllustration";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { errMsg } from "@/lib/marketplace";
-import { quote as priceQuote, usePricing } from "@/lib/pricing";
+import { directOk, quote as priceQuote, usePricing, type HandoverMode } from "@/lib/pricing";
 import { formatMoney, useCurrency } from "@/lib/currency";
 import { useLiveTick } from "@/lib/liveRefresh";
 import { useVerification } from "@/hooks/useVerification";
 import { useAuth } from "@/hooks/useAuth";
-import { ItemPhotoPicker, uploadItemPhotos } from "@/components/ItemPhotos";
+import { ItemListPicker, ItemPhotoPicker, itemListProblem, listedItems, uploadItemPhotos, type ListedItem } from "@/components/ItemPhotos";
+import { PriceList, SenderHandoverChoice } from "@/components/HandoverChoice";
 
 type OpenTrip = Database["public"]["Functions"]["browse_open_trips"]["Returns"][number];
 type Who = "me" | "other";
@@ -71,7 +72,9 @@ const SenderBrowseTrips = () => {
   const [saving, setSaving] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const { user } = useAuth();
-  const [sent, setSent] = useState<{ id: string; trip: OpenTrip; kg: number; type: string; total: number } | null>(null);
+  const [sent, setSent] = useState<{ id: string; trip: OpenTrip; kg: number; type: string; total: number; mode: HandoverMode } | null>(null);
+  const [want, setMode] = useState<HandoverMode>("eban_checked");
+  const [items, setItems] = useState<ListedItem[]>([{ name: "", file: null }]);
   const [form, setForm] = useState({ itemType: "Clothing", description: "", weight: 1, value: "" });
   const [dropWho, setDropWho] = useState<Who>("me");
   const [dropPerson, setDropPerson] = useState({ name: "", phone: "" });
@@ -90,7 +93,11 @@ const SenderBrowseTrips = () => {
 
   const fromPrice = priceQuote(1, "eban_checked", pricing).total;
   const kg = form.weight;
-  const total = kg > 0 ? priceQuote(kg, "eban_checked", pricing).total : 0;
+  const closed = booking?.eban_checked_only !== false ? `${booking?.traveller_first_name ?? "This traveler"} only takes parcels checked by EBAN` : null;
+  // "No agent" only counts when this traveler and this weight allow it.
+  const mode: HandoverMode = want === "direct" && !closed && directOk(kg, pricing) ? "direct" : "eban_checked";
+  const direct = mode === "direct";
+  const total = kg > 0 ? priceQuote(kg, mode, pricing).total : 0;
   const maxForTrip = booking ? Math.min(Number(booking.available_kg), pricing.maxKg) : pricing.maxKg;
 
   const blockedReason = (t: OpenTrip) => {
@@ -111,21 +118,27 @@ const SenderBrowseTrips = () => {
     e.preventDefault();
     if (!booking) return;
     setError(null);
-    if (form.description.trim().length < 3) return setError("Say what's inside the parcel.");
-    if (!photos.length) return setError("Add at least one photo of the items.");
+    const list = listedItems(items);
+    if (direct) {
+      const problem = itemListProblem(items);
+      if (problem) return setError(problem);
+    } else {
+      if (form.description.trim().length < 3) return setError("Say what's inside the parcel.");
+      if (!photos.length) return setError("Add at least one photo of the items.");
+    }
     if (form.value === "" || Number(form.value) < 0) return setError("Add what the parcel is worth in dollars.");
     if (kg <= 0 || kg > maxForTrip) return setError(`This trip has ${booking.available_kg} kg left.`);
-    if (dropWho === "other" && (dropPerson.name.trim().length < 2 || !phoneOk(dropPerson.phone))) return setError("Add the name and phone of the person dropping it off.");
+    if (!direct && dropWho === "other" && (dropPerson.name.trim().length < 2 || !phoneOk(dropPerson.phone))) return setError("Add the name and phone of the person dropping it off.");
     if (pickWho === "other" && (pickPerson.name.trim().length < 2 || !phoneOk(pickPerson.phone))) return setError("Add the name and phone of the person collecting it.");
     setSaving(true);
     const { data, error: be } = await (supabase as any).rpc("book_trip", {
       p_trip_id: booking.id,
       p_item_type: form.itemType,
-      p_item_description: form.description.trim(),
+      p_item_description: direct ? list.description : form.description.trim(),
       p_weight_kg: kg,
       p_item_value: Number(form.value) || 0,
       p_flags: [],
-      p_handover_mode: "eban_checked",
+      p_handover_mode: mode,
     });
     if (be || !data) {
       setSaving(false);
@@ -133,16 +146,17 @@ const SenderBrowseTrips = () => {
     }
     const { error: he } = await (supabase as any).rpc("save_handover_people", {
       p_request_id: data,
-      p_dropoff_by: dropWho, p_dropoff_name: dropPerson.name, p_dropoff_phone: dropPerson.phone,
+      p_dropoff_by: direct ? "me" : dropWho, p_dropoff_name: dropPerson.name, p_dropoff_phone: dropPerson.phone,
       p_pickup_by: pickWho, p_recipient_name: pickPerson.name, p_recipient_phone: pickPerson.phone,
       p_pickup_note: null,
     });
-    const failed = user ? await uploadItemPhotos(user.id, data, photos) : photos.length;
+    const failed = !user ? 1 : direct ? await uploadItemPhotos(user.id, data, list.files, list.names) : await uploadItemPhotos(user.id, data, photos);
     setSaving(false);
     if (he) toast({ title: "Booking sent, but the hand-over details didn't save", description: "Add them on the parcel page.", variant: "destructive" });
     if (failed) toast({ title: "Some photos didn't upload", description: "Add them on your parcel page. The traveler can accept once there's a photo.", variant: "destructive" });
     setPhotos([]);
-    setSent({ id: data, trip: booking, kg, type: form.itemType, total });
+    setItems([{ name: "", file: null }]);
+    setSent({ id: data, trip: booking, kg, type: form.itemType, total, mode });
     setBooking(null);
     window.scrollTo({ top: 0 });
   };
@@ -161,7 +175,7 @@ const SenderBrowseTrips = () => {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-body text-[16px] font-bold text-ink">{sent.type} · {sent.kg} kg</p>
-                <p className="font-body text-[12px] text-slate">{code(sent.trip.origin_city)} → {code(sent.trip.destination_city)} · {shortDate(sent.trip.departure_date)} · EBAN-checked</p>
+                <p className="font-body text-[12px] text-slate">{code(sent.trip.origin_city)} → {code(sent.trip.destination_city)} · {shortDate(sent.trip.departure_date)} · {sent.mode === "direct" ? "No agent" : "EBAN-checked"}</p>
               </div>
               <span className="font-display text-[30px] leading-none text-ink">{usd(sent.total)}</span>
             </div>
@@ -171,7 +185,7 @@ const SenderBrowseTrips = () => {
           </div>
           <p className={`${smallCaps} mt-7`}>What happens next</p>
           <ol className="mt-2">
-            {[[`${name} accepts`, "We'll send you a notification."], ["You pay EBAN", `${usd(sent.total)}, held until it lands.`], ["Drop it at EBAN", "We check it, seal it and hand it over."]].map(([t, s], i) => (
+            {[[`${name} accepts`, "We'll send you a notification."], ["You pay EBAN", `${usd(sent.total)}, held until it lands.`], sent.mode === "direct" ? ["Agree where to meet", `The chat with ${name} opens once your payment is confirmed.`] : ["Drop it at EBAN", "We check it, seal it and hand it over."]].map(([t, s], i) => (
               <li key={t} className="flex gap-3 border-b border-line py-3">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink font-body text-[12px] font-bold text-brass">{i + 1}</span>
                 <span><span className="block font-body text-[16px] font-bold text-ink">{t}</span><span className="font-body text-[14px] text-slate">{s}</span></span>
@@ -285,13 +299,6 @@ const SenderBrowseTrips = () => {
                 </div>
               </fieldset>
 
-              <div>
-                <label htmlFor="bk-desc" className={smallCaps}>What's inside</label>
-                <input id="bk-desc" className={`${field} mt-1`} placeholder="e.g. 2 dresses, 1 pair of shoes" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-              </div>
-
-              <ItemPhotoPicker files={photos} onChange={setPhotos} id="bk-photos" />
-
               <div className="flex gap-3">
                 <div>
                   <p className={smallCaps} id="bk-kg-l">Weight</p>
@@ -307,16 +314,34 @@ const SenderBrowseTrips = () => {
                 </div>
               </div>
 
-              <div className="flex gap-3 rounded-2xl bg-paper-2 p-4">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brass-deep" aria-hidden />
-                <p className="font-body text-[14px] text-ink"><b>EBAN checks and seals every parcel.</b> <span className="text-slate">Drop it at EBAN. We check it, seal it and hand it to the traveler.</span></p>
-              </div>
+              {pricing.direct.on ? (
+                <SenderHandoverChoice kg={kg} mode={mode} setMode={setMode} pricing={pricing} travelerName={booking.traveller_first_name} closed={closed} />
+              ) : (
+                <div className="flex gap-3 rounded-2xl bg-paper-2 p-4">
+                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brass-deep" aria-hidden />
+                  <p className="font-body text-[14px] text-ink"><b>EBAN checks and seals it.</b> <span className="text-slate">Drop it at EBAN. We check it, seal it and hand it to the traveler.</span></p>
+                </div>
+              )}
+              <PriceList key={mode} title={direct ? "Prices with no agent" : "Prices with an agent"} mode={mode} side="sender" pricing={pricing} kg={kg} note="Airport pick-up in Mauritius is included."
+                onPick={(k) => setForm((f) => ({ ...f, weight: Math.min(k, maxForTrip) }))} />
 
-              <PersonPicker idp="drop" title="Drop-off in Accra" meLabel="I'll drop it off" help="Bring your ID. EBAN sets the time and place."
-                who={dropWho} setWho={setDropWho} person={dropPerson} setPerson={setDropPerson} />
-              <PersonPicker idp="pick" title="Pick-up in Mauritius" meLabel="I'll collect it" help="Bring your ID. EBAN shares the pick-up point when it lands."
+              {direct ? <ItemListPicker items={items} onChange={setItems} id="bk-item" /> : (
+                <>
+                  <div>
+                    <label htmlFor="bk-desc" className={smallCaps}>What's inside</label>
+                    <input id="bk-desc" className={`${field} mt-1`} placeholder="e.g. 2 dresses, 1 pair of shoes" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                  </div>
+                  <ItemPhotoPicker files={photos} onChange={setPhotos} id="bk-photos" />
+                </>
+              )}
+
+              {direct ? (
+                <p className="rounded-2xl bg-paper-2 p-4 font-body text-[14px] text-ink">You take the parcel to {booking.traveller_first_name} yourself. After you pay, a chat opens and you both agree where and when to meet.</p>
+              ) : <PersonPicker idp="drop" title="Drop-off in Accra" meLabel="I'll drop it off" help="Bring your ID. EBAN sets the time and place."
+                who={dropWho} setWho={setDropWho} person={dropPerson} setPerson={setDropPerson} />}
+              <PersonPicker idp="pick" title="Pick-up in Mauritius" meLabel="I'll collect it" help={direct ? "You meet the traveler where you agreed, with your 4-digit code." : "Bring your ID. EBAN shares the pick-up point when it lands."}
                 who={pickWho} setWho={setPickWho} person={pickPerson} setPerson={setPickPerson} />
-              <p className="-mt-2 flex items-center gap-2 font-body text-[13px] text-slate"><Lock className="h-3.5 w-3.5" aria-hidden /> Only EBAN sees these details, never the traveler.</p>
+              <p className="-mt-2 flex items-center gap-2 font-body text-[13px] text-slate"><Lock className="h-3.5 w-3.5" aria-hidden /> {direct ? "The traveler sees this name and number only on the pick-up day." : "Only EBAN sees these details, never the traveler."}</p>
 
               <div className="flex items-end justify-between rounded-2xl bg-ink p-4">
                 <div>

@@ -11,13 +11,14 @@ import { TravelerNav } from "@/components/TravelerNav";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { errMsg, formatDate, money } from "@/lib/marketplace";
 import { useLiveTick } from "@/lib/liveRefresh";
-import { travelerPay, usePricing } from "@/lib/pricing";
+import { quote, usePricing } from "@/lib/pricing";
 
 type OpenRequest = Database["public"]["Functions"]["browse_open_requests"]["Returns"][number];
 type MyTrip = Pick<
   Database["public"]["Tables"]["trips"]["Row"],
   "id" | "origin_city" | "destination_city" | "departure_date" | "available_kg" | "price_per_kg"
->;
+> & { eban_checked_only?: boolean | null };
+const noAgent = (r: OpenRequest | null) => (r as { handover_mode?: string | null } | null)?.handover_mode === "direct";
 
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -49,14 +50,14 @@ const TravelerBrowseRequests = () => {
         supabase.rpc("browse_open_requests"),
         supabase
           .from("trips")
-          .select("id, origin_city, destination_city, departure_date, available_kg, price_per_kg")
+          .select("id, origin_city, destination_city, departure_date, available_kg, price_per_kg, eban_checked_only" as "*")
           .eq("traveller_id", travellerProfile.id)
           .eq("status", "open")
           .gte("departure_date", new Date().toISOString().slice(0, 10)),
       ]);
       if (error) toast({ title: "Couldn't load requests", description: errMsg(error), variant: "destructive" });
       setRequests(reqs ?? []);
-      setTrips((myTrips as MyTrip[]) ?? []);
+      setTrips((myTrips as unknown as MyTrip[]) ?? []);
       setLoading(false);
     };
     load();
@@ -67,7 +68,8 @@ const TravelerBrowseRequests = () => {
       (t) =>
         norm(t.origin_city) === norm(r.origin_city) &&
         norm(t.destination_city) === norm(r.destination_city) &&
-        Number(t.available_kg) >= Number(r.weight_kg)
+        Number(t.available_kg) >= Number(r.weight_kg) &&
+        (!noAgent(r) || t.eban_checked_only === false)
     );
 
   const visible = useMemo(() => {
@@ -95,7 +97,7 @@ const TravelerBrowseRequests = () => {
         : claiming.offered_price != null
         ? Number(claiming.offered_price)
         : !pricing.allowPriceChanges
-        ? travelerPay(Number(claiming.weight_kg), pricing)
+        ? quote(Number(claiming.weight_kg), noAgent(claiming) ? "direct" : "eban_checked", pricing).traveler
         : chosenTrip?.price_per_kg != null
           ? Number(claiming.weight_kg) * Number(chosenTrip.price_per_kg)
           : null;
@@ -128,7 +130,7 @@ const TravelerBrowseRequests = () => {
   const nextTrip = trips.slice().sort((a, b) => a.departure_date.localeCompare(b.departure_date))[0];
   const earnFor = (r: OpenRequest) =>
     (r as any).agreed_price != null && !pricing.allowPriceChanges ? Number((r as any).agreed_price)
-    : r.offered_price != null ? Number(r.offered_price) : travelerPay(Number(r.weight_kg), pricing);
+    : r.offered_price != null ? Number(r.offered_price) : quote(Number(r.weight_kg), noAgent(r) ? "direct" : "eban_checked", pricing).traveler;
   const shown = visible.filter((r) => !fitsOnly || tripsFor(r).length > 0);
   const card = "rounded-2xl border border-line bg-white shadow-[0_1px_0_#E4DCCB,0_12px_28px_-18px_rgba(12,17,25,.35)]";
   const code3 = (c: string) => ({ Accra: "ACC", "Port Louis": "MRU" } as Record<string, string>)[c] ?? c.slice(0, 3).toUpperCase();
@@ -139,7 +141,7 @@ const TravelerBrowseRequests = () => {
       <TravelerNav />
       <main className="mx-auto max-w-2xl px-5 pb-10 pt-6 lg:max-w-5xl lg:px-8">
         <h1 className="font-display text-[34px] leading-tight text-ink">Find parcels</h1>
-        <p className="mt-1 font-body text-[15px] text-slate">Waiting for a traveler on {code3(pricing.route.origin_city)} → {code3(pricing.route.destination_city)}. All checked and sealed by EBAN.</p>
+        <p className="mt-1 font-body text-[15px] text-slate">Waiting for a traveler on {code3(pricing.route.origin_city)} → {code3(pricing.route.destination_city)}.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <span className="inline-flex min-h-11 items-center rounded-full bg-ink px-4 font-body text-[14px] font-bold text-paper">{code3(pricing.route.origin_city)} → {code3(pricing.route.destination_city)}</span>
           {nextTrip && (
@@ -165,6 +167,7 @@ const TravelerBrowseRequests = () => {
                     <div className="min-w-0">
                       <p className="font-body text-[17px] font-bold text-ink">{r.item_type} · {Number(r.weight_kg)} kg</p>
                       {r.item_description && <p className="font-body text-[13px] text-slate">{r.item_description}</p>}
+                      <p className="mt-1 font-body text-[13px] font-bold text-ink">{noAgent(r) ? "No agent: you meet the sender and check it" : "Checked and sealed by EBAN"}</p>
                     </div>
                     <div className="text-right"><p className="font-body text-[11px] font-extrabold tracking-[0.12em] text-slate">YOU EARN</p><p className="font-display text-[26px] leading-none text-forest">{money(earnFor(r)).replace(".00", "")}</p></div>
                   </div>
@@ -174,7 +177,7 @@ const TravelerBrowseRequests = () => {
                     {fits ? (
                       <button type="button" disabled={!verified} onClick={() => openClaim(r)} className="h-11 rounded-xl bg-brass px-4 font-body text-[15px] font-bold text-ink disabled:opacity-50">Take it on my trip</button>
                     ) : (
-                      <Link to={newTripLink(r)} className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-ink px-4 font-body text-[14px] font-bold text-ink">Post a trip for it</Link>
+                      <Link to={noAgent(r) && trips.length ? "/traveler" : newTripLink(r)} className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-ink px-4 font-body text-[14px] font-bold text-ink">{noAgent(r) && trips.length ? "Edit my trip to take it" : "Post a trip for it"}</Link>
                     )}
                   </div>
                 </li>
@@ -189,7 +192,7 @@ const TravelerBrowseRequests = () => {
         <DialogContent className="max-w-md bg-[#FBF7EF]">
           <DialogHeader>
             <DialogTitle className="font-display text-[24px] text-ink">Take this parcel?</DialogTitle>
-            <DialogDescription className="font-body text-[14px] text-slate">{claiming?.item_type} · {claiming ? Number(claiming.weight_kg) : ""} kg. EBAN checks and seals it before it reaches you.</DialogDescription>
+            <DialogDescription className="font-body text-[14px] text-slate">{claiming?.item_type} · {claiming ? Number(claiming.weight_kg) : ""} kg. {noAgent(claiming) ? "There is no EBAN agent: you meet the sender and check everything yourself." : "EBAN checks and seals it before it reaches you."}</DialogDescription>
           </DialogHeader>
           {claiming && tripsFor(claiming).length > 1 && (
             <div>
@@ -201,7 +204,7 @@ const TravelerBrowseRequests = () => {
           )}
           <div className="flex items-end justify-between rounded-2xl bg-ink p-4 text-paper">
             <div><p className="font-body text-[12px] font-extrabold tracking-[0.12em] text-brass">YOU EARN</p><p className="font-display text-[34px] leading-none">{money(earning)}</p></div>
-            <p className="text-right font-body text-[13px] text-paper/80">Paid when EBAN<br />receives it in Mauritius</p>
+            <p className="text-right font-body text-[13px] text-paper/80">{noAgent(claiming) ? <>Paid after you<br />hand it over</> : <>Paid when EBAN<br />receives it in Mauritius</>}</p>
           </div>
           <button type="button" disabled={busy || !tripId} onClick={confirmClaim} className="h-[52px] w-full rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">{busy ? "Taking it…" : "Take it on my trip"}</button>
         </DialogContent>

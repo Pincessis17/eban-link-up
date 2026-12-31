@@ -81,7 +81,7 @@ export const SenderHandoverCard = ({ requestId, status }: { requestId: string; s
         <div>
           <h3 className="font-display text-xl font-medium text-foreground">Who receives it</h3>
           <p className="font-body text-sm text-muted-foreground mt-1">
-            The traveler sees these details only after your payment is confirmed.
+            The traveler sees these details on the pick-up day.
           </p>
         </div>
         {canEdit && !editing && !missing && (

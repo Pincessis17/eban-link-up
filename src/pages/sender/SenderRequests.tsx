@@ -70,7 +70,7 @@ const SenderRequests = () => {
     if (r.status === "submitted") return [{ to: "/sender/trips", title: `Book a traveler for your ${item}`, sub: "Pick a flight" }];
     if (r.status === "accepted_by_traveller") return [{ to: to("pay"), title: `Pay for your ${item}`, sub: "EBAN holds the money" }];
     if (r.status === "paid" && r.handover_mode === "eban_checked") return [{ to: to("dropoff"), title: `Drop your ${item} at EBAN`, sub: "Bring it open" }];
-    if (r.status === "paid") return [{ to: to("handover"), title: `Hand over your ${item}`, sub: "Meet your traveler" }];
+    if (r.status === "paid") return [{ to: to("agree"), title: `Agree where to hand over your ${item}`, sub: "In the chat with your traveler" }];
     if (r.status === "delivered" && r.handover_mode !== "eban_checked") return [{ to: to("arrived"), title: `Did your ${item} arrive?`, sub: "Confirm to finish" }];
     return [];
   });
