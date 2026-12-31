@@ -9,8 +9,8 @@
  * Fill in LEGAL_DETAILS before going live: anything still in [square brackets] shows on the pages as it is.
  */
 
-export const TERMS_VERSION = "2026-12-23"; // item photos and refund rules
-export const PRIVACY_VERSION = "2026-12-12"; // automatic ID checks by Didit
+export const TERMS_VERSION = "2027-01-01"; // fixed prices, with or without an EBAN agent
+export const PRIVACY_VERSION = "2027-01-01"; // EBAN agents, meeting places, route waitlist
 
 // EBAN isn't registered as a business yet, so it is run by its founder personally.
 // When it's registered: put the business name and registered address here and change both versions above.
@@ -37,7 +37,14 @@ These terms are the agreement between you and **{entity}** ("EBAN", "we"), based
 
 ### 1. What EBAN is
 
-EBAN is a marketplace. It connects people who want to send items (**senders**) with people already traveling the same route who have spare luggage space (**travelers**). EBAN is not a courier, airline, freight forwarder or customs agent. We don't carry, inspect or take possession of items. The sender and the traveler make the delivery arrangement between themselves; EBAN provides the platform, identity checks, messaging and payment holding.
+EBAN is a marketplace. It connects people who want to send items (**senders**) with people already traveling the same route who have spare luggage space (**travelers**). EBAN is not a courier, airline, freight forwarder or customs agent, and we don't fly with items. EBAN provides the platform, identity checks, messaging and payment holding.
+
+A parcel goes in one of two ways, chosen by the sender when booking:
+
+- **With an EBAN agent.** Our agent opens the parcel, checks it against the sender's photos and description, seals it and takes it to the traveler at the departure airport. The traveler hands it to our agent on arrival, and the recipient collects it from us at the airport.
+- **No agent.** The sender and the traveler meet and hand the parcel over themselves. The traveler checks it, and EBAN never sees or handles it. This is only for small parcels, up to the weight shown in the app, and only with travelers who have chosen to take them.
+
+An agent's check is a careful look by a person. It is not a customs, security or laboratory check, and it doesn't replace the sender's duty to be truthful.
 
 ### 2. Your account
 
@@ -55,7 +62,8 @@ Every sender and traveler verifies their identity with a passport or national id
 As a sender you must:
 
 - describe the item truthfully, including its contents, weight and value;
-- pack it securely and leave it open for the traveler to inspect if they ask;
+- add photos of the items before a traveler accepts. With no agent, list every item and add a photo of each one;
+- bring the parcel open, so the EBAN agent or the traveler can check everything inside. Don't add anything that isn't in your list, photos or description;
 - make sure it is legal to export from the departure country and import into the destination country, and pay any duties or taxes due;
 - never send anything on the prohibited list (section 6).
 
@@ -65,11 +73,13 @@ The item details are locked once a traveler accepts. To change them, cancel and 
 
 As a traveler you must:
 
-- only accept items you are willing and allowed to carry, and check them before you take them;
+- only accept items you are willing and allowed to carry;
+- with no agent, open the parcel and check every item against the sender's list and photos before you take it. If something isn't on the list, don't take it;
+- with an EBAN agent, keep the seal closed and hand the parcel to our agent on arrival;
 - refuse anything that looks prohibited, unsafe or different from its description;
-- take a photo of the item when you collect it and again when you deliver it, through the app;
+- with no agent, take a photo of the parcel when you collect it and again when you deliver it, through the app;
 - follow your airline's rules and declare items to customs when required;
-- deliver to the recipient and place agreed with the sender, and mark it delivered only when you have.
+- with no agent, deliver to the recipient at the place agreed in the chat, and mark it delivered only when you have.
 
 You are carrying the item in your own name. Customs and airport authorities treat you as responsible for what is in your luggage.
 
@@ -88,50 +98,59 @@ Travelers can also list items they won't carry, and can decline any request. EBA
 
 ### 7. Prices, fees and payment
 
-- Each traveler sets their own price. EBAN adds a service fee of **15% of the traveler's price, with a minimum of USD 3**, shown before you pay. We will show any change to the fee before you book.
-- The sender pays the full amount to EBAN by the methods shown in the app, using the payment reference, and uploads proof of payment. EBAN confirms the money arrived before the traveler collects the item.
-- EBAN holds the payment until delivery is confirmed. The traveler's price is then paid to them; EBAN keeps the service fee.
-- If the sender doesn't confirm or report a problem within **72 hours** of the traveler marking the item delivered, the payment is released to the traveler automatically.
+- **EBAN sets the prices.** They depend on the weight and on whether you use an EBAN agent. Senders see one full price before they book, and travelers see what they earn before they accept. The current prices are in the app and on our prices page.
+- The sender's price covers the traveler's pay and EBAN's fee. With an EBAN agent it also covers the check, the seal and transport to the departure airport.
+- With no agent, the sender pays less and the traveler earns more, because the traveler checks the parcel.
+- We can change our prices. A change never affects a booking you have already paid for.
+- The sender pays the full amount to EBAN by the methods shown in the app, using the payment reference, and uploads proof of payment. EBAN confirms the money arrived before the parcel is handed over. Don't hand over or collect a parcel before the app shows it as paid.
+- **With an EBAN agent,** the traveler is paid after our agent receives the parcel on arrival.
+- **With no agent,** EBAN holds the payment until delivery is confirmed, then pays the traveler. If the sender doesn't confirm or report a problem within **72 hours** of the traveler marking the item delivered, the payment is released to the traveler automatically.
 - Travelers must keep their payout details correct. We are not responsible for payments sent to details you gave us.
 
 ### 8. Cancellations and refunds
 
 - A sender can cancel at no cost before paying.
 - A booking that isn't paid within **48 hours** of being made is cancelled automatically.
-- **The sender cancels after paying, before drop-off:** EBAN refunds **the traveler's part of the price plus $5** and keeps the rest.
+- **The sender cancels after paying, before the parcel is handed over:** EBAN refunds **the traveler's part of the price plus $5** and keeps the rest.
 - **EBAN refuses the parcel at drop-off** because it doesn't match the sender's photos or description, isn't allowed, or is heavier than booked: EBAN refunds **the traveler's part** of the price and keeps its own part, because the check was done.
 - **The traveler or EBAN cancels**, or EBAN can't put the parcel on a flight: the sender is refunded **in full**.
 - **The parcel is lost or damaged, or its seal is broken, while with the traveler or EBAN:** the sender is refunded **in full** once EBAN has looked into it.
 - Refunds go back to the account the sender paid from. EBAN pays any transfer fee for sending the refund.
-- Senders add 1 to 3 photos of the items when booking. Travelers see them before accepting, and EBAN compares them with what is brought to drop-off.
 
-### 9. Problems and disputes
+### 9. Meeting and calling (no agent)
 
-If an item doesn't arrive, arrives damaged, or something else goes wrong, report it in the app before the 72-hour release. The payment then stays held while EBAN reviews the messages, photos and receipts on the request. EBAN may release the payment to the traveler, refund the sender, or return the request to "delivered". Our decision on where the held payment goes is final within EBAN, but it doesn't stop you from taking the matter up with the other person or the courts.
+- The chat opens once EBAN has confirmed the payment. The sender and the traveler use it to agree where and when to meet, in both countries. Each place counts only when both have agreed to it in the app.
+- An agreed place can be changed only if both agree. Close to the meeting, the app may stop changes; contact EBAN instead.
+- Free calls in the app open on the days you agreed to meet, and stay open after that until the parcel is handed over. Phone numbers are not shown to each other.
+- Meet in a public place. The recipient gives the traveler the 4-digit code only once the parcel is in their hands.
 
-### 10. Behaviour
+### 10. Problems and disputes
+
+If an item doesn't arrive, arrives damaged, or something else goes wrong, report it in the app as soon as you can. With no agent, report it before the 72-hour release. The payment then stays held while EBAN reviews the messages, photos and receipts on the request. EBAN may release the payment to the traveler, refund the sender, or return the request to "delivered". Our decision on where the held payment goes is final within EBAN, but it doesn't stop you from taking the matter up with the other person or the courts.
+
+### 11. Behaviour
 
 Be honest and respectful. Don't use EBAN to harass anyone, to arrange deals outside the platform to avoid fees, or to share other people's personal details. Keep messages about the delivery. Ratings must be truthful.
 
-### 11. Our responsibility
+### 12. Our responsibility
 
-- EBAN doesn't own or carry items and isn't responsible for their loss, damage, delay or seizure, or for anything a sender or traveler does or fails to do. Our responsibility for a request is limited to the payment we hold for it.
+- EBAN doesn't own the items or fly with them, and isn't responsible for their loss, damage, delay or seizure, or for anything a sender or traveler does or fails to do. Our responsibility for a request is limited to the payment the sender made for it, including when our agent has the parcel. With no agent, EBAN hasn't seen the parcel and can't confirm what is inside.
 - We aim to keep the service running but don't promise it will always be available or error-free.
 - Nothing in these terms limits liability that the law doesn't allow us to limit, such as for fraud, or for death or personal injury caused by our negligence.
 
-### 12. Suspending or closing accounts
+### 13. Suspending or closing accounts
 
 You can close your account at any time by contacting us. We may pause or close an account that breaks these terms, fails identity checks, or puts others at risk. Requests already paid for are settled first.
 
-### 13. Changes
+### 14. Changes
 
 We may update these terms. We will tell you in the app or by email before important changes take effect, and ask you to agree to the new version.
 
-### 14. Law and disputes
+### 15. Law and disputes
 
 These terms are governed by the laws of Mauritius. Disputes go to the courts of Mauritius, but if you are a consumer you also keep any right to bring a claim in the country where you live.
 
-### 15. Contact
+### 16. Contact
 
 **{entity}**, {address} · {support}
 `);
@@ -148,10 +167,11 @@ EBAN is used by people in many countries. Wherever you live, we apply the protec
 | --- | --- | --- |
 | Account details | Name, email, phone number, country, whether you send or travel, password (stored scrambled; we can't read it) | You, at sign-up and on your profile |
 | Identity checks | Your passport or national ID card and a live face check, done through our verification partner Didit. EBAN keeps the result, the document type, the issuing country and the date. If automatic checks are unavailable: a photo of your document and a 12-second face video with a code you read out, and our review decision | You, through Didit |
-| Trips and requests | Routes, dates, free luggage space, item type, description, weight and value, handover place and time | You |
+| Trips and requests | Routes, dates, free luggage space, item type, description, weight and value, photos of the items, and the meeting places and times you agree | You |
 | Payments | Amounts, payment reference, your screenshot or receipt of the transfer, refund and payout records | You and our records |
 | Payout details | Bank or mobile money account for travelers | You |
-| Recipient details | Name and phone number of the person collecting the parcel, and where to meet (optional) | The sender |
+| People helping with a parcel | Name and phone number of the person dropping it off or collecting it | The sender |
+| Route waitlist | Your route, whether you send or travel, your name, and your email or WhatsApp number | You |
 | Delivery proof | Photos of the item at collection and delivery, the handover signature, the 4-digit delivery code and when it was entered | The traveler and our records |
 | Messages and reviews | Chat messages on a request, ratings and comments, problem reports, feedback | You and the other person on the request |
 | Calls | Who called whom on which request, when, how long the call lasted and whether it was answered. We never record or store what is said | Our records |
@@ -180,7 +200,8 @@ We don't sell your information and don't use it for advertising. Identity checks
 ### 3. Who sees it
 
 - **The other person on your request** sees your first name, rating, verification badge, the request details, messages, and the collection and delivery photos. Payment receipts are seen only by the sender who uploaded them and EBAN.
-- **The traveler carrying a parcel** sees the recipient's name, phone number and meeting place only after the sender's payment is confirmed, so they can hand the parcel over. The delivery code is shown only to the sender (who passes it to the recipient) and EBAN. Senders: only add a recipient who has agreed to their details being shared this way.
+- **The traveler carrying a parcel with no agent** sees the recipient's name and phone number from the agreed pick-up day, so they can hand the parcel over. With an EBAN agent, the traveler doesn't see them. Senders and travelers don't see each other's phone numbers. The delivery code is shown only to the sender (who passes it to the recipient) and EBAN. Senders: only add a recipient who has agreed to their details being shared this way.
+- **EBAN agents** see parcel details, photos and receipts, the messages you send to EBAN, and the names and phone numbers of the people dropping off and collecting.
 - **EBAN admins** see what they need to review identities, confirm payments and settle disputes. Every admin change is recorded in an audit log that can't be edited, and admin accounts require two-step login.
 - **Service providers** that run EBAN for us, under contracts that limit them to our instructions:
   - Supabase: database, file storage and sign-in (data stored in Ireland, EU)
