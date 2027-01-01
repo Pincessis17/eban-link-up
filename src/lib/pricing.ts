@@ -111,6 +111,9 @@ export interface Quote {
 /** Can a parcel this heavy go without an agent? */
 export const directOk = (kg: number, p: Pricing) => p.direct.on && kg > 0 && kg <= p.direct.maxKg;
 
+/** ", up to 5 kg" when no-agent parcels have their own limit; nothing when sender and traveler decide. */
+export const directLimit = (p: Pricing) => (p.direct.maxKg < p.maxKg ? `, up to ${p.direct.maxKg} kg` : "");
+
 /** The price for a weight, with an EBAN agent or without. Same as quote_parcel in the database. */
 export const quote = (kg: number, mode: HandoverMode, p: Pricing = DEFAULT_PRICING): Quote => {
   const base = baseQuote(kg, mode, p);

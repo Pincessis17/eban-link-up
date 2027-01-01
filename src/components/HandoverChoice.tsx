@@ -1,6 +1,6 @@
 // With an EBAN agent, or no agent: the choice (sender when booking, traveler when posting a trip) and its price list.
 import { useState } from "react";
-import { directOk, quote, type HandoverMode, type Pricing } from "@/lib/pricing";
+import { directLimit, directOk, quote, type HandoverMode, type Pricing } from "@/lib/pricing";
 
 const legend = "font-body text-[12px] font-extrabold uppercase tracking-[0.12em] text-slate";
 
@@ -54,7 +54,7 @@ export const SenderHandoverChoice = ({ kg, mode, setMode, pricing, travelerName,
   kg: number; mode: HandoverMode; setMode: (m: HandoverMode) => void; pricing: Pricing; travelerName?: string; closed?: string | null;
 }) => {
   if (!pricing.direct.on) return null;
-  const why = closed ?? (directOk(kg, pricing) ? null : `Only for parcels up to ${pricing.direct.maxKg} kg`);
+  const why = closed ?? (directOk(kg, pricing) ? null : `Only for parcels up to ${Math.min(pricing.direct.maxKg, pricing.maxKg)} kg`);
   return (
     <div>
       <p id="ho-l" className={legend}>How do you hand it over in {pricing.route.origin_city}?</p>
@@ -72,7 +72,7 @@ export const TravelerParcelChoice = ({ any, setAny, pricing }: { any: boolean; s
     <p id="tp-l" className={legend}>Which parcels will you take?</p>
     <div role="radiogroup" aria-labelledby="tp-l">
       <Option on={!any} title="Only EBAN-checked" sub={`Our agent checks and seals each parcel, and hands it to you at ${pricing.route.origin_city} airport`} onPick={() => setAny(false)} />
-      <Option on={any} title="Any parcel" sub={`Also parcels with no agent, up to ${pricing.direct.maxKg} kg. You meet the sender and check it yourself`} right={pricing.direct.bonus > 0 ? `+ $${pricing.direct.bonus}` : undefined} onPick={() => setAny(true)} />
+      <Option on={any} title="Any parcel" sub={`Also parcels with no agent${directLimit(pricing)}. You meet the sender, check it yourself, and choose which to accept`} right={pricing.direct.bonus > 0 ? `+ $${pricing.direct.bonus}` : undefined} onPick={() => setAny(true)} />
     </div>
   </div>
 );

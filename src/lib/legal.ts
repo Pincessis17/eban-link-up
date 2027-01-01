@@ -42,7 +42,7 @@ EBAN is a marketplace. It connects people who want to send items (**senders**) w
 A parcel goes in one of two ways, chosen by the sender when booking:
 
 - **With an EBAN agent.** Our agent opens the parcel, checks it against the sender's photos and description, seals it and takes it to the traveler at the departure airport. The traveler hands it to our agent on arrival, and the recipient collects it from us at the airport.
-- **No agent.** The sender and the traveler meet and hand the parcel over themselves. The traveler checks it, and EBAN never sees or handles it. This is only for small parcels, up to the weight shown in the app, and only with travelers who have chosen to take them.
+- **No agent.** The sender and the traveler meet and hand the parcel over themselves. The traveler checks it, and EBAN never sees or handles it. The sender and the traveler decide this between them: the sender asks for it, and it only goes ahead if the traveler accepts that parcel.
 
 An agent's check is a careful look by a person. It is not a customs, security or laboratory check, and it doesn't replace the sender's duty to be truthful.
 
@@ -120,7 +120,7 @@ Travelers can also list items they won't carry, and can decline any request. EBA
 ### 9. Meeting and calling (no agent)
 
 - The chat opens once EBAN has confirmed the payment. The sender and the traveler use it to agree where and when to meet, in both countries. Each place counts only when both have agreed to it in the app.
-- An agreed place can be changed only if both agree. Close to the meeting, the app may stop changes; contact EBAN instead.
+- Either person can ask to change an agreed place or time. The old one stays until the other person agrees.
 - Free calls in the app open on the days you agreed to meet, and stay open after that until the parcel is handed over. Phone numbers are not shown to each other.
 - Meet in a public place. The recipient gives the traveler the 4-digit code only once the parcel is in their hands.
 

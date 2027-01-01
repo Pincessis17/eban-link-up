@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTravellerProfile } from "@/hooks/useTravellerProfile";
 import { toast } from "@/hooks/use-toast";
 import { TravelerNav } from "@/components/TravelerNav";
-import { travelerPay, usePricing } from "@/lib/pricing";
+import { directLimit, travelerPay, usePricing } from "@/lib/pricing";
 import { PriceList, TravelerParcelChoice } from "@/components/HandoverChoice";
 import { errMsg } from "@/lib/marketplace";
 import { code3, smallCaps, usd0 } from "@/components/MockupUI";
@@ -138,7 +138,7 @@ const TravelerNewTrip = () => {
             <div><label htmlFor="nt-res" className={smallCaps}>Anything you'd rather not carry? (optional)</label><input id="nt-res" maxLength={200} placeholder="e.g. no electronics" value={f.restrictions} onChange={(e) => setF({ ...f, restrictions: e.target.value })} className={`${field} mt-1`} /></div>
             {pricing.direct.on && <TravelerParcelChoice any={any} setAny={setAny} pricing={pricing} />}
             {pricing.direct.on && (any ? (
-              <PriceList key="any" title="What you earn, no agent" mode="direct" side="traveler" pricing={pricing} startOpen note={`For each parcel you check yourself, up to ${pricing.direct.maxKg} kg. If the sender uses our agent, you collect it at the airport and earn $${pricing.direct.bonus} less.`} />
+              <PriceList key="any" title="What you earn, no agent" mode="direct" side="traveler" pricing={pricing} startOpen note={`For each parcel you check yourself${directLimit(pricing)}. If the sender uses our agent, you collect it at the airport and earn $${pricing.direct.bonus} less.`} />
             ) : (
               <PriceList key="checked" title="What you earn" mode="eban_checked" side="traveler" pricing={pricing} startOpen note="The amount is for each parcel." />
             ))}
