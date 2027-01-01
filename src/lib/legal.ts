@@ -113,7 +113,8 @@ Travelers can also list items they won't carry, and can decline any request. EBA
 - A booking that isn't paid within **48 hours** of being made is cancelled automatically.
 - **The sender cancels after paying, before the parcel is handed over:** EBAN refunds **the traveler's part of the price plus $5** and keeps the rest.
 - **EBAN refuses the parcel at drop-off** because it doesn't match the sender's photos or description, isn't allowed, or is heavier than booked: EBAN refunds **the traveler's part** of the price and keeps its own part, because the check was done.
-- **The traveler or EBAN cancels**, or EBAN can't put the parcel on a flight: the sender is refunded **in full**.
+- **With no agent, the traveler refuses the parcel at the drop-off** because it doesn't match the sender's list or photos, isn't allowed, or the sender won't let them check it: the sender is refunded everything **except $10**, which pays the traveler for the wasted trip and covers EBAN's fee.
+- **The traveler or EBAN cancels for any other reason**, or EBAN can't put the parcel on a flight: the sender is refunded **in full**.
 - **The parcel is lost or damaged, or its seal is broken, while with the traveler or EBAN:** the sender is refunded **in full** once EBAN has looked into it.
 - Refunds go back to the account the sender paid from. EBAN pays any transfer fee for sending the refund.
 

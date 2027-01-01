@@ -21,6 +21,9 @@ export const meetParts = (m: Meeting) => {
   return { date: d.toLocaleDateString("en-CA", { timeZone: LEGS[m.leg].tz }), time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: LEGS[m.leg].tz }) };
 };
 
+/** It's the agreed day there, or later. */
+export const dayReached = (m: Meeting | null) => !!m && new Date().toLocaleDateString("en-CA", { timeZone: LEGS[m.leg].tz }) >= meetParts(m).date;
+
 export function useMeetings(requestId: string | undefined, enabled: boolean) {
   const [rows, setRows] = useState<Meeting[]>([]);
   const [callsOpen, setCallsOpen] = useState(false);

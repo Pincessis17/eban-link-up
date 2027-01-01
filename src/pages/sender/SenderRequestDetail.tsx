@@ -476,7 +476,7 @@ const SenderRequestDetail = () => {
       <div className="rounded-2xl bg-[#1C222E] border border-[#3A4150] p-4 font-body text-sm">
         <p className="font-semibold">This request was cancelled</p>
         <p className="text-[#B9B2A4] mt-1">
-          {withdrawal ? <>Your traveler stepped back: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}. {withdrawal.was_paid ? "EBAN will send your payment back." : ""} </> : null}
+          {withdrawal ? <>Your traveler stepped back: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}. {payment?.refund_amount != null && payment.refund_amount < payment.amount ? `EBAN ${payment.status === "refunded" ? "sent back" : "will send back"} $${Number(payment.refund_amount)} of the $${Number(payment.amount)} you paid. The rest pays the traveler for the wasted trip and covers EBAN's fee. If this is wrong, contact EBAN.` : withdrawal.was_paid ? "EBAN will send your payment back." : ""} </> : null}
           Post a new request if you still want to send it.
         </p>
         <Link to="/sender/new-request" className="inline-flex items-center mt-3 min-h-11 px-5 rounded-xl bg-gold text-ink font-bold">Post a new request</Link>
@@ -726,7 +726,7 @@ const SenderRequestDetail = () => {
                 </div>
               ) : !(request as { refund_terms_accepted_at?: string | null }).refund_terms_accepted_at ? (
                 <Note tone="gold" title="Before you pay">
-                  <p>If you cancel before {tName} has the parcel, EBAN sends back the traveler's part plus $5. If {tName} cancels, or the parcel is lost or damaged, you get everything back. There is no EBAN check on this parcel, so only pack what's on your list. <Link to="/terms" className="underline">Read the terms</Link></p>
+                  <p>If you cancel before {tName} has the parcel, EBAN sends back the traveler's part plus $5. If {tName} cancels, or the parcel is lost or damaged, you get everything back. There is no EBAN check on this parcel, so only pack what's on your list. If {tName} refuses it at the drop-off because it doesn't match your list, isn't allowed or can't be checked, you get everything back except $10. That pays {tName} for the wasted trip and covers EBAN's fee. <Link to="/terms" className="underline">Read the terms</Link></p>
                   <button type="button" disabled={termsBusy} onClick={agreeTerms} className="mt-3 min-h-[52px] w-full rounded-2xl bg-gold font-body text-[15px] font-bold text-ink disabled:opacity-50">{termsBusy ? "Saving..." : "I agree, show me how to pay"}</button>
                 </Note>
               ) : (

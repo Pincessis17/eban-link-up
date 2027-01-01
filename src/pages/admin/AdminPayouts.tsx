@@ -18,7 +18,7 @@ type Payout = {
   status: string;
   created_at: string;
   traveller_profiles: Traveler | null;
-  delivery_requests: { origin_city: string; destination_city: string; item_type: string | null; weight_kg: number | null } | null;
+  delivery_requests: { origin_city: string; destination_city: string; item_type: string | null; weight_kg: number | null; status?: string } | null;
 };
 type Missing = { id: string; name: string | null; phone: string | null; parcels: number };
 
@@ -39,7 +39,7 @@ const AdminPayouts = () => {
     const { data } = await (supabase as any)
       .from("payouts")
       .select(
-        "id, request_id, amount, status, created_at, traveller_profiles:traveller_id(name, phone, payout_method, payout_account_name, payout_account_number, payout_provider), delivery_requests:request_id(origin_city, destination_city, item_type, weight_kg)",
+        "id, request_id, amount, status, created_at, traveller_profiles:traveller_id(name, phone, payout_method, payout_account_name, payout_account_number, payout_provider), delivery_requests:request_id(origin_city, destination_city, item_type, weight_kg, status)",
       )
       .order("created_at", { ascending: true });
     setRows((data as Payout[]) ?? []);
@@ -126,7 +126,7 @@ const AdminPayouts = () => {
                   <div className="min-w-0">
                     <p className="font-body text-[15px] font-bold text-ink">{t?.name ?? "Traveler"}</p>
                     <p className="font-body text-[12px] text-slate">
-                      {[d?.item_type, d?.weight_kg ? `${d.weight_kg} kg` : null, d ? `${d.origin_city} → ${d.destination_city}` : null].filter(Boolean).join(" · ")}
+                      {[d?.status === "cancelled" ? "Wasted trip, refused at drop-off" : null, d?.item_type, d?.weight_kg ? `${d.weight_kg} kg` : null, d ? `${d.origin_city} → ${d.destination_city}` : null].filter(Boolean).join(" · ")}
                     </p>
                     <p className={`mt-1 inline-block rounded-full px-2 py-0.5 font-body text-[11px] font-bold ${old ? "bg-red-100 text-red-700" : "bg-paper-2 text-slate"}`}>
                       Waiting {waiting(r.created_at)}{r.status === "failed" ? " · last transfer failed" : ""}

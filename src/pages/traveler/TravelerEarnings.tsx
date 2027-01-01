@@ -13,7 +13,7 @@ interface Payout {
   amount: number;
   status: string;
   created_at: string;
-  delivery_requests: { origin_city: string; destination_city: string; item_type?: string | null; weight_kg?: number | null } | null;
+  delivery_requests: { origin_city: string; destination_city: string; item_type?: string | null; weight_kg?: number | null; status?: string } | null;
 }
 
 const HELD_STATUSES = ["paid", "dropped_off", "handed_to_traveller", "in_transit", "delivered"];
@@ -59,7 +59,7 @@ const TravelerEarnings = () => {
     }
     const { data } = await supabase
       .from("payouts")
-      .select("id, amount, status, created_at, delivery_requests(origin_city, destination_city, item_type, weight_kg)")
+      .select("id, amount, status, created_at, delivery_requests(origin_city, destination_city, item_type, weight_kg, status)")
       .eq("traveller_id", travellerProfile.id)
       .order("created_at", { ascending: false });
     setPayouts((data as unknown as Payout[]) || []);
@@ -179,7 +179,7 @@ const TravelerEarnings = () => {
                 <li key={p.id} className="flex items-center justify-between gap-3 py-3.5">
                   <div>
                     <p className="font-body text-[16px] font-bold text-ink">{p.delivery_requests?.item_type ?? `${p.delivery_requests?.origin_city ?? ""} → ${p.delivery_requests?.destination_city ?? ""}`}{p.delivery_requests?.weight_kg ? ` · ${p.delivery_requests.weight_kg} kg` : ""}</p>
-                    <p className="font-body text-[13px] text-slate">{new Date(p.created_at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</p>
+                    <p className="font-body text-[13px] text-slate">{p.delivery_requests?.status === "cancelled" ? "For your wasted trip · " : ""}{new Date(p.created_at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</p>
                   </div>
                   <div className="text-right">
                     <p className="font-body text-[16px] font-bold text-ink">{fmt(p.amount)}</p>

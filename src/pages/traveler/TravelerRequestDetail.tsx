@@ -12,7 +12,7 @@ import { PriceChangeCard } from "@/components/PriceChangeCard";
 import { RequestMessages } from "@/components/RequestMessages";
 import { ItemPhotosStrip } from "@/components/ItemPhotos";
 import { MeetingSummary } from "@/components/MeetingPlaces";
-import { useMeetings } from "@/lib/meetings";
+import { dayReached, useMeetings } from "@/lib/meetings";
 import { useCalls } from "@/components/CallProvider";
 import { CallButton } from "@/components/CallButton";
 import { CantTakeParcel } from "@/components/CantTakeParcel";
@@ -511,7 +511,7 @@ const TravelerRequestDetail = () => {
             <SignaturePad onCapture={handleSignatureCapture} onCancel={() => setShowSignature(false)} />
           )}
           <EvidenceGallery requestId={request.id} refreshKey={photoKinds.join(",")} />
-          {canCollect && <CantTakeParcel requestId={request.id} paid senderName={counterparty?.first_name} />}
+          {canCollect && <CantTakeParcel requestId={request.id} paid atDropOff={dayReached(meetings.find("dropoff", "agreed"))} senderName={counterparty?.first_name} />}
           {canCollect && <CallButton requestId={request.id} meetings={meetings} name={counterparty?.first_name} />}
           {reportIssue}
         </StepPage>
