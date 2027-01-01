@@ -479,6 +479,7 @@ const SenderRequestDetail = () => {
           {withdrawal ? <>Your traveler stepped back: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}. {payment?.refund_amount != null && payment.refund_amount < payment.amount ? `EBAN ${payment.status === "refunded" ? "sent back" : "will send back"} $${Number(payment.refund_amount)} of the $${Number(payment.amount)} you paid. The rest pays the traveler for the wasted trip and covers EBAN's fee. If this is wrong, contact EBAN.` : withdrawal.was_paid ? "EBAN will send your payment back." : ""} </> : null}
           Post a new request if you still want to send it.
         </p>
+        {payment?.refund_amount != null && <div className="mt-3"><EvidenceGallery requestId={request.id} only="refusal_photo" compact /></div>}
         <Link to="/sender/new-request" className="inline-flex items-center mt-3 min-h-11 px-5 rounded-xl bg-gold text-ink font-bold">Post a new request</Link>
       </div>
     ) : isDisputed ? (

@@ -8,7 +8,8 @@ export type EvidenceKind =
   | "check_items"
   | "check_sealed"
   | "arrival_photo"
-  | "item_photo";
+  | "item_photo"
+  | "refusal_photo";
 
 export type Evidence = {
   id: string;
@@ -29,6 +30,7 @@ export const EVIDENCE_LABEL: Record<EvidenceKind, string> = {
   check_sealed: "EBAN check: sealed",
   arrival_photo: "At arrivals",
   item_photo: "Sender's photo of the items",
+  refusal_photo: "Why it was refused",
 };
 
 const BUCKET = "request-evidence";

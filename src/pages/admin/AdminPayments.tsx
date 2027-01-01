@@ -163,6 +163,7 @@ const AdminPayments = () => {
           </div>
         </form>
       )}
+      {refund && <div className="w-full max-w-sm"><EvidenceGallery requestId={r.request_id} only="refusal_photo" compact /></div>}
       {refund && (
         <p className="w-full font-body text-sm text-ink">
           <b>Send back {money(r.refund_amount ?? r.amount)}</b> of {money(r.amount)} paid.{" "}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileText } from "lucide-react";
-import { EVIDENCE_LABEL, Evidence, loadEvidence } from "@/lib/evidence";
+import { EVIDENCE_LABEL, Evidence, EvidenceKind, loadEvidence } from "@/lib/evidence";
 
 type Row = Evidence & { url: string | null };
 
@@ -11,6 +11,7 @@ export const EvidenceGallery = ({
   title = "Photos and receipts",
   compact = false,
   hideItemPhotos = false,
+  only,
 }: {
   requestId: string;
   refreshKey?: unknown;
@@ -18,9 +19,10 @@ export const EvidenceGallery = ({
   compact?: boolean;
   /** When the page already shows the sender's item photos. */
   hideItemPhotos?: boolean;
+  only?: EvidenceKind;
 }) => {
   const [all, setRows] = useState<Row[]>([]);
-  const rows = hideItemPhotos ? all.filter((r) => r.kind !== "item_photo") : all;
+  const rows = all.filter((r) => (only ? r.kind === only : !(hideItemPhotos && r.kind === "item_photo")));
 
   const load = useCallback(async () => setRows(await loadEvidence(requestId)), [requestId]);
   useEffect(() => { load(); }, [load, refreshKey]);
