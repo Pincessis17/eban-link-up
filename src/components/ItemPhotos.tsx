@@ -24,7 +24,7 @@ export const ItemPhotoPicker = ({ files, onChange, id = "item-photos", max = MAX
   };
   return (
     <div>
-      <p id={`${id}-l`} className="font-body text-[12px] font-extrabold uppercase tracking-[0.12em] text-slate">Photos of the items · {max === 1 ? "1 more" : `1 to ${max}`}</p>
+      <p id={`${id}-l`} className="font-body text-[12px] font-extrabold uppercase tracking-[0.12em] text-slate">Photos of the items · {max === 1 ? "1 more" : max > 20 ? "as many as you need" : `1 to ${max}`}</p>
       <p className="mt-1 font-body text-[13px] text-slate">Lay everything out before you pack it. The traveler sees these before accepting, and EBAN compares them at drop-off.</p>
       <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
       <div className="mt-2 grid max-w-[420px] grid-cols-3 gap-2" role="group" aria-labelledby={`${id}-l`}>
@@ -48,9 +48,10 @@ export const ItemPhotoPicker = ({ files, onChange, id = "item-photos", max = MAX
 /** Uploads picked photos to a booking that now exists. Returns how many failed. */
 export async function uploadItemPhotos(userId: string, requestId: string, files: File[], names: string[] = []): Promise<number> {
   let failed = 0;
-  for (const [i, f] of files.entries()) {
-    try { await uploadEvidence(userId, requestId, "item_photo", f, names[i]); } catch { failed++; }
-  }
+  const one = async (i: number) => { try { await uploadEvidence(userId, requestId, "item_photo", files[i], names[i]); } catch { failed++; } };
+  // The first on its own (it tells the traveler), then a few at a time so a long list doesn't take long.
+  if (files.length) await one(0);
+  for (let i = 1; i < files.length; i += 4) await Promise.all(files.slice(i, i + 4).map((_, j) => one(i + j)));
   return failed;
 }
 
@@ -143,7 +144,8 @@ export const SenderItemPhotos = ({ requestId, max = MAX_ITEM_PHOTOS, canAdd = fa
 };
 
 export type ListedItem = { name: string; file: File | null };
-export const MAX_LISTED_ITEMS = 8;
+/** No agent: as many items as the parcel holds. The database stops at 200, only to block abuse. */
+export const MAX_LISTED_ITEMS = 200;
 const filled = (items: ListedItem[]) => items.filter((i) => i.name.trim() || i.file);
 
 /** What's wrong with the list, or null when every item has a name and a photo. */
