@@ -510,7 +510,7 @@ const TravelerRequestDetail = () => {
           {canCollect && photoKinds.includes("handover_photo") && showSignature && (
             <SignaturePad onCapture={handleSignatureCapture} onCancel={() => setShowSignature(false)} />
           )}
-          <EvidenceGallery requestId={request.id} refreshKey={photoKinds.join(",")} />
+          <EvidenceGallery requestId={request.id} refreshKey={photoKinds.join(",")} hideItemPhotos />
           {canCollect && <CantTakeParcel requestId={request.id} paid atDropOff={dayReached(meetings.find("dropoff", "agreed"))} senderName={counterparty?.first_name} />}
           {canCollect && <CallButton requestId={request.id} meetings={meetings} name={counterparty?.first_name} />}
           {reportIssue}

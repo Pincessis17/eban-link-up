@@ -10,13 +10,17 @@ export const EvidenceGallery = ({
   refreshKey,
   title = "Photos and receipts",
   compact = false,
+  hideItemPhotos = false,
 }: {
   requestId: string;
   refreshKey?: unknown;
   title?: string;
   compact?: boolean;
+  /** When the page already shows the sender's item photos. */
+  hideItemPhotos?: boolean;
 }) => {
-  const [rows, setRows] = useState<Row[]>([]);
+  const [all, setRows] = useState<Row[]>([]);
+  const rows = hideItemPhotos ? all.filter((r) => r.kind !== "item_photo") : all;
 
   const load = useCallback(async () => setRows(await loadEvidence(requestId)), [requestId]);
   useEffect(() => { load(); }, [load, refreshKey]);
@@ -46,11 +50,11 @@ export const EvidenceGallery = ({
                 </div>
               )}
               <div className="px-2 py-1.5">
-                <p className="font-body text-[11px] font-semibold text-ink leading-tight">{EVIDENCE_LABEL[r.kind]}</p>
+                <p className="font-body text-[11px] font-semibold text-ink leading-tight">{r.kind === "item_photo" && r.note ? r.note : EVIDENCE_LABEL[r.kind]}</p>
                 <p className="font-body text-[10px] text-slate">
                   {new Date(r.created_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                 </p>
-                {r.note && <p className="font-body text-[10px] text-slate truncate">Ref: {r.note}</p>}
+                {r.note && r.kind !== "item_photo" && <p className="font-body text-[10px] text-slate truncate">Ref: {r.note}</p>}
               </div>
             </a>
           );
