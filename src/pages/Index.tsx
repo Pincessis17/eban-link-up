@@ -77,9 +77,7 @@ const Header = () => {
 const BookingCard = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [kgText, setKgText] = useState("2");
-  const p = usePriceFor(kgText);
-  const r = p.pricing.route;
+  const r = usePricing().route;
   return (
     <div className={`${card} p-[18px] md:p-6`}>
       <div className="flex items-center gap-2.5 md:gap-4">
@@ -93,21 +91,6 @@ const BookingCard = ({ tripsThisMonth }: { tripsThisMonth: number | null }) => {
           <p className="font-body text-[11px] font-extrabold tracking-[0.1em] text-slate md:text-[13px]">TO</p>
           <p className="font-body text-[26px] font-extrabold leading-tight text-ink md:text-[34px]">{code3(r.destination_city)}</p>
           <p className="font-body text-[12px] text-slate md:text-[14px]">{r.destination_city}</p>
-        </div>
-      </div>
-      <div className="mt-3 flex gap-2.5 md:mt-4 md:gap-4">
-        <label className="block flex-1 rounded-xl border-[1.5px] border-ink px-3 py-2.5 md:px-4 md:py-3.5">
-          <span className="block font-body text-[11px] font-extrabold tracking-[0.1em] text-slate md:text-[13px]">PARCEL WEIGHT</span>
-          <span className="flex items-baseline gap-1">
-            <input type="number" min="0.5" step="0.5" inputMode="decimal" value={kgText} onChange={(e) => setKgText(e.target.value)} aria-label="Parcel weight in kilograms"
-              className="w-[70px] border-0 bg-transparent p-0 font-body text-[20px] font-extrabold text-ink outline-none md:w-[90px] md:text-[28px]" />
-            <b className="font-body text-ink md:text-[18px]">kg</b>
-          </span>
-        </label>
-        <div className="flex-1 rounded-xl bg-ink px-3 py-2.5 text-paper md:px-4 md:py-3.5">
-          <p className="font-body text-[11px] font-extrabold tracking-[0.1em] text-brass md:text-[13px]">YOU PAY</p>
-          <p className="font-body text-[20px] font-extrabold md:text-[28px]">{p.kg > 0 ? `$${p.total.toLocaleString("en-US")}` : "—"}</p>
-          <p className="font-body text-[11px] text-[#C9CED6] md:text-[13px]">all in, EBAN-checked</p>
         </div>
       </div>
       <button type="button" onClick={() => navigate(startLink(!!user, "/sender/trips"))}
