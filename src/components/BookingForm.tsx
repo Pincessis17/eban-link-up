@@ -110,14 +110,14 @@ const BookingForm = () => {
   const maxKg = pricing.maxKg;
   const myName = profile?.full_name || "you";
 
-  const whatOk = inside.length >= 3 && !itemProblem && kg > 0 && kg <= maxKg && value !== "" && Number(value) >= 0 && photos.length > 0;
+  const whatOk = inside.length >= 3 && !itemProblem && kg > 0 && kg <= maxKg && value !== "" && Number(value) >= 0;
   const whereOk = anyDate || !!date;
   const whoOk = (direct || dropWho === "me" || (dropPerson.name.trim().length >= 2 && phoneOk(dropPerson.phone)))
     && (pickWho === "me" || (pickPerson.name.trim().length >= 2 && phoneOk(pickPerson.phone)));
 
   const go = (n: number) => {
     setError(null);
-    if (n > 0 && !whatOk) return setError(kg > maxKg ? `EBAN takes parcels up to ${maxKg} kg. Split it into two requests.` : itemProblem ? itemProblem : !photos.length && inside.length >= 3 && value !== "" ? "Add at least one photo of the items." : "Say what's inside, and add its value.");
+    if (n > 0 && !whatOk) return setError(kg > maxKg ? `EBAN takes parcels up to ${maxKg} kg. Split it into two requests.` : itemProblem ? itemProblem : "Say what's inside, and add its value.");
     if (n > 1 && !whereOk) return setError("Pick a date, or choose Any date.");
     if (n > 2 && !whoOk) return setError("Add the name and phone of each person who isn't you.");
     setStep(n);
@@ -157,7 +157,7 @@ const BookingForm = () => {
     });
     if (he) console.warn("Hand-over details not saved yet", he);
     const failed = await uploadItemPhotos(user.id, data.id, photos, direct ? listedItems(items).names : []);
-    if (failed) toast({ title: `${failed} photo${failed > 1 ? "s" : ""} didn't upload`, description: "Add them again on your parcel page. Travelers see your parcel once it has a photo.", variant: "destructive" });
+    if (failed) toast({ title: `${failed} photo${failed > 1 ? "s" : ""} didn't upload`, description: "Add them again on your parcel page.", variant: "destructive" });
     setSaving(false);
     setDoneId(data.id);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -363,7 +363,7 @@ const BookingForm = () => {
           <h2 className="font-display text-[22px] text-ink">Check and post</h2>
           <dl className="divide-y divide-line rounded-2xl border border-line bg-white px-4">
             {([
-              ["Parcel", `${itemType} · ${kg} kg · ${usd(Number(value) || 0)}`, [inside, ...flags.map((f) => FLAGS.find((x) => x.key === f)?.label), `${photos.length} photo${photos.length > 1 ? "s" : ""}`].filter(Boolean).join(" · "), 0],
+              ["Parcel", `${itemType} · ${kg} kg · ${usd(Number(value) || 0)}`, [inside, ...flags.map((f) => FLAGS.find((x) => x.key === f)?.label), photos.length ? `${photos.length} photo${photos.length > 1 ? "s" : ""}` : "Photos later"].filter(Boolean).join(" · "), 0],
               ["Route", `${code(from.city)} → ${code(to.city)} · ${anyDate ? "Any date" : shortDate(date)}`, "", 1],
               ["Handover", direct ? "No agent: you meet the traveler" : "At EBAN: we check it and seal it", "", 0],
               [`Drop-off in ${from.city}`, direct || dropWho === "me" ? `You (${myName})` : `${dropPerson.name} · ${dropPerson.phone}`, "", 2],
@@ -412,7 +412,7 @@ const BookingForm = () => {
             <div className="mt-2 grid grid-cols-3 gap-2">
               {[0, 1, 2].map((k) => (
                 <div key={k} className={`flex aspect-[4/3] items-center justify-center rounded-xl ${photos[k] ? "overflow-hidden" : "border-2 border-dashed border-line bg-paper"}`}>
-                  {photos[k] ? <img src={photoUrls[k]} alt="" className="h-full w-full object-cover" /> : <span className="font-body text-[12px] text-slate">{k === 0 ? "Needed" : "Optional"}</span>}
+                  {photos[k] ? <img src={photoUrls[k]} alt="" className="h-full w-full object-cover" /> : <span className="font-body text-[12px] text-slate">{k === 0 ? "Can come later" : ""}</span>}
                 </div>
               ))}
             </div>

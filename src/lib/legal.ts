@@ -62,7 +62,7 @@ Every sender and traveler verifies their identity with a passport or national id
 As a sender you must:
 
 - describe the item truthfully, including its contents, weight and value;
-- add photos of the items before a traveler accepts. With no agent, list every item and add a photo of each one;
+- describe everything in the parcel. With no agent, list every item. Add photos when you book or later, up to the drop-off. The traveler can ask for photos before accepting, or accept without them;
 - bring the parcel open, so the EBAN agent or the traveler can check everything inside. Don't add anything that isn't in your list, photos or description;
 - make sure it is legal to export from the departure country and import into the destination country, and pay any duties or taxes due;
 - never send anything on the prohibited list (section 6).

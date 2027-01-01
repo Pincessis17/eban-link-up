@@ -124,7 +124,6 @@ const SenderBrowseTrips = () => {
       if (problem) return setError(problem);
     } else {
       if (form.description.trim().length < 3) return setError("Say what's inside the parcel.");
-      if (!photos.length) return setError("Add at least one photo of the items.");
     }
     if (form.value === "" || Number(form.value) < 0) return setError("Add what the parcel is worth in dollars.");
     if (kg <= 0 || kg > maxForTrip) return setError(`This trip has ${booking.available_kg} kg left.`);
@@ -153,7 +152,7 @@ const SenderBrowseTrips = () => {
     const failed = !user ? 1 : direct ? await uploadItemPhotos(user.id, data, list.files, list.names) : await uploadItemPhotos(user.id, data, photos);
     setSaving(false);
     if (he) toast({ title: "Booking sent, but the hand-over details didn't save", description: "Add them on the parcel page.", variant: "destructive" });
-    if (failed) toast({ title: "Some photos didn't upload", description: "Add them on your parcel page. The traveler can accept once there's a photo.", variant: "destructive" });
+    if (failed) toast({ title: "Some photos didn't upload", description: "Add them again on your parcel page.", variant: "destructive" });
     setPhotos([]);
     setItems([{ name: "", file: null }]);
     setSent({ id: data, trip: booking, kg, type: form.itemType, total, mode });

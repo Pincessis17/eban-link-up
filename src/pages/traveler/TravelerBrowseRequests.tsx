@@ -102,16 +102,18 @@ const TravelerBrowseRequests = () => {
           ? Number(claiming.weight_kg) * Number(chosenTrip.price_per_kg)
           : null;
 
-  const confirmClaim = async () => {
+  const confirmClaim = async (askPhotos = false) => {
     if (!claiming || !tripId) return;
     setBusy(true);
-    const { error } = await supabase.rpc("claim_request", { p_request_id: claiming.id, p_trip_id: tripId });
+    const { error } = await (supabase as any).rpc("claim_request", { p_request_id: claiming.id, p_trip_id: tripId, ...(askPhotos ? { p_ask_photos: true } : {}) });
     setBusy(false);
     if (error) {
       toast({ title: "Couldn't claim this request", description: errMsg(error), variant: "destructive" });
       return;
     }
-    toast({ title: "It is on your trip", description: "The sender pays EBAN next. We will tell you when it is ready to collect." });
+    toast(askPhotos
+      ? { title: "We asked the sender for photos", description: "It's held for you. We'll tell you when they're here, then you accept or decline." }
+      : { title: "It is on your trip", description: "The sender pays EBAN next. We will tell you when it is ready to collect." });
     setClaiming(null);
     navigate("/traveler/requests");
   };
@@ -171,7 +173,7 @@ const TravelerBrowseRequests = () => {
                     </div>
                     <div className="text-right"><p className="font-body text-[11px] font-extrabold tracking-[0.12em] text-slate">YOU EARN</p><p className="font-display text-[26px] leading-none text-forest">{money(earnFor(r)).replace(".00", "")}</p></div>
                   </div>
-                  <div className="mt-3"><ItemPhotosStrip requestId={r.id} label="Sender's photos" /></div>
+                  <div className="mt-3"><ItemPhotosStrip requestId={r.id} label="Sender's photos" empty="No photos yet. You can ask for them before you accept." /></div>
                   <div className="mt-3 flex items-center justify-between gap-3">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-paper-2 px-3 py-1.5 font-body text-[13px] font-bold text-ink"><Calendar className="h-3.5 w-3.5" aria-hidden /> {r.preferred_date ? `By ${day(r.preferred_date)}` : "Any date"}</span>
                     {fits ? (
@@ -206,7 +208,12 @@ const TravelerBrowseRequests = () => {
             <div><p className="font-body text-[12px] font-extrabold tracking-[0.12em] text-brass">YOU EARN</p><p className="font-display text-[34px] leading-none">{money(earning)}</p></div>
             <p className="text-right font-body text-[13px] text-paper/80">{noAgent(claiming) ? <>Paid after you<br />hand it over</> : <>Paid when EBAN<br />receives it in Mauritius</>}</p>
           </div>
-          <button type="button" disabled={busy || !tripId} onClick={confirmClaim} className="h-[52px] w-full rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">{busy ? "Taking it…" : "Take it on my trip"}</button>
+          <div className="rounded-2xl bg-[#F5E3B5] p-3.5 font-body text-[15px] font-bold leading-snug text-ink">
+            <p><span className="text-[#A33327]">IF you want to see the items first:</span> ask for photos. We hold it for you while you wait.</p>
+            <p className="mt-1.5"><span className="text-[#A33327]">IF the list is enough for you:</span> take it now.</p>
+          </div>
+          <button type="button" disabled={busy || !tripId} onClick={() => confirmClaim(true)} className="h-[52px] w-full rounded-xl bg-ink font-body text-[16px] font-extrabold text-paper disabled:opacity-60">Ask for photos first</button>
+          <button type="button" disabled={busy || !tripId} onClick={() => confirmClaim()} className="h-[52px] w-full rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">{busy ? "One moment…" : "Take it on my trip"}</button>
         </DialogContent>
       </Dialog>
     </div>

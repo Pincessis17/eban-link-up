@@ -281,7 +281,7 @@ export const CheckedParcel = (p: Props) => {
               <p className="font-body text-[12px] font-bold tracking-[0.12em] text-brass">IF PLANS CHANGE: REFUNDS</p>
               <ul className="mt-2 space-y-2 font-body text-[14px] text-paper/85">
                 <li><b className="text-paper">You cancel before drop-off:</b> you get the traveler's part plus $5 back{p.price != null && p.total != null ? ` (${usd(cancelBack(p.price, p.total))})` : ""}. EBAN keeps the rest.</li>
-                <li><b className="text-paper">EBAN refuses it at drop-off</b> (not what's in your photos, not allowed, or too heavy): you get the traveler's part back{p.price != null ? ` (${usd(p.price)})` : ""}. EBAN keeps its part for the check.</li>
+                <li><b className="text-paper">EBAN refuses it at drop-off</b> (not what you described or showed in your photos, not allowed, or too heavy): you get the traveler's part back{p.price != null ? ` (${usd(p.price)})` : ""}. EBAN keeps its part for the check.</li>
                 <li><b className="text-paper">The traveler or EBAN cancels, or it's lost or damaged with us:</b> everything back.</li>
               </ul>
               <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 font-body text-[14px] font-bold text-paper">
@@ -450,7 +450,7 @@ export const CheckedParcel = (p: Props) => {
         }
         main={
       <div className="mt-4 space-y-4 lg:mt-0">
-        {["submitted", "matched", "accepted_by_traveller"].includes(s) && !reported && <SenderItemPhotos requestId={r.id} />}
+        {(["submitted", "matched", "accepted_by_traveller"].includes(s) || (s === "paid" && (!cs || cs === "awaiting_dropoff"))) && !reported && <SenderItemPhotos requestId={r.id} canAdd askedBy={s === "matched" && (r as { photos_asked_at?: string | null }).photos_asked_at ? tName : null} />}
         {stage}
       </div>
         }

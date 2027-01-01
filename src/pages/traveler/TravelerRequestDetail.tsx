@@ -10,7 +10,7 @@ import { ProfileLink } from "@/components/ProfileLink";
 import { PayoutReminder } from "@/components/PayoutPrompt";
 import { PriceChangeCard } from "@/components/PriceChangeCard";
 import { RequestMessages } from "@/components/RequestMessages";
-import { ItemPhotosStrip } from "@/components/ItemPhotos";
+import { ItemPhotosStrip, splitItems, TravelerPhotoChoice } from "@/components/ItemPhotos";
 import { MeetingSummary } from "@/components/MeetingPlaces";
 import { dayReached, useMeetings } from "@/lib/meetings";
 import { useCalls } from "@/components/CallProvider";
@@ -47,6 +47,7 @@ interface DeliveryRequest {
   offered_price: number | null;
   handling_fee?: number | null;
   handover_mode?: "eban_checked" | "direct" | null;
+  photos_asked_at?: string | null;
 }
 
 interface Counterparty {
@@ -124,7 +125,7 @@ const TravelerRequestDetail = () => {
   const handleAccept = async () => {
     if (!match || !request) return;
     setBusy(true);
-    // The request first: it's the one with rules (photos needed), so a refusal leaves nothing half accepted.
+    // The request first: it's the one with rules, so a refusal leaves nothing half accepted.
     const { error: reqError } = await supabase.from("delivery_requests").update({ status: "accepted_by_traveller" }).eq("id", request.id);
     const { error: matchError } = reqError ? { error: null } : await supabase.from("matches").update({ status: "accepted" }).eq("id", match.id);
     setBusy(false);
@@ -145,15 +146,6 @@ const TravelerRequestDetail = () => {
       return;
     }
     navigate("/traveler/requests");
-  };
-
-  const askPhoto = async () => {
-    if (!request) return;
-    setBusy(true);
-    const { error } = await (supabase as any).rpc("ask_clearer_photo", { p_request: request.id });
-    setBusy(false);
-    if (error) return toast({ title: "Couldn't ask", description: errMsg(error), variant: "destructive" });
-    toast({ title: "We asked the sender", description: "You'll get a notification when they add photos." });
   };
 
   const advanceStatus = async (nextStatus: string, extra: Record<string, unknown> = {}) => {
@@ -439,8 +431,7 @@ const TravelerRequestDetail = () => {
           <PayoutReminder />
           {parcelFacts}
           <div className="rounded-2xl border border-border bg-card p-4">
-            <ItemPhotosStrip requestId={request.id} label={`${Name}'s photos of the items`} empty={`${Name} hasn't added photos yet. You can accept once they do.`} refreshKey={photoKinds.join(",")} />
-            {!accepted && <button type="button" onClick={askPhoto} disabled={busy} className="mt-3 min-h-11 font-body text-[14px] font-bold text-brass-deep underline disabled:opacity-50">Ask for a clearer photo</button>}
+            <TravelerPhotoChoice requestId={request.id} name={name} items={splitItems(request.item_description)} askedAt={request.photos_asked_at} canAsk={!accepted} refreshKey={photoKinds.join(",")} />
           </div>
           {!accepted && <Note tone="gold" title="There is no EBAN agent on this parcel">You meet {name} and check everything yourself before you take it. Customs treats you as responsible for what is in your luggage.</Note>}
           {split}
@@ -489,7 +480,7 @@ const TravelerRequestDetail = () => {
           {canCollect && (
             <div className="rounded-2xl border border-border bg-card p-4">
               <p className="mb-3 font-body text-sm text-ink">{request.item_description}</p>
-              <ItemPhotosStrip requestId={request.id} label={`${Name}'s photos of the items`} />
+              <ItemPhotosStrip requestId={request.id} label={`${Name}'s photos of the items`} empty="No photos were added. Check every item against this list." />
             </div>
           )}
           {canCollect && !photoKinds.includes("handover_photo") && (

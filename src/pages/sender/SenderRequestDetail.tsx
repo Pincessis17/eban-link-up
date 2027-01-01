@@ -9,7 +9,7 @@ import { ProfileLink } from "@/components/ProfileLink";
 import { EvidencePicker } from "@/components/EvidencePicker";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
 import { RequestMessages } from "@/components/RequestMessages";
-import { SenderItemPhotos, MAX_LISTED_ITEMS } from "@/components/ItemPhotos";
+import { ListedItemPhotos, splitItems } from "@/components/ItemPhotos";
 import { MeetingSummary } from "@/components/MeetingPlaces";
 import { dayReached, useMeetings } from "@/lib/meetings";
 import { useCalls } from "@/components/CallProvider";
@@ -100,6 +100,7 @@ interface DeliveryRequest {
   offered_price: number | null;
   handling_fee?: number | null;
   handover_mode?: "eban_checked" | "direct" | null;
+  photos_asked_at?: string | null;
   agreed_price: number | null;
   delivered_at: string | null;
   matched_at?: string | null;
@@ -569,7 +570,7 @@ const SenderRequestDetail = () => {
           }
         >
           {travelerCard}
-          {["submitted", "matched", "accepted_by_traveller"].includes(request.status) && <SenderItemPhotos requestId={request.id} max={MAX_LISTED_ITEMS} canAdd />}
+          {["submitted", "matched", "accepted_by_traveller"].includes(request.status) && <ListedItemPhotos requestId={request.id} items={splitItems(request.item_description)} askedBy={request.status === "matched" && request.photos_asked_at ? tName : null} askedAt={request.photos_asked_at} />}
           {editing && form ? (
             <form onSubmit={handleSave} className="space-y-4 rounded-2xl border border-border bg-card p-4">
               <p className="font-display text-xl text-ink">Edit your parcel</p>
@@ -786,8 +787,9 @@ const SenderRequestDetail = () => {
               {TName} checks everything against your list and photos, then takes a photo. If something isn't on the list, they won't take it. You'll see the photo here.
             </Note>
           )}
+          {request.status === "paid" && <ListedItemPhotos requestId={request.id} items={splitItems(request.item_description)} />}
           <SenderHandoverCard requestId={request.id} status={request.status} />
-          <EvidenceGallery requestId={request.id} refreshKey={request.status} />
+          <EvidenceGallery requestId={request.id} refreshKey={request.status} hideItemPhotos={request.status === "paid"} />
           <div className="flex flex-wrap gap-3">
             <OpenChatButton name={counterparty?.first_name} />
             <CallButton requestId={request.id} meetings={meetings} name={counterparty?.first_name} />

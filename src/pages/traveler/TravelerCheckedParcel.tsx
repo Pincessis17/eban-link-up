@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, MapPin, Phone, Plane } from "lucide-react";
 import { EbanAgentBar, EbanChatSheet, MeetHere, telHref, useEbanAgent } from "@/components/EbanContact";
 import { mapsHref } from "@/lib/maps";
-import { ItemPhotosStrip } from "@/components/ItemPhotos";
+import { TravelerPhotoChoice } from "@/components/ItemPhotos";
 import { DesktopBar, JourneyColumns, journeyMain } from "@/components/JourneyLayout";
 import { pointsOf, type ParcelCheck } from "@/components/ParcelCheck";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
@@ -15,7 +15,7 @@ import { IN_FLIGHT } from "@/lib/marketplace";
 import { card, code3, GreenNote, KenteBar, shortDay, smallCaps, StepsList, usd0 } from "@/components/MockupUI";
 import { EbanWordmark } from "@/components/Brand";
 
-type Req = { id: string; item_type: string; item_description?: string | null; weight_kg: number; item_value: number; status: string; origin_city: string; destination_city: string; preferred_date: string | null };
+type Req = { id: string; item_type: string; item_description?: string | null; weight_kg: number; item_value: number; status: string; origin_city: string; destination_city: string; preferred_date: string | null; photos_asked_at?: string | null };
 type Payout = { id: string; amount: number; status: string; received_confirmed_at: string | null; not_received_at: string | null };
 
 type Props = {
@@ -74,8 +74,8 @@ export const TravelerCheckedParcel = (p: Props) => {
               <div key={k} className="flex justify-between gap-4 py-3 font-body text-[15px]"><dt className="text-slate">{k}</dt><dd className="text-right font-bold text-ink">{v}</dd></div>
             ))}
           </dl>
-          <div className={`${card} mt-3 p-4`}><ItemPhotosStrip requestId={r.id} label="Sender's photos of the items" empty="The sender is adding photos of the items. You can accept once they're here." /></div>
-          <p className="mt-3 rounded-2xl bg-[#E5F0E8] p-3 font-body text-[14px] text-ink">✓ EBAN opens it and checks it matches these photos, then seals it before it reaches you. You won't meet the sender.</p>
+          <div className={`${card} mt-3 p-4`}><TravelerPhotoChoice requestId={r.id} name="the sender" askedAt={r.photos_asked_at} canAsk /></div>
+          <p className="mt-3 rounded-2xl bg-[#E5F0E8] p-3 font-body text-[14px] text-ink">✓ EBAN opens it and checks it matches what the sender described, then seals it before it reaches you. You won't meet the sender.</p>
           <div className="mt-5 flex gap-3">
             <button type="button" disabled={p.busy} onClick={p.onDecline} className="h-[52px] flex-1 rounded-xl border-[1.5px] border-ink font-body text-[16px] font-extrabold text-ink disabled:opacity-60">Decline</button>
             <button type="button" disabled={p.busy} onClick={p.onAccept} className="flex h-[52px] flex-[2] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink disabled:opacity-60">Accept <ArrowRight className="h-4 w-4" aria-hidden /></button>

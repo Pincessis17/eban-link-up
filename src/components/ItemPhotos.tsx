@@ -1,12 +1,22 @@
-// Photos of the items, added by the sender when booking. Travelers see them before accepting,
+// Photos of the items, added by the sender when booking or later, until the drop-off. The traveler can ask for them before accepting,
 // and the EBAN agent compares them with what is brought to drop-off.
 import { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { loadEvidence, uploadEvidence } from "@/lib/evidence";
+import { supabase } from "@/integrations/supabase/client";
+import { errMsg } from "@/lib/marketplace";
 
 export const MAX_ITEM_PHOTOS = 3;
+
+/** Said the same way everywhere a sender lists what they're sending. */
+const PhotosLater = ({ now, later }: { now: string; later: string }) => (
+  <div className="mt-2 rounded-2xl bg-[#F5E3B5] p-3.5 font-body text-[15px] font-bold leading-snug text-ink">
+    <p><span className="text-[#A33327]">IF you have the items now:</span> {now}</p>
+    <p className="mt-1.5"><span className="text-[#A33327]">IF you don't have them yet:</span> {later}</p>
+  </div>
+);
 
 /** Pick 1-3 photos before the booking exists. Nothing is uploaded until the booking is sent. */
 export const ItemPhotoPicker = ({ files, onChange, id = "item-photos", max = MAX_ITEM_PHOTOS }: { files: File[]; onChange: (f: File[]) => void; id?: string; max?: number }) => {
@@ -24,8 +34,8 @@ export const ItemPhotoPicker = ({ files, onChange, id = "item-photos", max = MAX
   };
   return (
     <div>
-      <p id={`${id}-l`} className="font-body text-[12px] font-extrabold uppercase tracking-[0.12em] text-slate">Photos of the items · {max === 1 ? "1 more" : max > 20 ? "as many as you need" : `1 to ${max}`}</p>
-      <p className="mt-1 font-body text-[13px] text-slate">Lay everything out before you pack it. The traveler sees these before accepting, and EBAN compares them at drop-off.</p>
+      <p id={`${id}-l`} className="font-body text-[12px] font-extrabold uppercase tracking-[0.12em] text-slate">Photos of the items · {max === 1 ? "1 more" : max > 20 ? "as many as you need" : `up to ${max}`}</p>
+      <PhotosLater now="lay everything out and take a photo." later="just describe it. You can add photos until the drop-off." />
       <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
       <div className="mt-2 grid max-w-[420px] grid-cols-3 gap-2" role="group" aria-labelledby={`${id}-l`}>
         {urls.map((u, i) => (
@@ -56,11 +66,11 @@ export async function uploadItemPhotos(userId: string, requestId: string, files:
 }
 
 export function useItemPhotos(requestId: string | undefined, refreshKey?: unknown) {
-  const [photos, setPhotos] = useState<{ id: string; url: string | null; name: string | null }[] | null>(null);
+  const [photos, setPhotos] = useState<{ id: string; url: string | null; name: string | null; at: string }[] | null>(null);
   useEffect(() => {
     if (!requestId) return;
     let live = true;
-    loadEvidence(requestId).then((rows) => live && setPhotos(rows.filter((r) => r.kind === "item_photo").map((r) => ({ id: r.id, url: r.url, name: r.note }))));
+    loadEvidence(requestId).then((rows) => live && setPhotos(rows.filter((r) => r.kind === "item_photo").map((r) => ({ id: r.id, url: r.url, name: r.note, at: r.created_at }))));
     return () => { live = false; };
   }, [requestId, refreshKey]);
   return photos;
@@ -118,8 +128,8 @@ export const AddItemPhotos = ({ requestId, have, onDone, max = MAX_ITEM_PHOTOS }
   );
 };
 
-/** Sender's parcel page before paying: their photos, or a prompt to add some. */
-export const SenderItemPhotos = ({ requestId, max = MAX_ITEM_PHOTOS, canAdd = false }: { requestId: string; max?: number; canAdd?: boolean }) => {
+/** With an EBAN agent, until the drop-off: the sender's photos, or a prompt to add some. */
+export const SenderItemPhotos = ({ requestId, max = MAX_ITEM_PHOTOS, canAdd = false, askedBy }: { requestId: string; max?: number; canAdd?: boolean; askedBy?: string | null }) => {
   const [adding, setAdding] = useState(false);
   const [k, setK] = useState(0);
   const photos = useItemPhotos(requestId, k);
@@ -127,8 +137,9 @@ export const SenderItemPhotos = ({ requestId, max = MAX_ITEM_PHOTOS, canAdd = fa
   if (!photos.length) {
     return (
       <div>
+        {askedBy && <AskedForPhotos name={askedBy} />}
         <AddItemPhotos requestId={requestId} have={0} max={max} onDone={() => setK((x) => x + 1)} />
-        <p className="mt-2 font-body text-[13px] font-semibold text-[#A33327]">Travelers can't accept until there's at least one photo.</p>
+        <p className="mt-2 font-body text-[14px] text-slate">No photos yet? You can add them until the drop-off. They protect you if there's a disagreement.</p>
       </div>
     );
   }
@@ -136,9 +147,99 @@ export const SenderItemPhotos = ({ requestId, max = MAX_ITEM_PHOTOS, canAdd = fa
     <div className="space-y-3">
       <div className="rounded-2xl border border-line bg-white p-4">
         <ItemPhotosStrip requestId={requestId} label="Your photos of the items" refreshKey={k} />
-        {canAdd && !adding && photos.length < max && <button type="button" onClick={() => setAdding(true)} className="mt-2 min-h-11 font-body text-[14px] font-bold text-brass-deep underline">Add a clearer photo</button>}
+        {canAdd && !adding && photos.length < max && <button type="button" onClick={() => setAdding(true)} className="mt-2 min-h-11 font-body text-[14px] font-bold text-brass-deep underline">Add another photo</button>}
       </div>
       {adding && <AddItemPhotos requestId={requestId} have={photos.length} max={max} onDone={() => { setAdding(false); setK((x) => x + 1); }} />}
+    </div>
+  );
+};
+
+const AskedForPhotos = ({ name }: { name: string }) => (
+  <p className="mb-3 rounded-xl bg-[#F5E3B5] p-3 font-body text-[16px] font-bold leading-snug text-ink"><span className="text-[#A33327]">{name} asked for photos.</span> Add them so {name} can decide.</p>
+);
+
+/** The stored list, one name per item. */
+export const splitItems = (description?: string | null) => [...new Set((description ?? "").split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean))];
+
+/** No agent, until the drop-off: one row for each listed item, with its photo or a button to add it. */
+export const ListedItemPhotos = ({ requestId, items, askedBy, askedAt }: { requestId: string; items: string[]; askedBy?: string | null; askedAt?: string | null }) => {
+  const { user } = useAuth();
+  const [k, setK] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
+  const pick = useRef<HTMLInputElement>(null);
+  const target = useRef("");
+  const photos = useItemPhotos(requestId, k);
+  if (photos === null) return null;
+  const missing = items.filter((n) => !photos.some((p) => p.name === n)).length;
+  const asked = askedBy && (missing > 0 || !photos.some((p) => askedAt && p.at > askedAt)) ? askedBy : null;
+  const send = async (f?: File) => {
+    if (!f?.type.startsWith("image/") || !user) return;
+    setBusy(target.current);
+    const failed = await uploadItemPhotos(user.id, requestId, [f], [target.current]);
+    setBusy(null);
+    if (failed) toast({ title: "The photo didn't upload", description: "Try again.", variant: "destructive" });
+    setK((x) => x + 1);
+  };
+  return (
+    <div className={`rounded-2xl border-2 bg-white p-4 font-body ${asked ? "border-brass" : "border-line"}`}>
+      {asked && <AskedForPhotos name={asked} />}
+      <p className="text-[12px] font-extrabold uppercase tracking-[0.12em] text-slate">Your items · {items.length - missing} of {items.length} with a photo</p>
+      {!asked && missing > 0 && <p className="mt-1 text-[14px] text-slate">Add the rest before the drop-off. Photos protect you if there's a disagreement.</p>}
+      <input ref={pick} type="file" accept="image/*" className="hidden" aria-label="Photo of the item" onChange={(e) => { send(e.target.files?.[0]); e.target.value = ""; }} />
+      <ul className="mt-1 divide-y divide-line">
+        {items.map((n) => {
+          const p = photos.filter((x) => x.name === n).pop();
+          const add = () => { target.current = n; pick.current?.click(); };
+          return (
+            <li key={n} className="flex items-center gap-3 py-2.5">
+              <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-paper-2">{p?.url && <img src={p.url} alt={n} className="h-full w-full object-cover" />}</span>
+              <span className="min-w-0 flex-1 break-words text-[16px] font-bold text-ink">{n}</span>
+              {p ? <button type="button" disabled={!!busy} onClick={add} className="min-h-11 shrink-0 text-[14px] font-bold text-brass-deep underline underline-offset-4 disabled:opacity-60">{busy === n ? "Uploading…" : "Add another"}</button> : (
+                <button type="button" disabled={!!busy} onClick={add} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-brass px-3.5 text-[14px] font-bold text-ink disabled:opacity-60"><Camera className="h-4 w-4" aria-hidden />{busy === n ? "Uploading…" : "Add photo"}</button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};
+
+/** Traveler, before accepting: the photos there are, and the choice to ask for more or go by the list. `items` only without an agent. */
+export const TravelerPhotoChoice = ({ requestId, name, items, askedAt, canAsk, refreshKey }: { requestId: string; name: string; items?: string[]; askedAt?: string | null; canAsk: boolean; refreshKey?: unknown }) => {
+  const photos = useItemPhotos(requestId, refreshKey);
+  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState<string | null>(null);
+  if (photos === null) return null;
+  const Name = name[0].toUpperCase() + name.slice(1);
+  const asked = now ?? askedAt ?? null;
+  const missing = (items ?? []).filter((n) => !photos.some((p) => p.name === n));
+  const waiting = !!asked && (items ? missing.length > 0 : !photos.length);
+  const ask = async () => {
+    setBusy(true);
+    const { error } = await (supabase as any).rpc("ask_clearer_photo", { p_request: requestId });
+    setBusy(false);
+    if (error) return toast({ title: "Couldn't ask", description: errMsg(error), variant: "destructive" });
+    setNow(new Date().toISOString());
+    toast({ title: `We asked ${name}`, description: "You'll get a notification when the photos are here." });
+  };
+  return (
+    <div className="font-body">
+      <ItemPhotosStrip requestId={requestId} label={`${Name === "The sender" ? "Sender" : Name}'s photos of the items`} refreshKey={refreshKey} />
+      {photos.length > 0 && missing.length > 0 && <p className="mt-3 text-[15px] text-ink"><b>No photo yet:</b> {missing.join(", ")}</p>}
+      {!canAsk ? (!photos.length && <p className="text-[15px] text-slate">No photos yet. {Name} can add them until the drop-off.</p>)
+        : waiting ? (
+          <p role="status" className={`text-[16px] font-bold leading-snug text-forest ${photos.length ? "mt-3" : ""}`}>You asked {name} for photos. We'll tell you when they're here.<span className="mt-1 block text-[14px] font-semibold text-slate">You can still accept without them.</span></p>
+        ) : photos.length && !missing.length ? (
+          <button type="button" onClick={ask} disabled={busy} className="mt-3 min-h-11 text-[14px] font-bold text-brass-deep underline disabled:opacity-50">Ask for more photos</button>
+        ) : (
+          <div className={`text-[16px] font-bold leading-snug text-ink ${photos.length ? "mt-3" : ""}`}>
+            {!photos.length && <p>{Name} hasn't added photos yet.</p>}
+            <p className="mt-2"><span className="text-[#A33327]">IF you want to see the items first:</span> ask for photos.</p>
+            <p className="mt-1.5"><span className="text-[#A33327]">IF the list is enough for you:</span> accept the parcel.</p>
+            <button type="button" onClick={ask} disabled={busy} className="mt-3.5 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-ink text-[15px] font-bold text-paper disabled:opacity-50">Ask {name} for photos</button>
+          </div>
+        )}
     </div>
   );
 };
@@ -148,17 +249,18 @@ export type ListedItem = { name: string; file: File | null };
 export const MAX_LISTED_ITEMS = 200;
 const filled = (items: ListedItem[]) => items.filter((i) => i.name.trim() || i.file);
 
-/** What's wrong with the list, or null when every item has a name and a photo. */
+/** What's wrong with the list, or null when every item has a name. Photos can come later. */
 export const itemListProblem = (items: ListedItem[]): string | null => {
   const list = filled(items);
-  if (!list.length) return "Add each item and a photo of it.";
-  const i = list.find((x) => x.name.trim().length < 2 || !x.file);
-  if (!i) return null;
-  return i.file ? "Give each item a name." : `Add a photo of "${i.name.trim()}".`;
+  if (!list.length) return "List each item you're sending.";
+  return list.some((x) => x.name.trim().length < 2) ? "Give each item a name." : null;
 };
 export const listedItems = (items: ListedItem[]) => {
   const list = filled(items);
-  return { description: list.map((i) => i.name.trim()).join(", "), files: list.map((i) => i.file!).filter(Boolean), names: list.map((i) => i.name.trim()) };
+  // The list is stored as "a, b, c", so a comma inside one name would split it in two.
+  const name = (i: ListedItem) => i.name.trim().replace(/\s*,\s*/g, " / ");
+  const shot = list.filter((i) => i.file);
+  return { description: list.map(name).join(", "), files: shot.map((i) => i.file!), names: shot.map(name) };
 };
 
 const ItemRow = ({ item, index, id, onChange, onRemove }: { item: ListedItem; index: number; id: string; onChange: (i: ListedItem) => void; onRemove?: () => void }) => {
@@ -190,8 +292,8 @@ const ItemRow = ({ item, index, id, onChange, onRemove }: { item: ListedItem; in
 /** Parcels without an agent: every item by name, each with its own photo. The traveler checks the parcel against this list. */
 export const ItemListPicker = ({ items, onChange, id = "items" }: { items: ListedItem[]; onChange: (i: ListedItem[]) => void; id?: string }) => (
   <div>
-    <p id={`${id}-l`} className="font-body text-[12px] font-extrabold uppercase tracking-[0.12em] text-slate">Everything inside, with a photo of each</p>
-    <p className="mt-1 font-body text-[13px] text-slate">The traveler sees this before accepting, and checks the parcel against it when you meet.</p>
+    <p id={`${id}-l`} className="font-body text-[12px] font-extrabold uppercase tracking-[0.12em] text-slate">List everything you're sending</p>
+    <PhotosLater now="add a photo of each one." later="just write their names. The traveler may ask for photos later." />
     <ul className="mt-2 space-y-2" aria-labelledby={`${id}-l`}>
       {items.map((it, i) => (
         <ItemRow key={i} id={id} index={i} item={it} onChange={(n) => onChange(items.map((x, j) => (j === i ? n : x)))} onRemove={items.length > 1 ? () => onChange(items.filter((_, j) => j !== i)) : undefined} />
