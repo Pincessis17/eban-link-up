@@ -9,7 +9,7 @@
  * Fill in LEGAL_DETAILS before going live: anything still in [square brackets] shows on the pages as it is.
  */
 
-export const TERMS_VERSION = "2027-01-01"; // fixed prices, with or without an EBAN agent
+export const TERMS_VERSION = "2027-01-01-2"; // sender and traveler decide on no agent and on changing places
 export const PRIVACY_VERSION = "2027-01-01"; // EBAN agents, meeting places, route waitlist
 
 // EBAN isn't registered as a business yet, so it is run by its founder personally.
