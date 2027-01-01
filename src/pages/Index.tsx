@@ -256,21 +256,25 @@ const Prices = () => {
   const p = usePriceFor(kgText, mode);
   const r = p.pricing.route;
   const set = (v: number) => setKgText(String(Math.max(0.5, Math.round(v * 2) / 2)));
+  // Beside the price on wide screens, under it on phones, so the switch and the price stay put.
+  const notes = (
+    <ul className="space-y-3">
+      {(mode === "direct"
+        ? ["You meet the traveler and hand it over yourself", "The traveler checks every item on your list with you", "You agree where to meet in the chat", "ID-checked travelers only", "Your money held until it lands"]
+        : ["Checked against your list and photos at drop-off", "Weighed, photographed and sealed with a numbered EBAN seal", "Handed over by EBAN at both airports", "Your money held until it lands", "An EBAN agent to chat, call or WhatsApp"]).map((t) => (
+        <li key={t} className="flex items-start gap-3 font-body text-[16px] text-ink">
+          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-forest text-white"><Check className="h-3 w-3" aria-hidden /></span>{t}
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <section id="prices" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-10 lg:py-16"><div className="max-w-3xl lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_480px] lg:items-start lg:gap-14">
       <div>
       <p className={eyebrow}>Prices</p>
       <h2 className="mb-3 mt-2 font-display text-[30px] leading-[1.1] text-ink md:text-[40px]">Check out our prices.</h2>
       <p className="mb-3.5 font-body text-[15px] text-slate">Type any weight. The price is fixed: no bidding, no hidden fees.</p>
-      <ul className="mt-6 hidden space-y-3 lg:block">
-        {(mode === "direct"
-          ? ["You meet the traveler and hand it over yourself", "The traveler checks every item on your list with you", "You agree where to meet in the chat", "ID-checked travelers only", "Your money held until it lands"]
-          : ["Checked against your list and photos at drop-off", "Weighed, photographed and sealed with a numbered EBAN seal", "Handed over by EBAN at both airports", "Your money held until it lands", "An EBAN agent to chat, call or WhatsApp"]).map((t) => (
-          <li key={t} className="flex items-start gap-3 font-body text-[16px] text-ink">
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-forest text-white"><Check className="h-3 w-3" aria-hidden /></span>{t}
-          </li>
-        ))}
-      </ul>
+      <div className="mt-6 hidden lg:block">{notes}</div>
       </div>
       <div className={`${card} p-[18px] lg:p-6`}>
         <div className="flex items-center justify-between">
@@ -296,6 +300,7 @@ const Prices = () => {
         {p.n > 1 && <p className="mt-2.5 rounded-xl bg-[#F5EFE3] px-3 py-2.5 font-body text-[13px] text-ink">Over {p.max} kg goes as {p.n} parcels (one checked bag each). This is the total for all {p.n}.</p>}
         <Link to={startLink(!!user, "/sender/new-request")} className="mt-3.5 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Send a parcel <ArrowRight className="h-4 w-4" aria-hidden /></Link>
       </div>
+      <div className="mt-5 px-1 lg:hidden">{notes}</div>
     </div></section>
   );
 };
