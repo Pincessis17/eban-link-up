@@ -730,20 +730,24 @@ const SenderRequestDetail = () => {
                   <VerificationNudge compact why="so you can pay and hand over your parcel" />
                 </div>
               ) : !(request as { refund_terms_accepted_at?: string | null }).refund_terms_accepted_at ? (
-                <Note tone="gold" title="Before you pay">
-                  <ul className="divide-y divide-gold/40">
-                    {[
-                      ["You cancel before the drop-off day", backEarly],
-                      [`${TName} cancels, or it's lost or damaged`, total],
-                      [`You cancel on the drop-off day or later, or ${tName} refuses it because it isn't what's on your list, isn't allowed or can't be checked`, backLate],
-                    ].map(([when, back]) => (
-                      <li key={String(when)} className="flex items-center justify-between gap-4 py-2.5">
-                        <span className="text-[15px] leading-snug text-ink">{when}</span>
-                        <span className="shrink-0 text-right text-[17px] font-bold text-ink">{fmt(back as number | null)}<span className="block text-[12px] font-semibold text-slate">back</span></span>
+                <Note tone="gold">
+                  <p className="font-display text-[26px] leading-none text-[#A33327]">NOTE!!</p>
+                  <p className="mt-2 text-[16px] font-bold text-ink">Read this before you pay.</p>
+                  <ul className="mt-1 divide-y divide-gold/40">
+                    {([
+                      ["IF you cancel BEFORE the drop-off day", backEarly],
+                      [`IF ${tName} cancels, or your parcel is lost or damaged`, total],
+                      ["IF you cancel ON the drop-off day, or after it", backLate],
+                      [`IF ${tName} refuses your parcel because something is not on your list, is not allowed, or you won't let ${tName} check it`, backLate],
+                    ] as [string, number | null][]).map(([when, back]) => (
+                      <li key={when} className="py-3 text-[16px] font-bold leading-snug text-ink">
+                        {when}
+                        <span className={`mt-1 block text-[17px] ${back === total ? "text-forest" : "text-[#A33327]"}`}>→ You get {fmt(back)} back{back === total ? " (all of it)" : ` (not all ${fmt(total)})`}</span>
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-1">If you get {fmt(backLate)} back, the rest pays {tName} for the trip and covers EBAN's fee. EBAN doesn't check this parcel, so only pack what's on your list. <Link to="/terms" className="underline">Read the terms</Link></p>
+                  {total != null && backLate != null && <p className="font-bold text-ink">Why {fmt(total - backLate)} less? It pays {tName} for the trip and covers EBAN's fee.</p>}
+                  <p className="mt-2">EBAN doesn't check this parcel, so only pack what's on your list. <Link to="/terms" className="underline">Read the terms</Link></p>
                   <button type="button" disabled={termsBusy} onClick={agreeTerms} className="mt-3 min-h-[52px] w-full rounded-2xl bg-gold font-body text-[15px] font-bold text-ink disabled:opacity-50">{termsBusy ? "Saving..." : "I agree, show me how to pay"}</button>
                 </Note>
               ) : (
