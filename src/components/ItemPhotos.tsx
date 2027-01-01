@@ -2,6 +2,7 @@
 // and the EBAN agent compares them with what is brought to drop-off.
 import { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2, X } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { loadEvidence, uploadEvidence } from "@/lib/evidence";
@@ -76,24 +77,55 @@ export function useItemPhotos(requestId: string | undefined, refreshKey?: unknow
   return photos;
 }
 
-/** The sender's photos as a row of tiles; each opens full size. */
+type Shot = { id: string; url: string | null; name: string | null };
+
+/** One photo, big, over the page. Back and Next go through the rest. */
+export const PhotoViewer = ({ photos, at, onAt }: { photos: Shot[]; at: number | null; onAt: (i: number | null) => void }) => {
+  const p = at == null ? null : photos[at];
+  const go = (d: number) => at != null && onAt((at + d + photos.length) % photos.length);
+  const nav = "flex h-[52px] flex-1 items-center justify-center rounded-2xl bg-brass font-body text-[16px] font-bold text-ink";
+  return (
+    <Dialog open={!!p} onOpenChange={(o) => !o && onAt(null)}>
+      <DialogContent className="max-w-lg border-0 bg-ink p-4 text-paper [&>button]:right-3 [&>button]:top-3 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center [&>button]:text-paper"
+        onKeyDown={(e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); }}>
+        <DialogTitle className="pr-12 text-left font-display text-[24px] leading-tight text-paper">{p?.name ?? "Photo of the items"}</DialogTitle>
+        <DialogDescription className="text-left font-body text-[14px] text-paper/75">Photo {(at ?? 0) + 1} of {photos.length}</DialogDescription>
+        {p?.url && <img src={p.url} alt={p.name ?? "Photo of the items"} className="max-h-[62vh] w-full rounded-2xl bg-black object-contain" />}
+        {photos.length > 1 && (
+          <div className="flex gap-3">
+            <button type="button" onClick={() => go(-1)} className={nav}>Back</button>
+            <button type="button" onClick={() => go(1)} className={nav}>Next</button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+/** The sender's photos as one short row. Tap one to see it big; the last tile says how many more there are. */
 export const ItemPhotosStrip = ({ requestId, label = "Sender's photos", empty, refreshKey, dark = false }: { requestId: string; label?: string; empty?: string; refreshKey?: unknown; dark?: boolean }) => {
   const photos = useItemPhotos(requestId, refreshKey);
+  const [at, setAt] = useState<number | null>(null);
   if (photos === null) return null;
   if (!photos.length) return empty ? <p className={`font-body text-[14px] ${dark ? "text-paper/70" : "text-slate"}`}>{empty}</p> : null;
+  const shown = photos.slice(0, 4);
+  const more = photos.length - shown.length;
   return (
     <div>
-      <p className={`font-body text-[12px] font-extrabold uppercase tracking-[0.12em] ${dark ? "text-brass" : "text-slate"}`}>{label}</p>
-      <div className="mt-2 grid max-w-[360px] grid-cols-3 gap-2">
-        {photos.map((p, i) => (
-          <a key={p.id} href={p.url ?? "#"} target="_blank" rel="noreferrer" className="block min-w-0">
-            <span className="block aspect-square overflow-hidden rounded-xl border border-line bg-paper-2">
-              {p.url && <img src={p.url} alt={p.name ?? `Photo ${i + 1} of the items`} className="h-full w-full object-cover" />}
-            </span>
-            {p.name && <span className={`mt-1 block break-words font-body text-[13px] font-bold leading-tight ${dark ? "text-paper" : "text-ink"}`}>{p.name}</span>}
-          </a>
-        ))}
+      <p className={`font-body text-[12px] font-extrabold uppercase tracking-[0.12em] ${dark ? "text-brass" : "text-slate"}`}>{label} · {photos.length}</p>
+      <div className="mt-2 flex gap-2">
+        {shown.map((p, i) => {
+          const last = more > 0 && i === shown.length - 1;
+          return (
+            <button key={p.id} type="button" onClick={() => setAt(i)} aria-label={last ? `See ${more + 1} more photos` : `See ${p.name ?? `photo ${i + 1}`} big`} className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-line bg-paper-2">
+              {p.url && <img src={p.url} alt="" className="h-full w-full object-cover" />}
+              {last && <span className="absolute inset-0 flex items-center justify-center bg-ink/70 font-body text-[18px] font-bold text-paper">+{more + 1}</span>}
+            </button>
+          );
+        })}
       </div>
+      <p className={`mt-1.5 font-body text-[13px] ${dark ? "text-paper/70" : "text-slate"}`}>Tap a photo to see it big.</p>
+      <PhotoViewer photos={photos} at={at} onAt={setAt} />
     </div>
   );
 };
@@ -165,6 +197,7 @@ export const splitItems = (description?: string | null) => [...new Set((descript
 export const ListedItemPhotos = ({ requestId, items, askedBy, askedAt }: { requestId: string; items: string[]; askedBy?: string | null; askedAt?: string | null }) => {
   const { user } = useAuth();
   const [k, setK] = useState(0);
+  const [at, setAt] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const pick = useRef<HTMLInputElement>(null);
   const target = useRef("");
@@ -192,7 +225,7 @@ export const ListedItemPhotos = ({ requestId, items, askedBy, askedAt }: { reque
           const add = () => { target.current = n; pick.current?.click(); };
           return (
             <li key={n} className="flex items-center gap-3 py-2.5">
-              <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-paper-2">{p?.url && <img src={p.url} alt={n} className="h-full w-full object-cover" />}</span>
+              {p?.url ? <button type="button" onClick={() => setAt(photos.indexOf(p))} aria-label={`See ${n} big`} className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-paper-2"><img src={p.url} alt="" className="h-full w-full object-cover" /></button> : <span className="h-14 w-14 shrink-0 rounded-xl bg-paper-2" />}
               <span className="min-w-0 flex-1 break-words text-[16px] font-bold text-ink">{n}</span>
               {p ? <button type="button" disabled={!!busy} onClick={add} className="min-h-11 shrink-0 text-[14px] font-bold text-brass-deep underline underline-offset-4 disabled:opacity-60">{busy === n ? "Uploading…" : "Add another"}</button> : (
                 <button type="button" disabled={!!busy} onClick={add} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-brass px-3.5 text-[14px] font-bold text-ink disabled:opacity-60"><Camera className="h-4 w-4" aria-hidden />{busy === n ? "Uploading…" : "Add photo"}</button>
@@ -201,6 +234,7 @@ export const ListedItemPhotos = ({ requestId, items, askedBy, askedAt }: { reque
           );
         })}
       </ul>
+      <PhotoViewer photos={photos} at={at} onAt={setAt} />
     </div>
   );
 };
