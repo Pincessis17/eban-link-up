@@ -70,7 +70,7 @@ export const uploadEvidence = async (
   if (file.size > 25 * 1024 * 1024) throw new Error("That file is too big. Please use a photo or PDF under 10 MB.");
   const blob = await shrink(file);
   if (blob.size > 10 * 1024 * 1024) throw new Error("That file is too big. Please use a photo or PDF under 10 MB.");
-  const path = `${userId}/${requestId}/${kind}-${Date.now()}.${extOf(blob, file)}`;
+  const path = `${userId}/${requestId}/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extOf(blob, file)}`;
   const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, blob, {
     contentType: blob.type || file.type || "application/octet-stream",
     upsert: false,
