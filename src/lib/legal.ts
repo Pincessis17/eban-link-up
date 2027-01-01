@@ -9,7 +9,7 @@
  * Fill in LEGAL_DETAILS before going live: anything still in [square brackets] shows on the pages as it is.
  */
 
-export const TERMS_VERSION = "2027-01-01-2"; // sender and traveler decide on no agent and on changing places
+export const TERMS_VERSION = "2027-01-01-3"; // no agent: cancelling on the drop-off day
 export const PRIVACY_VERSION = "2027-01-01"; // EBAN agents, meeting places, route waitlist
 
 // EBAN isn't registered as a business yet, so it is run by its founder personally.
@@ -111,8 +111,9 @@ Travelers can also list items they won't carry, and can decline any request. EBA
 
 - A sender can cancel at no cost before paying.
 - A booking that isn't paid within **48 hours** of being made is cancelled automatically.
-- **The sender cancels after paying, before the parcel is handed over:** EBAN refunds **the traveler's part of the price plus $5** and keeps the rest.
+- **The sender cancels after paying,** before the agreed drop-off day, or with an EBAN agent before we have the parcel: EBAN refunds **the traveler's part of the price plus $5** and keeps the rest.
 - **EBAN refuses the parcel at drop-off** because it doesn't match the sender's photos or description, isn't allowed, or is heavier than booked: EBAN refunds **the traveler's part** of the price and keeps its own part, because the check was done.
+- **With no agent, the sender cancels on the agreed drop-off day or later:** the sender is refunded everything **except $10**, which pays the traveler for the wasted trip and covers EBAN's fee. If the traveler didn't come, report an issue instead of cancelling, and EBAN will look into it.
 - **With no agent, the traveler refuses the parcel at the drop-off** because it doesn't match the sender's list or photos, isn't allowed, or the sender won't let them check it: the sender is refunded everything **except $10**, which pays the traveler for the wasted trip and covers EBAN's fee.
 - **The traveler or EBAN cancels for any other reason**, or EBAN can't put the parcel on a flight: the sender is refunded **in full**.
 - **The parcel is lost or damaged, or its seal is broken, while with the traveler or EBAN:** the sender is refunded **in full** once EBAN has looked into it.

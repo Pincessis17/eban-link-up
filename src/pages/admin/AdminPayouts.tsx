@@ -126,7 +126,7 @@ const AdminPayouts = () => {
                   <div className="min-w-0">
                     <p className="font-body text-[15px] font-bold text-ink">{t?.name ?? "Traveler"}</p>
                     <p className="font-body text-[12px] text-slate">
-                      {[d?.status === "cancelled" ? "Wasted trip, refused at drop-off" : null, d?.item_type, d?.weight_kg ? `${d.weight_kg} kg` : null, d ? `${d.origin_city} → ${d.destination_city}` : null].filter(Boolean).join(" · ")}
+                      {[d?.status === "cancelled" ? "For a wasted trip" : null, d?.item_type, d?.weight_kg ? `${d.weight_kg} kg` : null, d ? `${d.origin_city} → ${d.destination_city}` : null].filter(Boolean).join(" · ")}
                     </p>
                     <p className={`mt-1 inline-block rounded-full px-2 py-0.5 font-body text-[11px] font-bold ${old ? "bg-red-100 text-red-700" : "bg-paper-2 text-slate"}`}>
                       Waiting {waiting(r.created_at)}{r.status === "failed" ? " · last transfer failed" : ""}

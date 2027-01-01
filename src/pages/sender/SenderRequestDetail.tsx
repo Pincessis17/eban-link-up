@@ -11,7 +11,7 @@ import { EvidenceGallery } from "@/components/EvidenceGallery";
 import { RequestMessages } from "@/components/RequestMessages";
 import { SenderItemPhotos, MAX_LISTED_ITEMS } from "@/components/ItemPhotos";
 import { MeetingSummary } from "@/components/MeetingPlaces";
-import { useMeetings } from "@/lib/meetings";
+import { dayReached, useMeetings } from "@/lib/meetings";
 import { useCalls } from "@/components/CallProvider";
 import { CallButton } from "@/components/CallButton";
 import { RateCounterparty } from "@/components/RateCounterparty";
@@ -302,6 +302,10 @@ const SenderRequestDetail = () => {
   const handling = Number(request?.handling_fee ?? 0);
   const serviceFee = price != null ? ((request as any)?.eban_fee != null ? Number((request as any).eban_fee) : ebanFee(price, feeSettings, handling)) : 0;
   const total = price != null ? Number(price) + serviceFee + handling : null;
+  // No agent: what the sender gets back. Same as cancel_request and traveler_withdraw in the database.
+  const backEarly = total != null ? Math.min(Number(price) + 5, total) : null;
+  const backLate = total != null ? Math.max(total - 5 - serviceFee, 0) : null;
+  const lateCancel = request?.status === "paid" && dayReached(meetings.find("dropoff", "agreed"));
 
   const checkedMode = request?.handover_mode === "eban_checked";
   const { check, reload: reloadCheck } = useParcelCheck(request?.id, checkedMode && (PAID_PLUS.includes(s) || s === "cancelled"), s);
@@ -476,7 +480,7 @@ const SenderRequestDetail = () => {
       <div className="rounded-2xl bg-[#1C222E] border border-[#3A4150] p-4 font-body text-sm">
         <p className="font-semibold">This request was cancelled</p>
         <p className="text-[#B9B2A4] mt-1">
-          {withdrawal ? <>Your traveler stepped back: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}. {payment?.refund_amount != null && payment.refund_amount < payment.amount ? `EBAN ${payment.status === "refunded" ? "sent back" : "will send back"} $${Number(payment.refund_amount)} of the $${Number(payment.amount)} you paid. The rest pays the traveler for the wasted trip and covers EBAN's fee. If this is wrong, contact EBAN.` : withdrawal.was_paid ? "EBAN will send your payment back." : ""} </> : null}
+          {withdrawal ? <>Your traveler stepped back: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}. {payment?.refund_amount != null && payment.refund_amount < payment.amount ? `EBAN ${payment.status === "refunded" ? "sent back" : "will send back"} $${Number(payment.refund_amount)} of the $${Number(payment.amount)} you paid. The rest pays the traveler for the wasted trip and covers EBAN's fee. If this is wrong, contact EBAN.` : withdrawal.was_paid ? "EBAN will send your payment back." : ""} </> : payment?.refund_amount != null ? `EBAN ${payment.status === "refunded" ? "sent back" : "will send back"} ${fmt(Number(payment.refund_amount))} of the ${fmt(Number(payment.amount))} you paid. ` : null}
           Post a new request if you still want to send it.
         </p>
         {payment?.refund_amount != null && <div className="mt-3"><EvidenceGallery requestId={request.id} only="refusal_photo" compact /></div>}
@@ -507,7 +511,7 @@ const SenderRequestDetail = () => {
               {(["matched", "accepted_by_traveller"].includes(request.status) || (request.status === "paid" && !checkedMode)) && (
                 <ConfirmAction
                   title="Cancel this request?"
-                  body={`${TName} will no longer carry it, and the space on their trip goes back to them.${payment ? " EBAN sends back the traveler's part plus $5." : " You haven't paid anything yet."}`}
+                  body={`${TName} will no longer carry it, and the space on their trip goes back to them.${!payment ? " You haven't paid anything yet." : lateCancel ? ` It's the drop-off day, so you get back ${fmt(backLate)} of the ${fmt(total)} you paid. The rest pays ${tName} for the trip and covers EBAN's fee. If ${tName} didn't come, don't cancel: tap "Report an issue" instead.` : ` EBAN sends back ${fmt(backEarly)}.`}`}
                   confirmLabel="Cancel request"
                   keepLabel="Keep request"
                   onConfirm={cancelRequest}
@@ -727,7 +731,19 @@ const SenderRequestDetail = () => {
                 </div>
               ) : !(request as { refund_terms_accepted_at?: string | null }).refund_terms_accepted_at ? (
                 <Note tone="gold" title="Before you pay">
-                  <p>If you cancel before {tName} has the parcel, EBAN sends back the traveler's part plus $5. If {tName} cancels, or the parcel is lost or damaged, you get everything back. There is no EBAN check on this parcel, so only pack what's on your list. If {tName} refuses it at the drop-off because it doesn't match your list, isn't allowed or can't be checked, you get everything back except $10. That pays {tName} for the wasted trip and covers EBAN's fee. <Link to="/terms" className="underline">Read the terms</Link></p>
+                  <ul className="divide-y divide-gold/40">
+                    {[
+                      ["You cancel before the drop-off day", backEarly],
+                      [`${TName} cancels, or it's lost or damaged`, total],
+                      [`You cancel on the drop-off day or later, or ${tName} refuses it because it isn't what's on your list, isn't allowed or can't be checked`, backLate],
+                    ].map(([when, back]) => (
+                      <li key={String(when)} className="flex items-center justify-between gap-4 py-2.5">
+                        <span className="text-[15px] leading-snug text-ink">{when}</span>
+                        <span className="shrink-0 text-right text-[17px] font-bold text-ink">{fmt(back as number | null)}<span className="block text-[12px] font-semibold text-slate">back</span></span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1">If you get {fmt(backLate)} back, the rest pays {tName} for the trip and covers EBAN's fee. EBAN doesn't check this parcel, so only pack what's on your list. <Link to="/terms" className="underline">Read the terms</Link></p>
                   <button type="button" disabled={termsBusy} onClick={agreeTerms} className="mt-3 min-h-[52px] w-full rounded-2xl bg-gold font-body text-[15px] font-bold text-ink disabled:opacity-50">{termsBusy ? "Saving..." : "I agree, show me how to pay"}</button>
                 </Note>
               ) : (
