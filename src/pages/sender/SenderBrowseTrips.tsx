@@ -13,6 +13,7 @@ import { formatMoney, useCurrency } from "@/lib/currency";
 import { useLiveTick } from "@/lib/liveRefresh";
 import { useVerification } from "@/hooks/useVerification";
 import { useAuth } from "@/hooks/useAuth";
+import { RupeesOnly } from "@/components/CurrencySwitch";
 import { ItemListPicker, ItemPhotoPicker, itemListProblem, listedItems, uploadItemPhotos, type ListedItem } from "@/components/ItemPhotos";
 import { PriceList, SenderHandoverChoice } from "@/components/HandoverChoice";
 
@@ -349,6 +350,7 @@ const SenderBrowseTrips = () => {
                 </div>
                 <p className="text-right font-body text-[13px] text-paper/80">≈ {formatMoney(total, "MUR", rates)}<br />all in, held by EBAN</p>
               </div>
+              <RupeesOnly usd={total} />
 
               {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 font-body text-[14px] text-red-800">{error}</p>}
 

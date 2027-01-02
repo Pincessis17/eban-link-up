@@ -9,7 +9,7 @@
  * Fill in LEGAL_DETAILS before going live: anything still in [square brackets] shows on the pages as it is.
  */
 
-export const TERMS_VERSION = "2027-01-02"; // no agent: $8 kept for light parcels, $10 for heavier ones
+export const TERMS_VERSION = "2027-01-02-2"; // payments in Mauritian rupees, refunds at the same rate
 export const PRIVACY_VERSION = "2027-01-01"; // EBAN agents, meeting places, route waitlist
 
 // EBAN isn't registered as a business yet, so it is run by its founder personally.
@@ -102,6 +102,7 @@ Travelers can also list items they won't carry, and can decline any request. EBA
 - The sender's price covers the traveler's pay and EBAN's fee. With an EBAN agent it also covers the check, the seal and transport to the departure airport.
 - With no agent, the sender pays less and the traveler earns more, because the traveler checks the parcel.
 - We can change our prices. A change never affects a booking you have already paid for.
+- **Payments are in Mauritian rupees only for now.** Prices are set in US dollars, and the app shows the rupee amount to send and the rate used. Someone else may pay for the sender, using the sender's payment reference. We can't confirm a payment in another currency.
 - The sender pays the full amount to EBAN by the methods shown in the app, using the payment reference, and uploads proof of payment. EBAN confirms the money arrived before the parcel is handed over. Don't hand over or collect a parcel before the app shows it as paid.
 - **With an EBAN agent,** the traveler is paid after our agent receives the parcel on arrival.
 - **With no agent,** EBAN holds the payment until delivery is confirmed, then pays the traveler. If the sender doesn't confirm or report a problem within **72 hours** of the traveler marking the item delivered, the payment is released to the traveler automatically.
@@ -117,7 +118,8 @@ Travelers can also list items they won't carry, and can decline any request. EBA
 - **With no agent, the traveler refuses the parcel at the drop-off** because it doesn't match the sender's list or photos, isn't allowed, or the sender won't let them check it: the sender is refunded everything **except $8 for a parcel of up to 5 kg, or $10 for a heavier one**. That pays the traveler for the wasted trip and covers EBAN's fee.
 - **The traveler or EBAN cancels for any other reason**, or EBAN can't put the parcel on a flight: the sender is refunded **in full**.
 - **The parcel is lost or damaged, or its seal is broken, while with the traveler or EBAN:** the sender is refunded **in full** once EBAN has looked into it.
-- Refunds go back to the account the sender paid from. EBAN pays any transfer fee for sending the refund.
+- Refunds are paid in Mauritian rupees, **at the same rate as the payment**, even if the rate has changed since. Dollar amounts in this section are converted at that rate.
+- Refunds go back to the account the payment came from. EBAN pays any transfer fee for sending the refund.
 
 ### 9. Meeting and calling (no agent)
 

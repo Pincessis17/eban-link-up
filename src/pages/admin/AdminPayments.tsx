@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { AdminPage, adminCard, adminLabel } from "@/components/AdminPage";
 import { errMsg, money } from "@/lib/marketplace";
-import { formatMoney, useCurrency } from "@/lib/currency";
+import { formatMoney, refundText, useCurrency } from "@/lib/currency";
 import { paymentReference } from "@/lib/paymentConfig";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
 import { useLiveRefresh } from "@/lib/liveRefresh";
@@ -15,6 +15,8 @@ interface PaymentRow {
   service_fee: number;
   handling_fee?: number;
   refund_amount?: number | null;
+  /** Rupees to $1 when the sender paid. */
+  mur_rate?: number | null;
   refund_reason?: string | null;
   status: string;
   created_at: string;
@@ -73,7 +75,7 @@ const AdminPayments = () => {
   }, [load]);
 
   const act = async (row: PaymentRow, fn: "admin_confirm_payment" | "admin_reject_payment" | "admin_refund_payment", okTitle: string) => {
-    if (fn === "admin_refund_payment" && !window.confirm(`Have you already sent ${money(row.refund_amount ?? row.amount)} back to the sender? This tells them their refund was sent.`)) return;
+    if (fn === "admin_refund_payment" && !window.confirm(`Have you already sent ${refundText(row.refund_amount ?? row.amount, row.mur_rate, rates)} back to the sender? This tells them their refund was sent.`)) return;
     setBusy(row.id);
     const args = fn === "admin_reject_payment" ? { p_request_id: row.request_id, p_reason: reason.trim() } : { p_request_id: row.request_id };
     const { error } = await (supabase as any).rpc(fn, args);
@@ -166,7 +168,7 @@ const AdminPayments = () => {
       {refund && <div className="w-full max-w-sm"><EvidenceGallery requestId={r.request_id} only="refusal_photo" compact /></div>}
       {refund && (
         <p className="w-full font-body text-sm text-ink">
-          <b>Send back {money(r.refund_amount ?? r.amount)}</b> of {money(r.amount)} paid.{" "}
+          <b>Send back {refundText(r.refund_amount ?? r.amount, r.mur_rate, rates)}</b> of {refundText(r.amount, r.mur_rate, rates)} paid.{" "}
           <span className="text-slate">{r.refund_reason ?? "Full refund (traveler or EBAN cancelled)."}</span>
         </p>
       )}

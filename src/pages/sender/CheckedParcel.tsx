@@ -10,6 +10,7 @@ import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { EbanAgentBar, MeetHere, useHandoverPeople } from "@/components/EbanContact";
 import { mapsHref } from "@/lib/maps";
+import { RupeesOnly } from "@/components/CurrencySwitch";
 import { SenderItemPhotos } from "@/components/ItemPhotos";
 import { DesktopBar, JourneyColumns, journeyMain } from "@/components/JourneyLayout";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,7 +18,7 @@ import { errMsg } from "@/lib/marketplace";
 import { useHandover } from "@/components/HandoverCard";
 import { pointsOf, type ParcelCheck } from "@/components/ParcelCheck";
 import { usePaymentMethods, detailParts, paymentReference } from "@/lib/paymentConfig";
-import { formatMoney, useCurrency } from "@/lib/currency";
+import { formatMoney, refundText, useCurrency } from "@/lib/currency";
 import { loadEvidence } from "@/lib/evidence";
 import { IN_FLIGHT } from "@/lib/marketplace";
 import { EbanWordmark } from "@/components/Brand";
@@ -30,7 +31,7 @@ type Props = {
   request: Req;
   traveler: { first_name: string; last_initial?: string | null; verified: boolean | null; my_rating: number | null } | null;
   tripDate: string | null;
-  payment: { status: string; amount: number; refund_amount?: number | null; refund_reason?: string | null } | null;
+  payment: { status: string; amount: number; refund_amount?: number | null; refund_reason?: string | null; mur_rate?: number | null } | null;
   rejection: { reason: string } | null;
   check: ParcelCheck | null;
   total: number | null; price: number | null; handling: number; fee: number;
@@ -233,11 +234,11 @@ export const CheckedParcel = (p: Props) => {
   } else if (s === "matched") {
     stage = <div className={`${card} p-4`}><p className="flex items-center gap-2 font-body text-[16px] font-bold text-ink"><span className="h-2.5 w-2.5 rounded-full bg-brass ring-4 ring-brass/25" aria-hidden />Waiting for {tName} to accept</p><p className="mt-1 font-body text-[14px] text-slate">You pay once {tName} accepts. EBAN holds the money until it lands.</p></div>;
   } else if (s === "cancelled" && !refusedByEban) {
-    stage = <div className={`${card} p-4`}><p className="font-body text-[16px] font-bold text-ink">This booking was cancelled</p><p className="font-body text-[14px] text-slate">{payment?.refund_amount != null ? `EBAN ${payment.status === "refunded" ? "sent back" : "sends back"} ${usd(payment.refund_amount)} of the ${usd(payment.amount)} you paid.${payment.refund_amount < payment.amount ? " EBAN keeps the rest." : ""}` : payment ? "EBAN sends your money back." : "Nothing was charged."} Post a new request if you still want to send it.</p><Link to="/sender/new-request" className="mt-3 flex h-12 items-center justify-center rounded-xl bg-brass font-body text-[15px] font-bold text-ink">Post a new request</Link></div>;
+    stage = <div className={`${card} p-4`}><p className="font-body text-[16px] font-bold text-ink">This booking was cancelled</p><p className="font-body text-[14px] text-slate">{payment?.refund_amount != null ? `EBAN ${payment.status === "refunded" ? "sent back" : "sends back"} ${refundText(payment.refund_amount, payment.mur_rate, rates)} of the ${refundText(payment.amount, payment.mur_rate, rates)} you paid.${payment.refund_amount < payment.amount ? " EBAN keeps the rest." : ""}` : payment ? "EBAN sends your money back." : "Nothing was charged."} Post a new request if you still want to send it.</p><Link to="/sender/new-request" className="mt-3 flex h-12 items-center justify-center rounded-xl bg-brass font-body text-[15px] font-bold text-ink">Post a new request</Link></div>;
   } else if (s === "disputed" || cs === "seal_problem") {
     stage = <div className="rounded-2xl border-2 border-red-700/40 bg-red-50 p-4"><p className="font-body text-[16px] font-bold text-ink">EBAN is looking into your parcel</p><p className="font-body text-[14px] text-slate">EBAN keeps holding your payment while the team checks what happened. Your agent will message you.</p></div>;
   } else if (refusedByEban) {
-    stage = <div className="rounded-2xl border-2 border-red-700/40 bg-white p-4"><p className="font-body text-[16px] font-bold text-ink">EBAN couldn't take it</p><p className="font-body text-[14px] text-ink">{check?.refused_reason}</p><p className="mt-1 font-body text-[14px] text-slate">{payment?.refund_amount != null ? `EBAN sends back ${usd(payment.refund_amount)}, the traveler's part. EBAN keeps its part for the check, as in the refund policy you agreed to.` : "EBAN sends back the traveler's part of your payment."}</p></div>;
+    stage = <div className="rounded-2xl border-2 border-red-700/40 bg-white p-4"><p className="font-body text-[16px] font-bold text-ink">EBAN couldn't take it</p><p className="font-body text-[14px] text-ink">{check?.refused_reason}</p><p className="mt-1 font-body text-[14px] text-slate">{payment?.refund_amount != null ? `EBAN sends back ${refundText(payment.refund_amount, payment.mur_rate, rates)}, the traveler's part. EBAN keeps its part for the check, as in the refund policy you agreed to.` : "EBAN sends back the traveler's part of your payment."}</p></div>;
   } else if (s === "accepted_by_traveller") {
     // 10b · Pay, or payment sent and waiting
     stage = reported ? (
@@ -249,10 +250,11 @@ export const CheckedParcel = (p: Props) => {
         {p.rejection && <p className="mb-3 rounded-xl bg-red-900/40 p-3 font-body text-[14px]">We couldn't confirm your last payment: {p.rejection.reason}</p>}
         <p className="font-body text-[12px] font-bold tracking-[0.12em] text-brass">PAY FOR YOUR PARCEL</p>
         <div className="mt-1 flex items-end justify-between">
-          <div><p className="font-body text-[14px] text-paper/70">Send exactly</p><p className="font-display text-[44px] leading-none">{usd(p.total)}</p></div>
-          <p className="font-body text-[14px] text-paper/80">or {formatMoney(p.total, "MUR", rates)}</p>
+          <div><p className="font-body text-[14px] text-paper/70">Send exactly</p><p className="font-display text-[44px] leading-none">{formatMoney(p.total, "MUR", rates)}</p></div>
+          <p className="font-body text-[14px] text-paper/80">{usd(p.total)}</p>
         </div>
         <p className="mt-1 font-body text-[12px] text-paper/60">At EBAN's rate, Rs {rates.MUR} to $1</p>
+        <RupeesOnly className="mt-3" />
         <p className="mt-3 border-t border-white/10 pt-3 font-body text-[14px] text-paper/80">One price, all in. EBAN holds it until your parcel arrives.</p>
         {bank.length === 0 ? (
           <p className="mt-4 font-body text-[14px] text-red-200">EBAN's bank details haven't been added yet. Message your EBAN agent before sending anything.</p>
@@ -471,7 +473,7 @@ export const CheckedParcel = (p: Props) => {
           <SheetDescription className="font-body text-[15px] text-slate">You've already paid, so you get back the traveler's part plus $5. EBAN keeps the rest.</SheetDescription>
           {payment && (
             <dl className={`${card} mt-4 divide-y divide-line px-4`}>
-              {[["You paid", usd(payment.amount)], ["EBAN keeps", `− ${usd(payment.amount - cancelBack(p.price, payment.amount))}`], ["EBAN sends back", usd(cancelBack(p.price, payment.amount))]].map(([k, v], i) => (
+              {[["You paid", refundText(payment.amount, payment.mur_rate, rates)], ["EBAN keeps", `− ${refundText(payment.amount - cancelBack(p.price, payment.amount), payment.mur_rate, rates)}`], ["EBAN sends back", refundText(cancelBack(p.price, payment.amount), payment.mur_rate, rates)]].map(([k, v], i) => (
                 <div key={k} className={`flex justify-between py-3 font-body text-[15px] ${i === 2 ? "font-bold text-ink" : "text-slate"}`}><dt>{k}</dt><dd>{v}</dd></div>
               ))}
             </dl>
@@ -485,7 +487,7 @@ export const CheckedParcel = (p: Props) => {
           <SheetTitle className="pt-2 font-display text-[28px] text-ink">Add your receipt</SheetTitle>
           <SheetDescription className="font-body text-[15px] text-slate">A screenshot of the payment showing the amount, date and reference ({ref}). Only you and the EBAN team can see it.</SheetDescription>
           <div className="mt-4">
-            <EvidencePicker requestId={r.id} kind="payment_proof" title="Payment screenshot" hint="Say in the note if you paid in rupees." buttonLabel="Send my receipt" withNote
+            <EvidencePicker requestId={r.id} kind="payment_proof" title="Payment screenshot" hint="The screenshot must show the amount in rupees (Rs)." buttonLabel="Send my receipt" withNote
               onUploaded={async () => { setReceipt(false); await p.onReported(); }} />
           </div>
         </SheetContent>

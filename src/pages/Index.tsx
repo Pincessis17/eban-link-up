@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SUPPORT_WHATSAPP_URL } from "@/lib/siteConfig";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useAuth } from "@/hooks/useAuth";
+import { RupeesOnly } from "@/components/CurrencySwitch";
 import { quote, usePricing, type HandoverMode, type Pricing } from "@/lib/pricing";
 import { formatMoney, useCurrency } from "@/lib/currency";
 import { EbanWordmark } from "@/components/Brand";
@@ -297,6 +298,7 @@ const Prices = () => {
           <p className="flex items-baseline gap-2"><span className="font-display text-[44px] leading-tight">{p.kg > 0 ? `$${p.total.toLocaleString("en-US")}` : "—"}</span>{p.kg > 0 && <span className="font-body text-[14px] text-[#C9CED6]">≈ {formatMoney(p.total, "MUR", rates)}</span>}</p>
           <p className="font-body text-[13px] text-[#C9CED6]">{mode === "direct" ? "You meet the traveler, who checks it with you. EBAN holds your money until it lands." : "We check it, seal it and hand it to the traveler."}</p>
         </div>
+        {p.kg > 0 && <RupeesOnly usd={p.total} className="mt-2.5" />}
         {p.n > 1 && <p className="mt-2.5 rounded-xl bg-[#F5EFE3] px-3 py-2.5 font-body text-[13px] text-ink">Over {p.max} kg goes as {p.n} parcels (one checked bag each). This is the total for all {p.n}.</p>}
         <Link to={startLink(!!user, "/sender/new-request")} className="mt-3.5 flex h-[52px] items-center justify-center gap-2 rounded-xl bg-brass font-body text-[16px] font-extrabold text-ink">Send a parcel <ArrowRight className="h-4 w-4" aria-hidden /></Link>
       </div>
@@ -312,7 +314,7 @@ const FAQS = [
   ["What if something goes wrong?", "Message your EBAN agent in the app or tap Report an issue. EBAN keeps holding your payment while the team looks into it, and refunds you if EBAN can't take or deliver your parcel."],
   ["What is the refund policy?", "Cancel after paying but before drop-off and you get the traveler's part plus $5 back. If what you bring doesn't match your description or photos, or isn't allowed, EBAN refuses it and refunds the traveler's part. With no agent, if you cancel on the drop-off day, or the traveler refuses a parcel that isn't what you listed, you get everything back except $8 (up to 5 kg) or $10 (heavier). If the traveler or EBAN cancels, or your parcel is lost or damaged, you get everything back."],
   ["What does the EBAN part of my price cover?", "Checking your parcel against your description and photos at drop-off, weighing and photographing it, sealing it with a numbered EBAN seal, the handovers at both airports, keeping it safe until pick-up, holding your money until it lands, and an EBAN agent you can chat with, call or WhatsApp."],
-  ["How do I pay?", "Once a traveler accepts, you pay EBAN by bank transfer with your reference and upload the receipt. EBAN confirms it and holds the money until the parcel lands."],
+  ["How do I pay?", "Once a traveler accepts, you pay EBAN in Mauritian rupees by bank transfer, with your reference, and upload the receipt. Rupees only for now: if you have no rupee account, someone in Mauritius can pay for you. EBAN confirms it and holds the money until the parcel lands."],
 ] as const;
 
 const Faq = () => (

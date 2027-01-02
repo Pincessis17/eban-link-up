@@ -5,8 +5,8 @@ import { toast } from "@/hooks/use-toast";
 import { CopyButton } from "@/components/CopyButton";
 import { usePaymentMethods, detailParts } from "@/lib/paymentConfig";
 
-import { useCurrency, amountFor } from "@/lib/currency";
-import { CurrencySwitch, UsdNote } from "@/components/CurrencySwitch";
+import { amountFor, formatMoney, useCurrency } from "@/lib/currency";
+import { CurrencySwitch, RupeesOnly, UsdNote } from "@/components/CurrencySwitch";
 import { Photo, type PhotoName } from "@/components/Photo";
 
 /**
@@ -511,8 +511,9 @@ export const PriceSplit = ({ view, price, total, senderName }: { view: "sender" 
 export const PayMethodCard = ({ total, reference }: { total: number | null; reference: string }) => {
   const methods = usePaymentMethods().filter((m) => m.details.length > 0);
   const [pick, setPick] = useState(0);
-  const { fmt, currency, rates, isLocal, usd } = useCurrency();
-  const amount = total != null ? amountFor(Number(total), currency, rates) : "";
+  const { rates, usd } = useCurrency();
+  // Rupees only for now, whatever currency the person browses in.
+  const amount = total != null ? amountFor(Number(total), "MUR", rates) : "";
   const method = methods[Math.min(pick, methods.length - 1)];
   const Row = ({ label, value, big = false }: { label: string; value: string; big?: boolean }) => (
     <div className="flex items-center justify-between gap-3">
@@ -527,15 +528,12 @@ export const PayMethodCard = ({ total, reference }: { total: number | null; refe
     <div className="rounded-3xl bg-ink text-[#FAF6EE] p-5 font-body space-y-4">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm text-[#B9B2A4]">Send exactly</span>
-        <span className="font-display text-[34px] text-gold leading-none">{fmt(total)}</span>
+        <span className="font-display text-[40px] text-gold leading-none">{formatMoney(total, "MUR", rates)}</span>
       </div>
-      <div className="flex items-center justify-between gap-3">
-        <UsdNote usd={total} className="text-[#B9B2A4] min-w-0" />
-        <CurrencySwitch dark className="shrink-0 ml-auto" />
-      </div>
+      <RupeesOnly />
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-[#B9B2A4]">
-          One price, all in. EBAN holds it until your parcel arrives.
+          That's {usd(total)} at EBAN's rate, Rs {rates.MUR} to $1. EBAN holds it until your parcel arrives.
         </p>
         <CopyButton value={amount} label="amount" />
       </div>
@@ -572,11 +570,7 @@ export const PayMethodCard = ({ total, reference }: { total: number | null; refe
       )}
       <div className="border-t border-[#3A4150]" />
       <Row label="Reference: put it in the payment note" value={reference} big />
-      <p className="text-xs text-[#B9B2A4]">
-        {isLocal
-          ? `Rs at EBAN's rate (Rs ${rates.MUR} to $1). The price is ${usd(total)}.`
-          : `If your app pays in another currency, send the equivalent of ${usd(total)}.`}
-      </p>
+      <p className="text-[15px] font-bold leading-snug"><span className="text-[#F3B4AE]">IF you send dollars, cedis or any other currency,</span> we can't confirm your payment.</p>
     </div>
   );
 };

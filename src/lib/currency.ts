@@ -28,6 +28,10 @@ export const formatMoney = (usd: number | string | null | undefined, currency: C
   return `$${whole ? Math.round(n).toLocaleString("en-US") : n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
+/** What a refund is in rupees: at the rate the payment was made at, or today's if that wasn't saved. "Rs 237 ($5)". */
+export const refundText = (usd: number | string | null | undefined, paidRate: number | string | null | undefined, rates: Rates = DEFAULT_RATES): string =>
+  `${formatMoney(usd, "MUR", Number(paidRate) > 0 ? { MUR: Number(paidRate) } : rates)} (${formatMoney(usd, "USD")})`;
+
 /** The plain number to send, for copy buttons: "72" / "72.50" / "3413". */
 export const amountFor = (usd: number | null | undefined, currency: Currency, rates: Rates = DEFAULT_RATES): string => {
   if (usd == null || Number.isNaN(Number(usd))) return "";

@@ -38,7 +38,7 @@ import { SenderHandoverCard } from "@/components/HandoverCard";
 import { useParcelCheck, SenderDropoff, CheckedReport, CollectionInfo, CheckedBadge, dropoffWhen, pointsOf } from "@/components/ParcelCheck";
 import { VerificationNudge } from "@/components/VerificationNudge";
 import { useVerification } from "@/hooks/useVerification";
-import { useCurrency } from "@/lib/currency";
+import { refundText, useCurrency } from "@/lib/currency";
 import { EbanAgentBar, EbanChatSheet, DropoffPerson, PickupCard } from "@/components/EbanContact";
 import { CheckedParcel } from "@/pages/sender/CheckedParcel";
 import { JourneyMap, StepPage, StepUnlocked, ChatScreen, useJustDone, journeyStates, PriceSplit, PayMethodCard, OpenChatButton, Note, type JourneyStep } from "@/components/Journey";
@@ -171,10 +171,10 @@ const SenderRequestDetail = () => {
   const [form, setForm] = useState<EditForm | null>(null);
   const [acting, setActing] = useState(false);
   const [counterparty, setCounterparty] = useState<Counterparty | null>(null);
-  const [payment, setPayment] = useState<{ status: string; amount: number; service_fee: number; refund_amount?: number | null; refund_reason?: string | null } | null>(null);
+  const [payment, setPayment] = useState<{ status: string; amount: number; service_fee: number; refund_amount?: number | null; refund_reason?: string | null; mur_rate?: number | null } | null>(null);
   const feeSettings = usePlatformFee();
   const pricing = usePricing();
-  const { fmt } = useCurrency();
+  const { fmt, rates } = useCurrency();
   const [rejection, setRejection] = useState<{ reason: string; created_at: string } | null>(null);
   const [withdrawal, setWithdrawal] = useState<{ reason: string; note: string | null; was_paid: boolean; created_at: string } | null>(null);
   const verification = useVerification();
@@ -193,7 +193,7 @@ const SenderRequestDetail = () => {
     if (!id) return;
     const { data } = await supabase.from("delivery_requests").select("*").eq("id", id).maybeSingle();
     setRequest(data as DeliveryRequest);
-    const { data: pay } = await supabase.from("payments").select("status, amount, service_fee, refund_amount, refund_reason").eq("request_id", id).maybeSingle();
+    const { data: pay } = await supabase.from("payments").select("*").eq("request_id", id).maybeSingle();
     setPayment(pay as any);
     // Why the last payment wasn't accepted, and why a traveler stepped back (if either happened).
     const [{ data: rej }, { data: wd }] = await Promise.all([
@@ -481,7 +481,7 @@ const SenderRequestDetail = () => {
       <div className="rounded-2xl bg-[#1C222E] border border-[#3A4150] p-4 font-body text-sm">
         <p className="font-semibold">This request was cancelled</p>
         <p className="text-[#B9B2A4] mt-1">
-          {withdrawal ? <>Your traveler stepped back: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}. {payment?.refund_amount != null && payment.refund_amount < payment.amount ? `EBAN ${payment.status === "refunded" ? "sent back" : "will send back"} $${Number(payment.refund_amount)} of the $${Number(payment.amount)} you paid. The rest pays the traveler for the wasted trip and covers EBAN's fee. If this is wrong, contact EBAN.` : withdrawal.was_paid ? "EBAN will send your payment back." : ""} </> : payment?.refund_amount != null ? `EBAN ${payment.status === "refunded" ? "sent back" : "will send back"} ${fmt(Number(payment.refund_amount))} of the ${fmt(Number(payment.amount))} you paid. ` : null}
+          {withdrawal ? <>Your traveler stepped back: {WITHDRAW_REASONS[withdrawal.reason] ?? "they can't carry it"}. {payment?.refund_amount != null && payment.refund_amount < payment.amount ? `EBAN ${payment.status === "refunded" ? "sent back" : "will send back"} ${refundText(payment.refund_amount, payment.mur_rate, rates)} of the ${refundText(payment.amount, payment.mur_rate, rates)} you paid. The rest pays the traveler for the wasted trip and covers EBAN's fee. If this is wrong, contact EBAN.` : withdrawal.was_paid ? "EBAN will send your payment back." : ""} </> : payment?.refund_amount != null ? `EBAN ${payment.status === "refunded" ? "sent back" : "will send back"} ${refundText(payment.refund_amount, payment.mur_rate, rates)} of the ${refundText(payment.amount, payment.mur_rate, rates)} you paid. ` : null}
           Post a new request if you still want to send it.
         </p>
         {payment?.refund_amount != null && <div className="mt-3"><EvidenceGallery requestId={request.id} only="refusal_photo" compact /></div>}
@@ -512,7 +512,7 @@ const SenderRequestDetail = () => {
               {(["matched", "accepted_by_traveller"].includes(request.status) || (request.status === "paid" && !checkedMode)) && (
                 <ConfirmAction
                   title="Cancel this request?"
-                  body={`${TName} will no longer carry it, and the space on their trip goes back to them.${!payment ? " You haven't paid anything yet." : lateCancel ? ` It's the drop-off day, so you get back ${fmt(backLate)} of the ${fmt(total)} you paid. The rest pays ${tName} for the trip and covers EBAN's fee. If ${tName} didn't come, don't cancel: tap "Report an issue" instead.` : ` EBAN sends back ${fmt(backEarly)}.`}`}
+                  body={`${TName} will no longer carry it, and the space on their trip goes back to them.${!payment ? " You haven't paid anything yet." : lateCancel ? ` It's the drop-off day, so you get back ${refundText(backLate, payment.mur_rate, rates)} of the ${refundText(total, payment.mur_rate, rates)} you paid. The rest pays ${tName} for the trip and covers EBAN's fee. If ${tName} didn't come, don't cancel: tap "Report an issue" instead.` : ` EBAN sends back ${refundText(backEarly, payment.mur_rate, rates)}.`}`}
                   confirmLabel="Cancel request"
                   keepLabel="Keep request"
                   onConfirm={cancelRequest}
@@ -743,11 +743,11 @@ const SenderRequestDetail = () => {
                     ] as [string, number | null][]).map(([when, back]) => (
                       <li key={when} className="py-3 text-[16px] font-bold leading-snug text-ink">
                         {when}
-                        <span className={`mt-1 block text-[17px] ${back === total ? "text-forest" : "text-[#A33327]"}`}>→ You get {fmt(back)} back{back === total ? " (all of it)" : ` (not all ${fmt(total)})`}</span>
+                        <span className={`mt-1 block text-[17px] ${back === total ? "text-forest" : "text-[#A33327]"}`}>→ You get {refundText(back, null, rates)} back{back === total ? ": all of it" : ", not all of it"}</span>
                       </li>
                     ))}
                   </ul>
-                  {total != null && backLate != null && <p className="font-bold text-ink">Why {fmt(total - backLate)} less? It pays {tName} for the trip and covers EBAN's fee.</p>}
+                  {total != null && backLate != null && <p className="font-bold text-ink">Why {refundText(total - backLate, null, rates)} less? It pays {tName} for the trip and covers EBAN's fee.</p>}
                   <p className="mt-2">EBAN doesn't check this parcel, so only pack what's on your list. <Link to="/terms" className="underline">Read the terms</Link></p>
                   <button type="button" disabled={termsBusy} onClick={agreeTerms} className="mt-3 min-h-[52px] w-full rounded-2xl bg-gold font-body text-[15px] font-bold text-ink disabled:opacity-50">{termsBusy ? "Saving..." : "I agree, show me how to pay"}</button>
                 </Note>

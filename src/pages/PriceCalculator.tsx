@@ -6,7 +6,7 @@ import { SenderNav } from "@/components/SenderNav";
 import { TravelerNav } from "@/components/TravelerNav";
 import { usePricing, quote, directOk, routeLabel } from "@/lib/pricing";
 import { useCurrency } from "@/lib/currency";
-import { CurrencySwitch, UsdNote } from "@/components/CurrencySwitch";
+import { CurrencySwitch, RupeesOnly, UsdNote } from "@/components/CurrencySwitch";
 
 const QUICK = [1, 2, 5, 10, 23];
 
@@ -126,8 +126,9 @@ const PriceCalculator = () => {
               ))}
             </div>
             <p className="mt-6 rounded-2xl bg-paper p-4 font-body text-[13px] text-slate">
-              EBAN charges in US dollars.{isLocal && ` Rupees at Rs ${rates.MUR} to $1${rates.updated ? `, updated ${rates.updated}` : ""}.`}
+              Prices are set in US dollars. Rupees at Rs {rates.MUR} to $1{rates.updated ? `, updated ${rates.updated}` : ""}.
             </p>
+            {!isTraveler && kg > 0 && !tooHeavy && <RupeesOnly usd={amount} className="mt-3" />}
           </section>
 
           {kg > 0 && !tooHeavy && (

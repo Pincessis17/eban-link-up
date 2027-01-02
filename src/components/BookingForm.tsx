@@ -8,6 +8,7 @@ import { sameCity } from "@/lib/cities";
 import { directOk, quote, usePricing, type HandoverMode } from "@/lib/pricing";
 import { errMsg } from "@/lib/marketplace";
 import { formatMoney, useCurrency } from "@/lib/currency";
+import { RupeesOnly } from "@/components/CurrencySwitch";
 import { ItemListPicker, ItemPhotoPicker, itemListProblem, listedItems, uploadItemPhotos, type ListedItem } from "@/components/ItemPhotos";
 import { PriceList, SenderHandoverChoice } from "@/components/HandoverChoice";
 import { toast } from "@/hooks/use-toast";
@@ -386,6 +387,7 @@ const BookingForm = () => {
             </div>
             <p className="mt-2 text-[13px] text-paper/70">One price. EBAN holds it until your parcel arrives.</p>
           </div>
+          <RupeesOnly usd={q.total} />
           <label className="flex min-h-11 items-center gap-3 font-body text-[14px] text-ink">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="h-5 w-5 accent-ink" />
             <span>It follows <Link to="/?view=site#safety" className="underline">what's allowed</Link> and EBAN's <Link to="/terms" className="underline">Terms</Link>.</span>

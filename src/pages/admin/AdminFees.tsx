@@ -307,7 +307,7 @@ const AdminFees = () => {
                 <input id="pf-fxdate" type="date" className={field} value={fxDate} onChange={(e) => setFxDate(e.target.value)} />
               </div>
             </div>
-            <p className="font-body text-[13px] text-slate">People can see prices in Rs. EBAN still charges in US dollars.{Number(mur) > 0 && ` $72 shows as Rs ${Math.round(72 * Number(mur)).toLocaleString("en-US")}.`}</p>
+            <p className="font-body text-[13px] text-slate">Prices are set in US dollars and senders pay in rupees at this rate, so check it often.{Number(mur) > 0 && ` $72 is Rs ${Math.round(72 * Number(mur)).toLocaleString("en-US")}.`}</p>
           </section>
         </div>
 
