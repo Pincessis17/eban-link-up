@@ -108,6 +108,9 @@ export interface Quote {
   total: number; // what the sender pays
 }
 
+/** No agent: what the traveler gets when the trip to the drop-off was wasted. Same as wasted_trip_pay in the database. */
+export const wastedTripPay = (kg: number | null | undefined) => (Number(kg ?? 0) <= 5 ? 3 : 5);
+
 /** Can a parcel this heavy go without an agent? */
 export const directOk = (kg: number, p: Pricing) => p.direct.on && kg > 0 && kg <= p.direct.maxKg;
 

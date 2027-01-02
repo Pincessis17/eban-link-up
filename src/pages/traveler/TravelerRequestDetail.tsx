@@ -22,7 +22,7 @@ import { RateCounterparty } from "@/components/RateCounterparty";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { IN_FLIGHT, CHAT_OPEN_STATUSES, errMsg, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
-import { usePricing } from "@/lib/pricing";
+import { usePricing, wastedTripPay } from "@/lib/pricing";
 import { TravellerRecipientCard, DeliveryCodeForm } from "@/components/HandoverCard";
 import { useParcelCheck, TravelerCollect, ArrivalsHandIn, CheckedReport } from "@/components/ParcelCheck";
 import { useCurrency } from "@/lib/currency";
@@ -502,7 +502,7 @@ const TravelerRequestDetail = () => {
             <SignaturePad onCapture={handleSignatureCapture} onCancel={() => setShowSignature(false)} />
           )}
           <EvidenceGallery requestId={request.id} refreshKey={photoKinds.join(",")} hideItemPhotos />
-          {canCollect && <CantTakeParcel requestId={request.id} paid atDropOff={dayReached(meetings.find("dropoff", "agreed"))} senderName={counterparty?.first_name} />}
+          {canCollect && <CantTakeParcel requestId={request.id} paid tripPay={wastedTripPay(request.weight_kg)} atDropOff={dayReached(meetings.find("dropoff", "agreed"))} senderName={counterparty?.first_name} />}
           {canCollect && <CallButton requestId={request.id} meetings={meetings} name={counterparty?.first_name} />}
           {reportIssue}
         </StepPage>

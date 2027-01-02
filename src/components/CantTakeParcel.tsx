@@ -18,11 +18,11 @@ const REASONS = [
 /**
  * "Can't take this parcel": lets a traveler step back before they collect it.
  * Unpaid: the request goes back on the board. Paid: it's cancelled and EBAN refunds the sender.
- * At the drop-off with no agent (`atDropOff`), when the parcel is the problem: the traveler adds a photo of the problem and gets $5 for the wasted trip.
+ * At the drop-off with no agent (`atDropOff`), when the parcel is the problem: the traveler adds a photo of the problem and gets `tripPay` dollars for the wasted trip.
  */
 const PARCEL_PROBLEMS = ["not_as_described", "cant_check", "not_allowed"];
 
-export const CantTakeParcel = ({ requestId, paid, senderName, atDropOff = false }: { requestId: string; paid: boolean; senderName?: string; atDropOff?: boolean }) => {
+export const CantTakeParcel = ({ requestId, paid, senderName, atDropOff = false, tripPay = 0 }: { requestId: string; paid: boolean; senderName?: string; atDropOff?: boolean; tripPay?: number }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const input = useRef<HTMLInputElement>(null);
@@ -60,7 +60,7 @@ export const CantTakeParcel = ({ requestId, paid, senderName, atDropOff = false 
     const { data, error } = await (supabase as any).rpc("traveler_withdraw", { p_request_id: requestId, p_reason: reason, p_note: note.trim() || null });
     setBusy(false);
     if (error) { toast({ title: "Couldn't do that", description: errMsg(error), variant: "destructive" }); return; }
-    toast({ title: "You've stepped back from this parcel", description: data === "trip_paid" ? "$5 for your trip is on your Earnings page. EBAN will send it to you." : `${senderName ?? "The sender"} has been told.` });
+    toast({ title: "You've stepped back from this parcel", description: data === "trip_paid" ? `$${tripPay} for your trip is on your Earnings page. EBAN will send it to you.` : `${senderName ?? "The sender"} has been told.` });
     navigate("/traveler/requests");
   };
 
@@ -82,7 +82,7 @@ export const CantTakeParcel = ({ requestId, paid, senderName, atDropOff = false 
       <p className="font-body text-sm text-slate">
         That's okay. Never carry something you're unsure about.{" "}
         {paid
-          ? `${senderName ?? "The sender"} will be told, the request will be cancelled, and EBAN will refund them.${atDropOff ? " If the parcel is the problem, you get $5 for your trip." : ""}`
+          ? `${senderName ?? "The sender"} will be told, the request will be cancelled, and EBAN will refund them.${atDropOff ? ` If the parcel is the problem, you get $${tripPay} for your trip.` : ""}`
           : `${senderName ?? "The sender"} will be told, and their request goes back on the board for other travelers.`}{" "}
         The sender sees the reason you choose.
       </p>
@@ -121,7 +121,7 @@ export const CantTakeParcel = ({ requestId, paid, senderName, atDropOff = false 
           <p className="mt-1 font-body text-[13px] text-slate">{photoUrl ? "Tap it to change it. " : reason === "cant_check" ? "Show the parcel as it was given to you. " : ""}{senderName ?? "The sender"} and EBAN will see it.</p>
         </div>
       )}
-      {tripPaid && <p role="status" className="rounded-lg bg-[#EEF5EF] px-3 py-2.5 font-body text-[15px] font-semibold text-forest">You get $5 for your trip.</p>}
+      {tripPaid && <p role="status" className="rounded-lg bg-[#EEF5EF] px-3 py-2.5 font-body text-[15px] font-semibold text-forest">You get ${tripPay} for your trip.</p>}
       <div className="flex flex-col sm:flex-row gap-2">
         <button type="submit" disabled={busy || !reason || (tripPaid && !photo)} className="min-h-11 flex-1 rounded-lg bg-destructive text-white font-body text-sm font-semibold disabled:opacity-50">
           {busy ? "Stepping back..." : "Step back from this parcel"}

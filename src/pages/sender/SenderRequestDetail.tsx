@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { usePaymentMethods, paymentReference } from "@/lib/paymentConfig";
 import { ebanFee, usePlatformFee } from "@/lib/fees";
-import { quote, usePricing } from "@/lib/pricing";
+import { quote, usePricing, wastedTripPay } from "@/lib/pricing";
 import { SENDER_DELETABLE, IN_FLIGHT, CHAT_OPEN_STATUSES, errMsg, money, autoReleaseDate } from "@/lib/marketplace";
 import { useLiveRefresh } from "@/lib/liveRefresh";
 import { SenderHandoverCard } from "@/components/HandoverCard";
@@ -305,7 +305,7 @@ const SenderRequestDetail = () => {
   const total = price != null ? Number(price) + serviceFee + handling : null;
   // No agent: what the sender gets back. Same as cancel_request and traveler_withdraw in the database.
   const backEarly = total != null ? Math.min(Number(price) + 5, total) : null;
-  const backLate = total != null ? Math.max(total - 5 - serviceFee, 0) : null;
+  const backLate = total != null ? Math.max(total - wastedTripPay(request?.weight_kg) - serviceFee, 0) : null;
   const lateCancel = request?.status === "paid" && dayReached(meetings.find("dropoff", "agreed"));
 
   const checkedMode = request?.handover_mode === "eban_checked";
